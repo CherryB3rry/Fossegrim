@@ -19,8 +19,10 @@
 // OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 // WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
+using Concentus.Enums;
 using System;
 using System.Runtime.InteropServices;
+using ConcentusEncoder = Concentus.Structs.OpusEncoder;
 
 namespace TSLib.Audio.Opus;
 
@@ -52,19 +54,17 @@ public sealed class OpusEncoder : IDisposable
 		if (inputChannels != 1 && inputChannels != 2)
 			throw new ArgumentOutOfRangeException(nameof(inputChannels));
 
-		var encoderPtr = NativeMethods.opus_encoder_create(inputSamplingRate, inputChannels, application, out var error);
-		if ((Errors)error != Errors.Ok)
-		{
-			throw new Exception("Exception occurred while creating encoder");
-		}
-		return new OpusEncoder(encoderPtr, inputSamplingRate, inputChannels, application);
+		return new OpusEncoder(inputSamplingRate, inputChannels, application);
 	}
 
-	private IntPtr encoder;
+	private readonly ConcentusEncoder encoder;
 
-	private OpusEncoder(IntPtr encoder, int inputSamplingRate, int inputChannels, Application application)
+	private OpusEncoder(int inputSamplingRate, int inputChannels, Application application)
 	{
-		this.encoder = encoder;
+		// Not through OpusCodecFactory, which prefers a native system library over the managed code.
+#pragma warning disable CS0618 // Concentus recommends the factory
+		encoder = new ConcentusEncoder(inputSamplingRate, inputChannels, (OpusApplication)application);
+#pragma warning restore CS0618
 		InputSamplingRate = inputSamplingRate;
 		InputChannels = inputChannels;
 		Application = application;
@@ -79,14 +79,10 @@ public sealed class OpusEncoder : IDisposable
 	/// <returns>Opus encoded audio buffer.</returns>
 	public Span<byte> Encode(ReadOnlySpan<byte> inputPcmSamples, int sampleLength, Span<byte> outputEncodedBuffer)
 	{
-		if (disposed)
-			throw new ObjectDisposedException(nameof(OpusEncoder));
+		ObjectDisposedException.ThrowIf(disposed, this);
 
-		int frames = FrameCount(inputPcmSamples.Length);
-		int encodedLength = NativeMethods.opus_encode(encoder, MemoryMarshal.GetReference(inputPcmSamples), frames, out MemoryMarshal.GetReference(outputEncodedBuffer), sampleLength);
-
-		if (encodedLength < 0)
-			throw new Exception("Encoding failed - " + (Errors)encodedLength);
+		var pcm = MemoryMarshal.Cast<byte, short>(inputPcmSamples[..sampleLength]);
+		int encodedLength = encoder.Encode(pcm, FrameCount(sampleLength), outputEncodedBuffer, outputEncodedBuffer.Length);
 
 		return outputEncodedBuffer.Slice(0, encodedLength);
 	}
@@ -138,20 +134,13 @@ public sealed class OpusEncoder : IDisposable
 	{
 		get
 		{
-			if (disposed)
-				throw new ObjectDisposedException(nameof(OpusEncoder));
-			var ret = NativeMethods.opus_encoder_ctl(encoder, Ctl.GetBitrateRequest, out int bitrate);
-			if (ret < 0)
-				throw new Exception("Encoder error - " + ((Errors)ret).ToString());
-			return bitrate;
+			ObjectDisposedException.ThrowIf(disposed, this);
+			return encoder.Bitrate;
 		}
 		set
 		{
-			if (disposed)
-				throw new ObjectDisposedException(nameof(OpusEncoder));
-			var ret = NativeMethods.opus_encoder_ctl(encoder, Ctl.SetBitrateRequest, value);
-			if (ret < 0)
-				throw new Exception("Encoder error - " + ((Errors)ret).ToString());
+			ObjectDisposedException.ThrowIf(disposed, this);
+			encoder.Bitrate = value;
 		}
 	}
 
@@ -162,24 +151,13 @@ public sealed class OpusEncoder : IDisposable
 	{
 		get
 		{
-			if (encoder == IntPtr.Zero)
-				throw new ObjectDisposedException(nameof(OpusEncoder));
-
-			int ret = NativeMethods.opus_encoder_ctl(encoder, Ctl.GetInbandFecRequest, out int fec);
-			if (ret < 0)
-				throw new Exception("Encoder error - " + ((Errors)ret).ToString());
-
-			return fec > 0;
+			ObjectDisposedException.ThrowIf(disposed, this);
+			return encoder.UseInbandFEC;
 		}
-
 		set
 		{
-			if (encoder == IntPtr.Zero)
-				throw new ObjectDisposedException(nameof(OpusEncoder));
-
-			var ret = NativeMethods.opus_encoder_ctl(encoder, Ctl.SetInbandFecRequest, value ? 1 : 0);
-			if (ret < 0)
-				throw new Exception("Encoder error - " + ((Errors)ret).ToString());
+			ObjectDisposedException.ThrowIf(disposed, this);
+			encoder.UseInbandFEC = value;
 		}
 	}
 
@@ -187,42 +165,16 @@ public sealed class OpusEncoder : IDisposable
 	{
 		get
 		{
-			if (disposed)
-				throw new ObjectDisposedException(nameof(OpusEncoder));
-			var ret = NativeMethods.opus_encoder_ctl(encoder, Ctl.GetPacketLossPercentageRequest, out int perc);
-			if (ret < 0)
-				throw new Exception("Encoder error - " + ((Errors)ret).ToString());
-			return perc;
+			ObjectDisposedException.ThrowIf(disposed, this);
+			return encoder.PacketLossPercent;
 		}
 		set
 		{
-			if (disposed)
-				throw new ObjectDisposedException(nameof(OpusEncoder));
-			var ret = NativeMethods.opus_encoder_ctl(encoder, Ctl.SetPacketLossPercentageRequest, value);
-			if (ret < 0)
-				throw new Exception("Encoder error - " + ((Errors)ret).ToString());
+			ObjectDisposedException.ThrowIf(disposed, this);
+			encoder.PacketLossPercent = value;
 		}
-	}
-
-	~OpusEncoder()
-	{
-		Dispose();
 	}
 
 	private bool disposed;
-	public void Dispose()
-	{
-		if (disposed)
-			return;
-
-		GC.SuppressFinalize(this);
-
-		if (encoder != IntPtr.Zero)
-		{
-			NativeMethods.opus_encoder_destroy(encoder);
-			encoder = IntPtr.Zero;
-		}
-
-		disposed = true;
-	}
+	public void Dispose() => disposed = true;
 }

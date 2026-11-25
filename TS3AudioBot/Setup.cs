@@ -31,7 +31,6 @@ internal static class Setup
 
 	public const int ExitCodeOk = 0;
 	public const int ExitCodeMalformedArguments = 1;
-	public const int ExitCodeLibopusLoadError = 2;
 
 	public static int Main(string[] args)
 	{
@@ -73,8 +72,6 @@ internal static class Setup
 
 		SetupLog();
 		Tools.SetLogId("Core");
-		if (!SetupLibopus())
-			return ExitCodeLibopusLoadError;
 
 		if (setup.Llgc)
 			EnableLlgc();
@@ -120,14 +117,6 @@ internal static class Setup
 			.AddNLog());
 	}
 
-	public static bool SetupLibopus()
-	{
-		bool loaded = TSLib.Audio.Opus.NativeMethods.PreloadLibrary();
-		if (!loaded)
-			Log.Error("Couldn't find libopus. Make sure it is installed or placed in the correct folder.");
-		return loaded;
-	}
-
 	public static void EnableLlgc()
 	{
 		GCSettings.LatencyMode = GCLatencyMode.SustainedLowLatency;
@@ -141,7 +130,6 @@ internal static class Setup
 		Log.Info("[ Build: {0}", SystemData.AssemblyData.BuildConfiguration);
 		Log.Info("[ Platform: {0}", SystemData.PlatformData);
 		Log.Info("[ Runtime: {0} ServerGC:{1} GC:{2}", SystemData.RuntimeData.FullName, GCSettings.IsServerGC, GCSettings.LatencyMode);
-		Log.Info("[ Opus: {0}", TSLib.Audio.Opus.NativeMethods.Info);
 		// ffmpeg
 		// youtube-dl
 		Log.Info("[==============================================]");
@@ -174,7 +162,6 @@ public class ParameterData
 	// create bot, execute commands
 
 	// --setup setup the entire environment (-y to skip for user input?)
-	// > libopus (self-compile/apt-get)
 	// > ffmpeg (apt-get)
 	// > youtube-dl (repo/apt-get)
 	// > check NLog.config exists

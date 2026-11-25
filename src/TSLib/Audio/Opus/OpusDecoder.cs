@@ -21,6 +21,7 @@
 
 using System;
 using System.Runtime.InteropServices;
+using ConcentusDecoder = Concentus.Structs.OpusDecoder;
 
 namespace TSLib.Audio.Opus;
 
@@ -50,19 +51,17 @@ public sealed class OpusDecoder : IDisposable
 		if (outputChannels != 1 && outputChannels != 2)
 			throw new ArgumentOutOfRangeException(nameof(outputChannels));
 
-		var decoderPtr = NativeMethods.opus_decoder_create(outputSampleRate, outputChannels, out var error);
-		if ((Errors)error != Errors.Ok)
-		{
-			throw new Exception("Exception occurred while creating decoder");
-		}
-		return new OpusDecoder(decoderPtr, outputSampleRate, outputChannels);
+		return new OpusDecoder(outputSampleRate, outputChannels);
 	}
 
-	private IntPtr decoder;
+	private readonly ConcentusDecoder decoder;
 
-	private OpusDecoder(IntPtr decoder, int outputSamplingRate, int outputChannels)
+	private OpusDecoder(int outputSamplingRate, int outputChannels)
 	{
-		this.decoder = decoder;
+		// Not through OpusCodecFactory, which prefers a native system library over the managed code.
+#pragma warning disable CS0618 // Concentus recommends the factory
+		decoder = new ConcentusDecoder(outputSamplingRate, outputChannels);
+#pragma warning restore CS0618
 		OutputSamplingRate = outputSamplingRate;
 		OutputChannels = outputChannels;
 	}
@@ -75,22 +74,14 @@ public sealed class OpusDecoder : IDisposable
 	/// <returns>PCM audio samples.</returns>
 	public Span<byte> Decode(Span<byte> inputOpusData, Span<byte> outputDecodedBuffer)
 	{
-		if (disposed)
-			throw new ObjectDisposedException(nameof(OpusDecoder));
+		ObjectDisposedException.ThrowIf(disposed, this);
 
 		if (inputOpusData.Length == 0)
 			return Span<byte>.Empty;
 
-		int frameSize = FrameCount(outputDecodedBuffer.Length);
-
-		int length = NativeMethods.opus_decode(decoder, MemoryMarshal.GetReference(inputOpusData), inputOpusData.Length, out MemoryMarshal.GetReference(outputDecodedBuffer), frameSize, 0);
-
-		if (length < 0)
-			throw new Exception("Decoding failed - " + (Errors)length);
-
+		var pcm = MemoryMarshal.Cast<byte, short>(outputDecodedBuffer);
 		// TODO implement forward error corrected packet
-		//else
-		//	length = NativeMethods.opus_decode(decoder, null, 0, decoded, frameCount, (ForwardErrorCorrection) ? 1 : 0);
+		int length = decoder.Decode(inputOpusData, pcm, FrameCount(outputDecodedBuffer.Length), false);
 
 		var decodedLength = length * 2 * OutputChannels;
 
@@ -125,25 +116,6 @@ public sealed class OpusDecoder : IDisposable
 	/// </summary>
 	public bool ForwardErrorCorrection { get; set; }
 
-	~OpusDecoder()
-	{
-		Dispose();
-	}
-
 	private bool disposed;
-	public void Dispose()
-	{
-		if (disposed)
-			return;
-
-		GC.SuppressFinalize(this);
-
-		if (decoder != IntPtr.Zero)
-		{
-			NativeMethods.opus_decoder_destroy(decoder);
-			decoder = IntPtr.Zero;
-		}
-
-		disposed = true;
-	}
+	public void Dispose() => disposed = true;
 }

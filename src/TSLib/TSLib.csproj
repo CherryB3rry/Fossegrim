@@ -31,6 +31,7 @@
         <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.15"/>
         <PackageReference Include="Heijden.Dns.Portable" Version="2.0.19"/>
         <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0"/>
+        <PackageReference Include="Concentus" Version="2.2.3"/>
     </ItemGroup>
     <ItemGroup>
         <None Include="ReSpeak.png" Pack="true" PackagePath="\"/>
