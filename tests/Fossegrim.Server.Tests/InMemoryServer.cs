@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.RegularExpressions;
 using Fossegrim.Contracts;
+using Fossegrim.Server.Networking;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -19,6 +20,10 @@ namespace Fossegrim.Server.Tests;
 internal sealed partial class InMemoryServer(string dataDirectory, FakeTimeProvider clock) : WebApplicationFactory<Program>
 {
 	private readonly StringWriter output = new();
+
+	public string? Listen { get; init; }
+
+	public string? PublicAddress { get; init; }
 
 	/// <summary>Everything the server printed to the console.</summary>
 	public string Output => output.ToString();
@@ -87,13 +92,21 @@ internal sealed partial class InMemoryServer(string dataDirectory, FakeTimeProvi
 	protected override void ConfigureWebHost(IWebHostBuilder builder)
 	{
 		builder.UseSetting("Fossegrim:DataDir", dataDirectory);
+		builder.UseSetting("Fossegrim:Listen", Listen);
+		builder.UseSetting("Fossegrim:PublicAddress", PublicAddress);
 		builder.ConfigureTestServices(services =>
 		{
 			services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock));
 			services.Replace(ServiceDescriptor.Singleton(new ConsoleOutput(output)));
+			services.Replace(ServiceDescriptor.Singleton<IMachineAddress>(new FakeMachineAddress()));
 		});
 	}
 
-	[GeneratedRegex(@"fossegrim://127\.0\.0\.1:\d+/pair\?code=(?<code>[^\s&]+)")]
+	private sealed class FakeMachineAddress : IMachineAddress
+	{
+		public string Find() => "192.0.2.7";
+	}
+
+	[GeneratedRegex(@"fossegrim://\S+/pair\?code=(?<code>[^\s&]+)")]
 	private static partial Regex PairingLink();
 }

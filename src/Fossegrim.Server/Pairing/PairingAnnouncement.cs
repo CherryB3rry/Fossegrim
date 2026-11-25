@@ -1,6 +1,7 @@
 using System.Net;
 using Fossegrim.Core.Devices;
 using Fossegrim.Server.Configuration;
+using Fossegrim.Server.Networking;
 using Fossegrim.Server.Storage;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
@@ -11,24 +12,38 @@ namespace Fossegrim.Server.Pairing;
 internal sealed class PairingAnnouncement(
 	PairingService pairing,
 	ServerOptions options,
-	ListenAddressStore listenAddress,
+	ListenAddress listenAddress,
+	ServerAddressStore serverAddress,
+	ServerCertificate certificate,
+	IMachineAddress machineAddress,
 	IServer server,
 	ConsoleOutput console) : IHostedLifecycleService
 {
 	public Task StartedAsync(CancellationToken cancellationToken)
 	{
 		var address = ReachableAddress();
-		listenAddress.Save(address);
+		serverAddress.Save(address);
 		if (pairing.CreateFirstOwnerCode() is { } code)
 			console.WritePairingLink(address, DeviceRole.Owner, code);
 		return Task.CompletedTask;
 	}
 
-	// Port 0 means that the operating system has chosen a free port.
-	private IPEndPoint ReachableAddress() =>
-		options.Listen.Port == 0 && server.Features.Get<IServerAddressesFeature>()?.Addresses.FirstOrDefault() is { } url
-			? IPEndPoint.Parse(new Uri(url).Authority)
-			: options.Listen;
+	private ServerAddress ReachableAddress()
+	{
+		var listen = listenAddress.EndPoint;
+		// Port 0 means that the operating system has chosen a free port.
+		var port = listen.Port == 0 && server.Features.Get<IServerAddressesFeature>()?.Addresses.FirstOrDefault() is { } url
+			? new Uri(url).Port
+			: listen.Port;
+		if (!listenAddress.IsNetworkAccess)
+			return new ServerAddress(UrlHost.Of(listen.Address), port, Fingerprint: null);
+
+		var host = options.PublicAddress
+			?? (listen.Address.Equals(IPAddress.Any) || listen.Address.Equals(IPAddress.IPv6Any)
+				? machineAddress.Find()
+				: UrlHost.Of(listen.Address));
+		return new ServerAddress(host, port, certificate.Fingerprint);
+	}
 
 	public Task StartingAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 

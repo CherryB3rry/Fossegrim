@@ -23,7 +23,10 @@ internal sealed record CommandLine(ServerCommand Command, DeviceRole PairRole, s
 
 		Options:
 		  --data-dir <path>       Directory for everything the server keeps
-		  --listen <address:port> Loopback address to listen on (default 127.0.0.1:5443)
+		  --listen <address:port> Address to listen on (default 127.0.0.1:5443). Any address but loopback, for
+		                          example 0.0.0.0:5443, makes the server reachable from the network with HTTPS
+		  --public-address <host> Domain or IP address for pairing links, if other machines reach the server
+		                          under another address than its own
 		  --help                  Show this text
 
 		Settings of .NET's configuration can be given as --Section:Key=value.
@@ -89,6 +92,7 @@ internal sealed record CommandLine(ServerCommand Command, DeviceRole PairRole, s
 	{
 		"--data-dir" => ServerOptions.DataDirectoryKey,
 		"--listen" => ServerOptions.ListenKey,
+		"--public-address" => ServerOptions.PublicAddressKey,
 		_ => null,
 	};
 }

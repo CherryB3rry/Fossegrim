@@ -1,13 +1,17 @@
-using System.Net;
+using System.Net.Sockets;
 using Fossegrim.Core.Devices;
+using Fossegrim.Core.Settings;
 using Fossegrim.Server.Api;
 using Fossegrim.Server.Authentication;
 using Fossegrim.Server.Configuration;
+using Fossegrim.Server.Networking;
 using Fossegrim.Server.Pairing;
 using Fossegrim.Server.Storage;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Options;
 
 namespace Fossegrim.Server;
 
@@ -43,8 +47,8 @@ internal static class ServerProgram
 			default:
 				await using (var app = CreateApp(commandLine.ConfigurationArguments, output, replaceServices))
 				{
-					PrepareStorage(app);
-					await app.RunAsync();
+					Prepare(app);
+					await Run(app);
 				}
 				return 0;
 			}
@@ -57,10 +61,25 @@ internal static class ServerProgram
 	}
 
 	/// <summary>Has to run before the server is started.</summary>
-	public static void PrepareStorage(WebApplication app)
+	public static void Prepare(WebApplication app)
 	{
 		app.Services.GetRequiredService<DataDirectory>().Create();
 		app.Services.GetRequiredService<Database>().Migrate();
+		app.Services.GetRequiredService<ServerCertificate>().CreateIfMissing();
+		Listen(app);
+	}
+
+	private static async Task Run(WebApplication app)
+	{
+		var address = app.Services.GetRequiredService<ListenAddress>().EndPoint;
+		try
+		{
+			await app.RunAsync();
+		}
+		catch (SocketException e)
+		{
+			throw new CommandException($"Cannot listen on {address}: {e.Message}");
+		}
 	}
 
 	public static WebApplication CreateApp(string[] configurationArguments, TextWriter output,
@@ -76,7 +95,7 @@ internal static class ServerProgram
 		// ASP.NET Core would log every request without a valid token.
 		builder.Logging.AddFilter(typeof(DeviceTokenHandler).FullName, LogLevel.Warning);
 		var options = ServerOptions.Read(builder.Configuration);
-		ListenOnlyOn(options.Listen, builder.WebHost);
+		ListenOnlyWhereTold(builder.WebHost);
 
 		var services = builder.Services;
 		services.AddSingleton(TimeProvider.System);
@@ -85,6 +104,9 @@ internal static class ServerProgram
 		AddCore(services);
 		AddStorage(services);
 		AddApi(services);
+		services.AddSingleton<ListenAddress>();
+		services.AddSingleton<ServerCertificate>();
+		services.AddSingleton<IMachineAddress, MachineAddress>();
 		services.AddHostedService<PairingAnnouncement>();
 		services.AddSingleton<PairCommand>();
 		replaceServices?.Invoke(services);
@@ -97,18 +119,29 @@ internal static class ServerProgram
 		var api = app.MapGroup("/api/v1");
 		api.MapStatus();
 		api.MapPairing();
+		api.MapServerSettings();
 		return app;
 	}
 
 	/// <summary>No other way to configure addresses in ASP.NET Core may open the server to the network.</summary>
-	private static void ListenOnlyOn(IPEndPoint address, ConfigureWebHostBuilder webHost)
+	private static void ListenOnlyWhereTold(ConfigureWebHostBuilder webHost)
 	{
 		webHost.PreferHostingUrls(false);
-		webHost.ConfigureKestrel(kestrel =>
+		// Replaces the endpoints from the "Kestrel" section of the configuration.
+		webHost.ConfigureKestrel(kestrel => kestrel.Configure());
+	}
+
+	/// <summary>Plain HTTP never leaves the machine: every address that others can reach is HTTPS only.</summary>
+	private static void Listen(WebApplication app)
+	{
+		var address = app.Services.GetRequiredService<ListenAddress>();
+		app.Services.GetRequiredService<IOptions<KestrelServerOptions>>().Value.Listen(address.EndPoint, endpoint =>
 		{
-			// Replaces the endpoints from the "Kestrel" section of the configuration.
-			kestrel.Configure();
-			kestrel.Listen(address);
+			if (!address.IsNetworkAccess)
+				return;
+			// No HTTP/3, which would also need the port for UDP.
+			endpoint.Protocols = HttpProtocols.Http1AndHttp2;
+			endpoint.UseHttps(app.Services.GetRequiredService<ServerCertificate>().Certificate);
 		});
 	}
 
@@ -129,6 +162,7 @@ internal static class ServerProgram
 	{
 		services.AddSingleton<PairingService>();
 		services.AddSingleton<PairedDevices>();
+		services.AddSingleton<ServerSettingsService>();
 	}
 
 	private static void AddStorage(IServiceCollection services)
@@ -136,7 +170,9 @@ internal static class ServerProgram
 		services.AddSingleton<DataDirectory>();
 		services.AddSingleton<Database>();
 		services.AddSingleton<IDeviceStore, SqliteDeviceStore>();
-		services.AddSingleton<ListenAddressStore>();
+		services.AddSingleton<IServerSettingsStore, SqliteServerSettingsStore>();
+		services.AddSingleton<ServerAddressStore>();
+		services.AddSingleton<SecretFiles>();
 	}
 
 	private static void AddApi(IServiceCollection services)

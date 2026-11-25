@@ -14,12 +14,25 @@ public abstract class ServerTest : IDisposable
 
 	private protected FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 11, 25, 12, 0, 0, TimeSpan.Zero));
 
-	private protected InMemoryServer StartServer()
+	private protected InMemoryServer StartServer(string? listen = null, string? publicAddress = null)
 	{
-		var server = new InMemoryServer(DataDirectory, Clock);
+		var server = new InMemoryServer(DataDirectory, Clock) { Listen = listen, PublicAddress = publicAddress };
 		servers.Add(server);
 		server.StartServer();
 		return server;
+	}
+
+	/// <summary>A client with the token of a newly paired device.</summary>
+	private protected Task<HttpClient> PairOwner(InMemoryServer server) => Pair(server, "--owner");
+
+	/// <summary>A client with the token of a newly paired device. The first device ever would be an Owner.</summary>
+	private protected Task<HttpClient> PairOperator(InMemoryServer server) => Pair(server);
+
+	private async Task<HttpClient> Pair(InMemoryServer server, params string[] options)
+	{
+		var run = await CommandRun.Start(["pair", "--data-dir", DataDirectory, .. options], Clock);
+		var pairing = await server.Pair(InMemoryServer.CodeIn(run.Output));
+		return server.CreateClientWithToken(pairing.Token);
 	}
 
 	/// <summary>The code that <c>fossegrim-server pair</c> prints for this test's data directory.</summary>

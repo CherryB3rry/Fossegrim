@@ -90,6 +90,17 @@ public sealed class CommandLineTests : ServerTest
 	}
 
 	[Fact]
+	public async Task PairFailsWhenTheServerNeverListened()
+	{
+		await CommandRun.Start(["--data-dir", DataDirectory, "--listen", "192.0.2.1:5443"], Clock);
+
+		var run = await CommandRun.Start(["pair", "--data-dir", DataDirectory], Clock);
+
+		Assert.Equal(1, run.ExitCode);
+		Assert.Contains("Start the server", run.Error);
+	}
+
+	[Fact]
 	public async Task ServerRunsWithTheGivenDataDirectory()
 	{
 		var run = await CommandRun.Start(["--data-dir", DataDirectory, "--listen", "127.0.0.1:0"], Clock);

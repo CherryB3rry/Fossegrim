@@ -44,6 +44,28 @@ public sealed class ListenTests : ServerTest
 	}
 
 	[Fact]
+	public async Task LinkOfALoopbackServerHasNeitherFingerprintNorPublicAddress()
+	{
+		using var output = new StringWriter();
+		await using var app = await StartOnSocket(["--Fossegrim:PublicAddress=bot.example.net"], output);
+
+		var run = await CommandRun.Start(["pair", "--data-dir", DataDirectory, "--public-address", "bot.example.net"], Clock);
+
+		foreach (var text in new[] { output.ToString(), run.Output })
+			Assert.Matches(@"fossegrim://127\.0\.0\.1:\d+/pair\?code=[2-9A-Z-]{9}\s", text);
+	}
+
+	[Theory]
+	[InlineData("127.0.0.1:0")]
+	[InlineData("[::1]:0")]
+	public async Task EveryLoopbackAddressIsPlainHttp(string listen)
+	{
+		await using var app = await StartOnSocket($"--Fossegrim:Listen={listen}");
+
+		Assert.Equal("http", new Uri(Assert.Single(app.Urls)).Scheme);
+	}
+
+	[Fact]
 	public async Task PairCommandPrintsTheAddressOfTheRunningServer()
 	{
 		await using var app = await StartOnSocket();
@@ -54,13 +76,14 @@ public sealed class ListenTests : ServerTest
 	}
 
 	[Theory]
-	[InlineData("0.0.0.0:5443")]
-	[InlineData("[::]:5443")]
-	[InlineData("192.0.2.1:5443")]
-	[InlineData("192.0.2.1")]
 	[InlineData("not-an-address")]
+	[InlineData("bot.example.net:5443")]
+	// IPAddress would read a number as an IPv4 address.
 	[InlineData("5443")]
-	public async Task OtherAddressesThanLoopbackAreRefused(string address)
+	[InlineData("5443:5443")]
+	// Reserved for documentation, so no machine has it.
+	[InlineData("192.0.2.1:5443")]
+	public async Task AddressesTheServerCannotListenOnAreRefused(string address)
 	{
 		var run = await CommandRun.Start(["--data-dir", DataDirectory, "--listen", address], Clock);
 
@@ -74,7 +97,7 @@ public sealed class ListenTests : ServerTest
 	{
 		var app = ServerProgram.CreateApp(
 			[$"--Fossegrim:DataDir={DataDirectory}", "--Fossegrim:Listen=127.0.0.1:0", .. args], output);
-		ServerProgram.PrepareStorage(app);
+		ServerProgram.Prepare(app);
 		await app.StartAsync(TestContext.Current.CancellationToken);
 		return app;
 	}
