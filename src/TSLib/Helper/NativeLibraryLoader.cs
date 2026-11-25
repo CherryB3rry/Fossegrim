@@ -7,6 +7,7 @@
 // You should have received a copy of the Open Software License along with this
 // program. If not, see <https://opensource.org/licenses/OSL-3.0>.
 
+using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -16,7 +17,7 @@ namespace TSLib.Helper;
 
 internal static class NativeLibraryLoader
 {
-	private static readonly NLog.Logger Log = NLog.LogManager.GetCurrentClassLogger();
+	private static readonly ILogger Log = TsLogging.GetLogger(typeof(NativeLibraryLoader));
 
 	public static bool DirectLoadLibrary(string lib, Action? dummyLoad = null)
 	{
@@ -28,7 +29,7 @@ internal static class NativeLibraryLoader
 			}
 			catch (DllNotFoundException ex)
 			{
-				Log.Error(ex, "Failed to load library \"{0}\".", lib);
+				Log.LogError(ex, "Failed to load library \"{0}\".", lib);
 				return false;
 			}
 		}
@@ -36,11 +37,11 @@ internal static class NativeLibraryLoader
 		{
 			foreach (var libPath in LibPathOptions(lib))
 			{
-				Log.Debug("Loading \"{0}\" from \"{1}\"", lib, libPath);
+				Log.LogDebug("Loading \"{0}\" from \"{1}\"", lib, libPath);
 				if (NativeLibrary.TryLoad(libPath, out _))
 					return true;
 			}
-			Log.Error("Failed to load library \"{0}\", error: {1}", lib, Marshal.GetLastWin32Error());
+			Log.LogError("Failed to load library \"{0}\", error: {1}", lib, Marshal.GetLastWin32Error());
 			return false;
 		}
 		return true;

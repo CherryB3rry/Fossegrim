@@ -9,7 +9,9 @@
 
 using CommandLine;
 using CommandLine.Text;
+using Microsoft.Extensions.Logging;
 using NLog;
+using NLog.Extensions.Logging;
 using System;
 using System.Globalization;
 using System.IO;
@@ -34,7 +36,6 @@ internal static class Setup
 	public static int Main(string[] args)
 	{
 		Thread.CurrentThread.Name = "TAB Main";
-		Tools.SetLogId("Core");
 
 		var parsedArgs = new Parser(with =>
 		{
@@ -71,6 +72,7 @@ internal static class Setup
 		}
 
 		SetupLog();
+		Tools.SetLogId("Core");
 		if (!SetupLibopus())
 			return ExitCodeLibopusLoadError;
 
@@ -110,6 +112,12 @@ internal static class Setup
 			Console.WriteLine("Your NLog target config is empty. Nothing will be logged!");
 			Console.WriteLine("Please refer to https://github.com/NLog/NLog/wiki/Configuration-file to learn more how to set up your own logging configuration.");
 		}
+
+		// TSLib logs through Microsoft.Extensions.Logging; route it into NLog.
+		// Let everything through here, NLog.config decides what is written.
+		TSLib.TsLogging.LoggerFactory = Microsoft.Extensions.Logging.LoggerFactory.Create(builder => builder
+			.SetMinimumLevel(Microsoft.Extensions.Logging.LogLevel.Trace)
+			.AddNLog());
 	}
 
 	public static bool SetupLibopus()

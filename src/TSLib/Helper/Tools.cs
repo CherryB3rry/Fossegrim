@@ -7,7 +7,7 @@
 // You should have received a copy of the Open Software License along with this
 // program. If not, see <https://opensource.org/licenses/OSL-3.0>.
 
-using NLog;
+using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -56,8 +56,22 @@ public static class Tools
 
 	// Generic
 
+	private static readonly ILogger BotIdScopeLogger = TsLogging.GetLogger("TSLib");
+
 	public static void SetLogId(Id id) => SetLogId(id.ToString());
-	public static void SetLogId(string id) => ScopeContext.PushProperty("BotId", id);
+
+	/// <summary>
+	/// Tags every log written later on the current thread (and the async flow started from it) with <c>BotId</c>.
+	/// The scope is left open on purpose: it is set once at the start of a thread that belongs to one bot.
+	/// Call it after <see cref="TsLogging.LoggerFactory"/> is set, or the tag is lost.
+	/// </summary>
+	public static void SetLogId(string id) => _ = LogIdScope(id);
+
+	/// <summary>Tags every log written until the returned scope is disposed with <c>BotId</c>.</summary>
+	public static IDisposable? LogIdScope(Id id) => LogIdScope(id.ToString());
+
+	/// <inheritdoc cref="LogIdScope(Id)"/>
+	public static IDisposable? LogIdScope(string id) => BotIdScopeLogger.BeginScope(new[] { new KeyValuePair<string, object?>("BotId", id) });
 
 	public static Exception UnhandledDefault<T>(T value) where T : struct
 	{

@@ -7,6 +7,7 @@
 // You should have received a copy of the Open Software License along with this
 // program. If not, see <https://opensource.org/licenses/OSL-3.0>.
 
+using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -19,7 +20,7 @@ namespace TSLib.Scheduler;
 
 public sealed class DedicatedTaskScheduler : TaskScheduler, IDisposable
 {
-	private static readonly NLog.Logger Log = NLog.LogManager.GetCurrentClassLogger();
+	private static readonly ILogger Log = TsLogging.GetLogger(typeof(DedicatedTaskScheduler));
 	private static readonly TimeSpan CombineTimerThreshold = TimeSpan.FromMilliseconds(10);
 	private readonly TaskFactory factory;
 	private readonly BlockingCollection<Task> queue = new();
@@ -77,9 +78,9 @@ public sealed class DedicatedTaskScheduler : TaskScheduler, IDisposable
 				}
 			}
 		}
-		Log.Debug("Finalizing TaskScheduler");
+		Log.LogDebug("Finalizing TaskScheduler");
 		queue.Dispose();
-		Log.Debug("TaskScheduler closed");
+		Log.LogDebug("TaskScheduler closed");
 	}
 
 	private TimeSpan DispatchTimers()
@@ -87,7 +88,9 @@ public sealed class DedicatedTaskScheduler : TaskScheduler, IDisposable
 		var now = GetTimestamp();
 		if (timers.Count == 0)
 		{
-			Log.ConditionalTrace("Quick return 1");
+#if DEBUG
+			Log.LogTrace("Quick return 1");
+#endif
 			nextTimerDue = TimeSpan.MaxValue;
 			return Timeout.InfiniteTimeSpan;
 		}
@@ -101,11 +104,15 @@ public sealed class DedicatedTaskScheduler : TaskScheduler, IDisposable
 		//       When we are not in 'inf' state we will just check like normal.
 		if (queue.Count > 0 && now + CombineTimerThreshold < nextTimerDue && nextTimerDue != TimeSpan.MaxValue)
 		{
-			Log.ConditionalTrace("Quick return 2");
+#if DEBUG
+			Log.LogTrace("Quick return 2");
+#endif
 			return nextTimerDue - now;
 		}
 
-		Log.ConditionalTrace("Recalc");
+#if DEBUG
+		Log.LogTrace("Recalc");
+#endif
 
 		var timeTillNextTimer = TimeSpan.MaxValue;
 		foreach (var timer in timers) // TODO might be modified
@@ -158,7 +165,7 @@ public sealed class DedicatedTaskScheduler : TaskScheduler, IDisposable
 			lastTaskCompleted = GetTimestamp();
 		}
 
-		Log.Trace("Processing Task {0} {1}", task.Id, inline ? "inline" : "from queue");
+		Log.LogTrace("Processing Task {0} {1}", task.Id, inline ? "inline" : "from queue");
 		taskStack.Push(task);
 	}
 
@@ -167,19 +174,19 @@ public sealed class DedicatedTaskScheduler : TaskScheduler, IDisposable
 		var now = GetTimestamp();
 		var calcTime = (now - lastTaskCompleted);
 		actualRunningTime += calcTime;
-		Log.Trace("Task {0} took {1:F3}ms. Resulted {2}", task.Id, calcTime.TotalMilliseconds, task.Status);
+		Log.LogTrace("Task {0} took {1:F3}ms. Resulted {2}", task.Id, calcTime.TotalMilliseconds, task.Status);
 		lastTaskCompleted = now;
 
 		Trace.Assert(task == taskStack.Pop());
 		if (taskStack.Count == 0)
 		{
 			var overallTime = overallWatch.Elapsed;
-			Log.Debug("Overall call time: {0:F3} Task Time: {1:F3} Overhead: {2:F3}",
+			Log.LogDebug("Overall call time: {0:F3} Task Time: {1:F3} Overhead: {2:F3}",
 				overallTime.TotalMilliseconds,
 				actualRunningTime.TotalMilliseconds,
 				(overallTime - actualRunningTime).TotalMilliseconds);
 			if (queue.Count == 0)
-				Log.Trace("Eoq");
+				Log.LogTrace("Eoq");
 		}
 	}
 #endif
@@ -201,7 +208,7 @@ public sealed class DedicatedTaskScheduler : TaskScheduler, IDisposable
 		}
 		catch (Exception ex)
 		{
-			Log.Debug(ex, "Dropping Task");
+			Log.LogDebug(ex, "Dropping Task");
 		}
 	}
 
@@ -242,7 +249,7 @@ public sealed class DedicatedTaskScheduler : TaskScheduler, IDisposable
 		if (!IsOwnThread)
 		{
 			var stack = new StackTrace();
-			Log.Error("Current call is not scheduled correctly. Sched: {0}, Own: {1}. Stack: {2}",
+			Log.LogError("Current call is not scheduled correctly. Sched: {0}, Own: {1}. Stack: {2}",
 				(Current as DedicatedTaskScheduler)?.logId.ToString() ?? $"S{Current.Id}",
 				logId,
 				stack

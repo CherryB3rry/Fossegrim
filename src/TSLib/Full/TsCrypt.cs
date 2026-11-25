@@ -8,6 +8,7 @@
 // program. If not, see <https://opensource.org/licenses/OSL-3.0>.
 
 using Chaos.NaCl.Ed25519Ref10;
+using Microsoft.Extensions.Logging;
 using Org.BouncyCastle.Asn1.X9;
 using Org.BouncyCastle.Crypto;
 using Org.BouncyCastle.Crypto.Engines;
@@ -31,7 +32,7 @@ namespace TSLib.Full;
 /// <summary>Provides all cryptographic functions needed for the low- and high level TeamSpeak protocol usage.</summary>
 public sealed class TsCrypt
 {
-	private static readonly NLog.Logger Log = NLog.LogManager.GetCurrentClassLogger();
+	private static readonly ILogger Log = TsLogging.GetLogger(typeof(TsCrypt));
 	private static ReadOnlySpan<byte> DummyKeyAndNonceString => @"c:\windows\system\firewall32.cpl"u8;
 	private static ReadOnlySpan<byte> DummyKey => DummyKeyAndNonceString[..16];
 	private static ReadOnlySpan<byte> DummyIv => DummyKeyAndNonceString[16..32];
@@ -150,15 +151,15 @@ public sealed class TsCrypt
 		var sw = Stopwatch.StartNew();
 		if (!Licenses.Parse(licenseBytes).Get(out var licenseChain, out var error))
 			return error;
-		Log.Debug("Parsed license successfully in {0:F3}ms", sw.Elapsed.TotalMilliseconds);
+		Log.LogDebug("Parsed license successfully in {0:F3}ms", sw.Elapsed.TotalMilliseconds);
 
 		sw.Restart();
 		var key = licenseChain.DeriveKey();
-		Log.Debug("Processed license successfully in {0:F3}ms", sw.Elapsed.TotalMilliseconds);
+		Log.LogDebug("Processed license successfully in {0:F3}ms", sw.Elapsed.TotalMilliseconds);
 
 		sw.Restart();
 		var keyArr = GetSharedSecret2(key, privateKey);
-		Log.Debug("Calculated shared secret in {0:F3}ms", sw.Elapsed.TotalMilliseconds);
+		Log.LogDebug("Calculated shared secret in {0:F3}ms", sw.Elapsed.TotalMilliseconds);
 
 		return SetSharedSecret(alphaTmp, betaBytes, keyArr);
 	}
@@ -369,7 +370,7 @@ public sealed class TsCrypt
 			}
 			catch (Exception ex)
 			{
-				Log.Error(ex, "Internal encryption error.");
+				Log.LogError(ex, "Internal encryption error.");
 				throw;
 			}
 		}
@@ -423,7 +424,7 @@ public sealed class TsCrypt
 		//  with the dummy key.
 		if (packet.PacketType == PacketType.Ack && packet.PacketId <= 2)
 		{
-			Log.Debug("Using shady ack workaround.");
+			Log.LogDebug("Using shady ack workaround.");
 			return DecryptData(ref packet, true);
 		}
 		else

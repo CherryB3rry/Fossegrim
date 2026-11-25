@@ -5,8 +5,8 @@ meet in a temporary channel, send a chat message in both directions, and client 
 streams three seconds of Opus music that client B must receive. Every step prints
 `PASS`, `FAIL` or `INFO`. The exit code is `0` when nothing failed.
 
-The project is not part of the solution. It is replaced by the integration tests of
-the TeamSpeak adapter.
+The project is not part of the solution, so building the solution does not check it.
+Delete it once the integration tests of the TeamSpeak adapter exist.
 
 ## Start the test servers
 
@@ -34,13 +34,6 @@ fields the two servers send, save one verbose log per server and run:
 ```sh
 python3 tools/ts-compat-spike/diff-fields.py ts3.log ts6.log
 ```
-
-## Known breakage
-
-Ticket 02 moves TSLib to `src/TSLib`, and ticket 03 replaces NLog with
-Microsoft.Extensions.Logging. After that, fix the project reference and
-`ConfigureLogging` in `Program.cs`, or delete the spike once the adapter's integration
-tests exist.
 
 ## Clean up
 

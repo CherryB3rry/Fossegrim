@@ -7,6 +7,7 @@
 // You should have received a copy of the Open Software License along with this
 // program. If not, see <https://opensource.org/licenses/OSL-3.0>.
 
+using Microsoft.Extensions.Logging;
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
@@ -164,9 +165,9 @@ public sealed partial class TsFullClient : TsBaseFunctions, IAudioActiveProducer
 		scheduler.VerifyOwnThread();
 
 		if (ctx != context)
-			Log.Debug("Stray disconnect from old packethandler");
+			Log.LogDebug("Stray disconnect from old packethandler");
 
-		Log.Debug("ChangeState {0} -> {1} (error:{2})", status, setStatus, error?.ErrorFormat() ?? "none");
+		Log.LogDebug("ChangeState {0} -> {1} (error:{2})", status, setStatus, error?.ErrorFormat() ?? "none");
 
 		switch ((status, setStatus))
 		{
@@ -215,12 +216,12 @@ public sealed partial class TsFullClient : TsBaseFunctions, IAudioActiveProducer
 		case PacketType.Command:
 		case PacketType.CommandLow:
 			var data = packet.Data;
-			if (Log.IsDebugEnabled)
-				Log.Debug("[I] {0}", Tools.Utf8Encoder.GetString(packet.Data));
+			if (Log.IsDebugEnabled())
+				Log.LogDebug("[I] {0}", Tools.Utf8Encoder.GetString(packet.Data));
 			_ = scheduler.Invoke(() =>
 			{
 				if (ctx != context)
-					Log.Debug("Stray packet from old packethandler");
+					Log.LogDebug("Stray packet from old packethandler");
 
 				if (msgProc.PushMessage(data) is { } notif)
 					InvokeEvent(notif);
@@ -244,9 +245,9 @@ public sealed partial class TsFullClient : TsBaseFunctions, IAudioActiveProducer
 			{
 				var errorNum = BinaryPrimitives.ReadUInt32LittleEndian(packet.Data.AsSpan(1));
 				if (Enum.IsDefined(typeof(TsErrorCode), errorNum))
-					Log.Info("Got init error: {0}", (TsErrorCode)errorNum);
+					Log.LogInformation("Got init error: {0}", (TsErrorCode)errorNum);
 				else
-					Log.Warn("Got undefined init error: {0}", errorNum);
+					Log.LogWarning("Got undefined init error: {0}", errorNum);
 				_ = scheduler.Invoke(() => ChangeState(ctx, TsClientStatus.Disconnected));
 			}
 			break;
@@ -462,11 +463,11 @@ public sealed partial class TsFullClient : TsBaseFunctions, IAudioActiveProducer
 		}
 
 		var message = com.ToString();
-		Log.Debug("[O] {0}", message);
+		Log.LogDebug("[O] {0}", message);
 		byte[] data = Tools.Utf8Encoder.GetBytes(message);
 		var sendResult = context.PacketHandler.AddOutgoingPacket(data, PacketType.Command);
 		if (!sendResult)
-			Log.Debug("packetHandler couldn't send packet: {0}", sendResult.Error);
+			Log.LogDebug("packetHandler couldn't send packet: {0}", sendResult.Error);
 		return R.Ok;
 	}
 

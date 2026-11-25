@@ -8,9 +8,8 @@
 // Usage: dotnet run --project tools/ts-compat-spike -- <host:port> [--verbose]
 
 using System.Diagnostics;
-using NLog;
-using NLog.Config;
-using NLog.Targets;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Console;
 using TSLib;
 using TSLib.Audio;
 using TSLib.Audio.Opus;
@@ -19,6 +18,7 @@ using TSLib.Full.Book;
 using TSLib.Helper;
 using TSLib.Messages;
 using TSLib.Scheduler;
+using LogLevel = Microsoft.Extensions.Logging.LogLevel;
 
 if (args.Length < 1)
 {
@@ -27,7 +27,9 @@ if (args.Length < 1)
 }
 
 var address = args[0];
-ConfigureLogging(verbose: args.Contains("--verbose"));
+// Disposed last, because the console logger writes its remaining lines on dispose.
+using var loggerFactory = CreateLoggerFactory(verbose: args.Contains("--verbose"));
+TsLogging.LoggerFactory = loggerFactory;
 
 var report = new Report();
 var connectTimeout = TimeSpan.FromSeconds(20);
@@ -99,13 +101,15 @@ async Task ReportChat(SpikeClient from, SpikeClient to)
 	report.Add($"Chat {from.Name} -> {to.Name}", error is null, error ?? "received");
 }
 
-static void ConfigureLogging(bool verbose)
-{
-	var config = new LoggingConfiguration();
-	var console = new ConsoleTarget("console") { Layout = "${time} ${level:uppercase=true:padding=5} ${logger:shortName=true}: ${message}" };
-	config.AddRule(verbose ? NLog.LogLevel.Trace : NLog.LogLevel.Warn, NLog.LogLevel.Fatal, console);
-	LogManager.Configuration = config;
-}
+// One line per entry: diff-fields.py reads the log line by line.
+static ILoggerFactory CreateLoggerFactory(bool verbose) => LoggerFactory.Create(builder => builder
+	.SetMinimumLevel(verbose ? LogLevel.Trace : LogLevel.Warning)
+	.AddSimpleConsole(options =>
+	{
+		options.SingleLine = true;
+		options.TimestampFormat = "HH:mm:ss.fff ";
+		options.ColorBehavior = LoggerColorBehavior.Disabled;
+	}));
 
 /// <summary>One received voice packet: [voice packet id (2), sender client id (2), codec (1), data].</summary>
 readonly record struct VoicePacket(ushort PacketId, ushort Sender, Codec Codec);

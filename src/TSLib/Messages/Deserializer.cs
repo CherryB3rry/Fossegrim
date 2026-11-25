@@ -7,6 +7,7 @@
 // You should have received a copy of the Open Software License along with this
 // program. If not, see <https://opensource.org/licenses/OSL-3.0>.
 
+using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using TSLib.Helper;
@@ -15,7 +16,7 @@ namespace TSLib.Messages;
 
 public class Deserializer
 {
-	protected static readonly NLog.Logger Log = NLog.LogManager.GetCurrentClassLogger();
+	protected static readonly ILogger Log = TsLogging.GetLogger(typeof(Deserializer));
 	public IPermissionTransform PermissionTransform { get; set; } = DummyPermissionTransform.Instance;
 
 	private const byte AsciiSpace = (byte)' ';
@@ -146,7 +147,7 @@ public class Deserializer
 		}
 		catch (Exception ex)
 		{
-			Log.Error(ex, "Deserialization format error. Data: class:{0} field:{1} value:{2} msg:{3}", qm.GetType().Name, key.NewUtf8String(), value.NewUtf8String(), line.NewUtf8String());
+			Log.LogError(ex, "Deserialization format error. Data: class:{0} field:{1} value:{2} msg:{3}", qm.GetType().Name, key.NewUtf8String(), value.NewUtf8String(), line.NewUtf8String());
 			return false;
 		}
 	}

@@ -7,6 +7,7 @@
 // You should have received a copy of the Open Software License along with this
 // program. If not, see <https://opensource.org/licenses/OSL-3.0>.
 
+using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -17,7 +18,7 @@ namespace TSLib;
 
 internal abstract class BaseMessageProcessor(Func<string, NotificationType> findTypeOfNotification)
 {
-	protected static readonly NLog.Logger Log = NLog.LogManager.GetCurrentClassLogger();
+	protected static readonly ILogger Log = TsLogging.GetLogger(typeof(BaseMessageProcessor));
 	protected readonly List<WaitBlock>?[] dependingBlocks = new List<WaitBlock>?[Enum.GetValues<NotificationType>().Length];
 	public Deserializer Deserializer { get; } = new();
 
@@ -39,7 +40,7 @@ internal abstract class BaseMessageProcessor(Func<string, NotificationType> find
 		if (hasEqual || (ntfyType = findTypeOfNotification(notifyname)) == NotificationType.Unknown)
 		{
 			if (!hasEqual)
-				Log.Debug("Maybe unknown notification: {0}", notifyname);
+				Log.LogDebug("Maybe unknown notification: {0}", notifyname);
 			cmdLineBuffer = message;
 			return null;
 		}
@@ -52,7 +53,7 @@ internal abstract class BaseMessageProcessor(Func<string, NotificationType> find
 			var notification = Deserializer.GenerateNotification(lineDataPart, ntfyType);
 			if (notification is null)
 			{
-				Log.Warn("Got unparsable message. ({0})", msgSpan.NewUtf8String());
+				Log.LogWarning("Got unparsable message. ({0})", msgSpan.NewUtf8String());
 				return null;
 			}
 

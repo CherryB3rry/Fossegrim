@@ -7,6 +7,7 @@
 // You should have received a copy of the Open Software License along with this
 // program. If not, see <https://opensource.org/licenses/OSL-3.0>.
 
+using Microsoft.Extensions.Logging;
 using System;
 using System.Diagnostics;
 using System.Threading.Tasks;
@@ -20,7 +21,7 @@ namespace TSLib;
 /// </summary>
 internal sealed class WaitBlock : IDisposable
 {
-	private static readonly NLog.Logger Log = NLog.LogManager.GetCurrentClassLogger();
+	private static readonly ILogger Log = TsLogging.GetLogger(typeof(WaitBlock));
 	private const string NotANotifyBlock = "This waitblock has no dependent notification";
 	private const string NotifyListEmpty = "Depending notification array must not be empty";
 	private const string NotifyDoesNotMatch = "The notification does not match this waitblock";

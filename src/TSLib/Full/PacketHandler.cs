@@ -7,7 +7,7 @@
 // You should have received a copy of the Open Software License along with this
 // program. If not, see <https://opensource.org/licenses/OSL-3.0>.
 
-using NLog;
+using Microsoft.Extensions.Logging;
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
@@ -165,7 +165,7 @@ internal sealed class PacketHandler<TIn, TOut>
 			pingCheckRunning = 0;
 			pingCheck = Tools.Now;
 			if (resendTimer == null)
-				resendTimer = new Timer((_) => { using (ScopeContext.PushProperty("BotId", id)) ResendLoop(); }, null, ClockResolution, ClockResolution);
+				resendTimer = new Timer((_) => { using (Tools.LogIdScope(id)) ResendLoop(); }, null, ClockResolution, ClockResolution);
 			return R.Ok;
 		}
 	}
@@ -176,7 +176,7 @@ internal sealed class PacketHandler<TIn, TOut>
 		var wasClosed = Interlocked.Exchange(ref closed, 1);
 		if (wasClosed != 0)
 			return;
-		Log.Debug("Stopping PacketHandler {0}", closeReason);
+		Log.LogDebug("Stopping PacketHandler {0}", closeReason);
 
 		lock (sendLoopLock)
 		{
@@ -269,7 +269,7 @@ internal sealed class PacketHandler<TIn, TOut>
 		case PacketType.Voice:
 		case PacketType.VoiceWhisper:
 			BinaryPrimitives.WriteUInt16BigEndian(packet.Data, packet.PacketId);
-			LogRawVoice.Trace("[O] {0}", packet);
+			if (LogRawVoice.IsTraceEnabled()) LogRawVoice.LogTrace("[O] {0}", packet);
 			break;
 
 		case PacketType.Command:
@@ -277,33 +277,33 @@ internal sealed class PacketHandler<TIn, TOut>
 			packet.PacketFlags |= PacketFlags.Newprotocol;
 			var resendPacket = new ResendPacket<TOut>(packet);
 			packetAckManager.Add(packet.PacketId, resendPacket);
-			LogRaw.Debug("[O] {0}", packet);
+			if (LogRaw.IsDebugEnabled()) LogRaw.LogDebug("[O] {0}", packet);
 			break;
 
 		case PacketType.Ping:
 			lastSentPingId = packet.PacketId;
 			packet.PacketFlags |= PacketFlags.Unencrypted;
-			LogRaw.Trace("[O] Ping {0}", packet.PacketId);
+			if (LogRaw.IsTraceEnabled()) LogRaw.LogTrace("[O] Ping {0}", packet.PacketId);
 			break;
 
 		case PacketType.Pong:
 			packet.PacketFlags |= PacketFlags.Unencrypted;
-			LogRaw.Trace("[O] Pong {0}", BinaryPrimitives.ReadUInt16BigEndian(packet.Data));
+			if (LogRaw.IsTraceEnabled()) LogRaw.LogTrace("[O] Pong {0}", BinaryPrimitives.ReadUInt16BigEndian(packet.Data));
 			break;
 
 		case PacketType.Ack:
-			LogRaw.Debug("[O] Acking Ack: {0}", BinaryPrimitives.ReadUInt16BigEndian(packet.Data));
+			if (LogRaw.IsDebugEnabled()) LogRaw.LogDebug("[O] Acking Ack: {0}", BinaryPrimitives.ReadUInt16BigEndian(packet.Data));
 			break;
 
 		case PacketType.AckLow:
-			LogRaw.Debug("[O] Acking AckLow: {0}", BinaryPrimitives.ReadUInt16BigEndian(packet.Data));
+			if (LogRaw.IsDebugEnabled()) LogRaw.LogDebug("[O] Acking AckLow: {0}", BinaryPrimitives.ReadUInt16BigEndian(packet.Data));
 			break;
 
 		case PacketType.Init1:
 			packet.PacketFlags |= PacketFlags.Unencrypted;
 			initPacketCheck = new ResendPacket<TOut>(packet);
-			LogRaw.Debug("[O] InitID: {0}", packet.Data[4]);
-			LogRaw.Trace("[O] {0}", packet);
+			if (LogRaw.IsDebugEnabled()) LogRaw.LogDebug("[O] InitID: {0}", packet.Data[4]);
+			if (LogRaw.IsTraceEnabled()) LogRaw.LogTrace("[O] {0}", packet);
 			break;
 
 		case var _unhandled:
@@ -335,7 +335,7 @@ internal sealed class PacketHandler<TIn, TOut>
 		if (self is null) { Trace.Fail("SocketEvent self is null"); return; }
 
 		bool isAsync;
-		using (ScopeContext.PushProperty("BotId", self.id))
+		using (Tools.LogIdScope(self.id))
 		{
 			do
 			{
@@ -348,7 +348,7 @@ internal sealed class PacketHandler<TIn, TOut>
 				}
 				else
 				{
-					Log.Debug("Socket error: {@args}", args);
+					Log.LogDebug("Socket error: {@args}", args);
 					if (args.SocketError == SocketError.ConnectionReset)
 					{
 						self.Stop(Reason.SocketError);
@@ -362,7 +362,7 @@ internal sealed class PacketHandler<TIn, TOut>
 
 					Trace.Assert(self.socket != null, nameof(self.socket) + " is null");
 					try { isAsync = self.socket!.ReceiveFromAsync(args); }
-					catch (Exception ex) { Log.Debug(ex, "Error starting socket receive"); return; }
+					catch (Exception ex) { Log.LogDebug(ex, "Error starting socket receive"); return; }
 				}
 			} while (!isAsync);
 		}
@@ -373,18 +373,18 @@ internal sealed class PacketHandler<TIn, TOut>
 		if (Packet<TIn>.FromRaw(buffer) is not { } packet)
 		{
 			// Invalid packet, ignore
-			LogRaw.Warn("Dropping invalid packet: {0}", DebugUtil.DebugToHex(buffer));
+			LogRaw.LogWarning("Dropping invalid packet: {0}", DebugUtil.DebugToHex(buffer));
 			return;
 		}
 
 		// DebugToHex is costly and allocates, precheck before logging
-		if (LogRaw.IsTraceEnabled)
-			LogRaw.Trace("[I] Raw {0}", DebugUtil.DebugToHex(packet.Raw));
+		if (LogRaw.IsTraceEnabled())
+			LogRaw.LogTrace("[I] Raw {0}", DebugUtil.DebugToHex(packet.Raw));
 
 		FindIncomingGenerationId(ref packet);
 		if (!tsCrypt.Decrypt(ref packet))
 		{
-			LogRaw.Warn("Dropping not decryptable packet: {0}", DebugUtil.DebugToHex(packet.Raw));
+			LogRaw.LogWarning("Dropping not decryptable packet: {0}", DebugUtil.DebugToHex(packet.Raw));
 			return;
 		}
 
@@ -395,37 +395,37 @@ internal sealed class PacketHandler<TIn, TOut>
 		switch (packet.PacketType)
 		{
 		case PacketType.Voice:
-			LogRawVoice.Trace("[I] {0}", packet);
+			if (LogRawVoice.IsTraceEnabled()) LogRawVoice.LogTrace("[I] {0}", packet);
 			passPacketToEvent = ReceiveVoice(ref packet, receiveWindowVoice);
 			break;
 		case PacketType.VoiceWhisper:
-			LogRawVoice.Trace("[I] {0}", packet);
+			if (LogRawVoice.IsTraceEnabled()) LogRawVoice.LogTrace("[I] {0}", packet);
 			passPacketToEvent = ReceiveVoice(ref packet, receiveWindowVoiceWhisper);
 			break;
 		case PacketType.Command:
-			LogRaw.Debug("[I] {0}", packet);
+			if (LogRaw.IsDebugEnabled()) LogRaw.LogDebug("[I] {0}", packet);
 			passPacketToEvent = ReceiveCommand(ref packet, receiveQueueCommand, PacketType.Ack);
 			break;
 		case PacketType.CommandLow:
-			LogRaw.Debug("[I] {0}", packet);
+			if (LogRaw.IsDebugEnabled()) LogRaw.LogDebug("[I] {0}", packet);
 			passPacketToEvent = ReceiveCommand(ref packet, receiveQueueCommandLow, PacketType.AckLow);
 			break;
 		case PacketType.Ping:
-			LogRaw.Trace("[I] Ping {0}", packet.PacketId);
+			if (LogRaw.IsTraceEnabled()) LogRaw.LogTrace("[I] Ping {0}", packet.PacketId);
 			ReceivePing(ref packet);
 			break;
 		case PacketType.Pong:
-			LogRaw.Trace("[I] Pong {0}", BinaryPrimitives.ReadUInt16BigEndian(packet.Data));
+			if (LogRaw.IsTraceEnabled()) LogRaw.LogTrace("[I] Pong {0}", BinaryPrimitives.ReadUInt16BigEndian(packet.Data));
 			passPacketToEvent = ReceivePong(ref packet);
 			break;
 		case PacketType.Ack:
-			LogRaw.Debug("[I] Acking: {0}", BinaryPrimitives.ReadUInt16BigEndian(packet.Data));
+			if (LogRaw.IsDebugEnabled()) LogRaw.LogDebug("[I] Acking: {0}", BinaryPrimitives.ReadUInt16BigEndian(packet.Data));
 			passPacketToEvent = ReceiveAck(ref packet);
 			break;
 		case PacketType.AckLow: break;
 		case PacketType.Init1:
-			if (!LogRaw.IsTraceEnabled) LogRaw.Debug("[I] InitID: {0}", packet.Data[0]);
-			if (!LogRaw.IsDebugEnabled) LogRaw.Trace("[I] {0}", packet);
+			if (!LogRaw.IsTraceEnabled()) LogRaw.LogDebug("[I] InitID: {0}", packet.Data[0]);
+			if (!LogRaw.IsDebugEnabled()) LogRaw.LogTrace("[I] {0}", packet);
 			passPacketToEvent = ReceiveInitAck(ref packet);
 			break;
 		case var _unhandled:
@@ -544,7 +544,7 @@ internal sealed class PacketHandler<TIn, TOut>
 			}
 			catch (Exception ex)
 			{
-				LogRaw.Warn(ex, "Got invalid compressed data.");
+				LogRaw.LogWarning(ex, "Got invalid compressed data.");
 				return false;
 			}
 		}
@@ -621,7 +621,7 @@ internal sealed class PacketHandler<TIn, TOut>
 			// optional: add random number check from init data
 			if (!tsCrypt.ProcessInit1<TIn>(packet.Data).Get(out var forwardData, out var error))
 			{
-				LogRaw.Debug("Error init: {0}", error);
+				if (LogRaw.IsDebugEnabled()) LogRaw.LogDebug("Error init: {0}", error);
 				return false;
 			}
 			initPacketCheck = null;
@@ -646,7 +646,7 @@ internal sealed class PacketHandler<TIn, TOut>
 			smoothedRtt = TimeSpan.FromTicks((long)((1 - AlphaSmooth) * smoothedRtt.Ticks + AlphaSmooth * sampleRtt.Ticks));
 		smoothedRttVar = TimeSpan.FromTicks((long)((1 - BetaSmooth) * smoothedRttVar.Ticks + BetaSmooth * Math.Abs(sampleRtt.Ticks - smoothedRtt.Ticks)));
 		currentRto = smoothedRtt + Tools.Max(ClockResolution, TimeSpan.FromTicks(4 * smoothedRttVar.Ticks));
-		LogRtt.Debug("RTT SRTT:{0} RTTVAR:{1} RTO:{2}", smoothedRtt, smoothedRttVar, currentRto);
+		if (LogRtt.IsDebugEnabled()) LogRtt.LogDebug("RTT SRTT:{0} RTTVAR:{1} RTO:{2}", smoothedRtt, smoothedRttVar, currentRto);
 	}
 
 	/// <summary>
@@ -658,7 +658,7 @@ internal sealed class PacketHandler<TIn, TOut>
 		var wasRunning = Interlocked.Exchange(ref pingCheckRunning, 1);
 		if (wasRunning != 0)
 		{
-			Log.Warn("Previous resend tick didn't finish");
+			Log.LogWarning("Previous resend tick didn't finish");
 			return;
 		}
 
@@ -697,7 +697,7 @@ internal sealed class PacketHandler<TIn, TOut>
 			var elapsed = lastMessageTimer.Elapsed;
 			if (elapsed > PacketTimeout)
 			{
-				LogTimeout.Debug("TIMEOUT: Got no ping packet response for {0}", elapsed);
+				if (LogTimeout.IsDebugEnabled()) LogTimeout.LogDebug("TIMEOUT: Got no ping packet response for {0}", elapsed);
 				Stop(Reason.Timeout);
 				return;
 			}
@@ -721,14 +721,14 @@ internal sealed class PacketHandler<TIn, TOut>
 		// Check if the packet timed out completely
 		if (packet.FirstSendTime < now - PacketTimeout)
 		{
-			LogTimeout.Debug("TIMEOUT: {0}", packet);
+			if (LogTimeout.IsDebugEnabled()) LogTimeout.LogDebug("TIMEOUT: {0}", packet);
 			return true;
 		}
 
 		// Check if we should retransmit a packet because it probably got lost
 		if (packet.LastSendTime < now - currentRto)
 		{
-			LogTimeout.Debug("RESEND: {0}", packet);
+			if (LogTimeout.IsDebugEnabled()) LogTimeout.LogDebug("RESEND: {0}", packet);
 			currentRto += currentRto;
 			if (currentRto > MaxRetryInterval)
 				currentRto = MaxRetryInterval;
@@ -748,8 +748,8 @@ internal sealed class PacketHandler<TIn, TOut>
 		NetworkStats.LogOutPacket(ref packet);
 
 		// DebugToHex is costly and allocates, precheck before logging
-		if (LogRaw.IsTraceEnabled)
-			LogRaw.Trace("[O] Raw: {0}", DebugUtil.DebugToHex(packet.Raw));
+		if (LogRaw.IsTraceEnabled())
+			LogRaw.LogTrace("[O] Raw: {0}", DebugUtil.DebugToHex(packet.Raw));
 
 		try
 		{
@@ -758,13 +758,13 @@ internal sealed class PacketHandler<TIn, TOut>
 			var elap = sw.ElapsedMilliseconds;
 			if (elap > 100)
 			{
-				LogRaw.Warn("Raw LONG: {0}ms", elap);
+				LogRaw.LogWarning("Raw LONG: {0}ms", elap);
 			}
 			return R.Ok;
 		}
 		catch (SocketException ex)
 		{
-			LogRaw.Warn(ex, "Failed to deliver packet (Err:{0})", ex.SocketErrorCode);
+			LogRaw.LogWarning(ex, "Failed to deliver packet (Err:{0})", ex.SocketErrorCode);
 			return "Socket send error";
 		}
 	}
@@ -772,11 +772,11 @@ internal sealed class PacketHandler<TIn, TOut>
 
 internal static class PacketHandlerConst
 {
-	public static readonly Logger Log = LogManager.GetLogger("TSLib.PacketHandler");
-	public static readonly Logger LogRtt = LogManager.GetLogger("TSLib.PacketHandler.Rtt");
-	public static readonly Logger LogRaw = LogManager.GetLogger("TSLib.PacketHandler.Raw");
-	public static readonly Logger LogRawVoice = LogManager.GetLogger("TSLib.PacketHandler.Raw.Voice");
-	public static readonly Logger LogTimeout = LogManager.GetLogger("TSLib.PacketHandler.Timeout");
+	public static readonly ILogger Log = TsLogging.GetLogger("TSLib.PacketHandler");
+	public static readonly ILogger LogRtt = TsLogging.GetLogger("TSLib.PacketHandler.Rtt");
+	public static readonly ILogger LogRaw = TsLogging.GetLogger("TSLib.PacketHandler.Raw");
+	public static readonly ILogger LogRawVoice = TsLogging.GetLogger("TSLib.PacketHandler.Raw.Voice");
+	public static readonly ILogger LogTimeout = TsLogging.GetLogger("TSLib.PacketHandler.Timeout");
 
 	/// <summary>Elapsed time since first send timestamp until the connection is considered lost.</summary>
 	public static readonly TimeSpan PacketTimeout = TimeSpan.FromSeconds(30);

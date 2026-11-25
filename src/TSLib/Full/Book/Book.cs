@@ -7,6 +7,7 @@
 // You should have received a copy of the Open Software License along with this
 // program. If not, see <https://opensource.org/licenses/OSL-3.0>.
 
+using Microsoft.Extensions.Logging;
 using System;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -19,7 +20,7 @@ namespace TSLib.Full.Book;
 
 public partial class Connection
 {
-	private static readonly NLog.Logger Log = NLog.LogManager.GetCurrentClassLogger();
+	private static readonly ILogger Log = TsLogging.GetLogger(typeof(Connection));
 
 	[JsonIgnore]
 	public Client? OwnClient { get; set; }
@@ -116,7 +117,7 @@ public partial class Connection
 		if (clientId == OwnClientId && OwnClient is null)
 		{
 			OwnClient = GetClient(OwnClientId);
-			if (OwnClient is null) Log.Warn("Own client enterd but was not found in Book");
+			if (OwnClient is null) Log.LogWarning("Own client enterd but was not found in Book");
 		}
 
 		SetOwnChannelSubscribed(clientId);
@@ -134,7 +135,7 @@ public partial class Connection
 			}
 			else
 			{
-				Log.Warn("Switched channel but new channel was not found in Book");
+				Log.LogWarning("Switched channel but new channel was not found in Book");
 			}
 		}
 	}

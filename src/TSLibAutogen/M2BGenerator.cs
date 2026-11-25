@@ -13,6 +13,7 @@ class M2BGenerator
 	{
 		var src = new CodeBuilder();
 
+		src.AppendLine("using Microsoft.Extensions.Logging;");
 		src.AppendLine("using TSLib.Messages;");
 		src.AppendLine(Util.ConversionSet);
 
@@ -45,7 +46,7 @@ class M2BGenerator
 					{
 						src.AppendFormatLine("var obj = Get{0}({1});", bookTo.Name, idStr);
 						src.AppendLine("if (obj == null) {");
-						src.AppendFormatLine("Log.Warn(\"Internal Book protocol error. 'Apply{0}' has no local object ({{$msg}})\", msg);", msg.Name);
+						src.AppendFormatLine("Log.LogWarning(\"Internal Book protocol error. 'Apply{0}' has no local object ({{msg}})\", msg);", msg.Name);
 						src.AppendLine("return;");
 						src.PopCloseBrace();
 					}

@@ -7,6 +7,7 @@
 // You should have received a copy of the Open Software License along with this
 // program. If not, see <https://opensource.org/licenses/OSL-3.0>.
 
+using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -25,7 +26,7 @@ public delegate void NotifyEventHandler<in TEventArgs>(object sender, IEnumerabl
 /// <summary>A shared function base between the query and full client.</summary>
 public abstract partial class TsBaseFunctions : IDisposable
 {
-	protected readonly NLog.Logger Log = NLog.LogManager.GetCurrentClassLogger();
+	protected readonly ILogger Log = TsLogging.GetLogger(typeof(TsBaseFunctions));
 	/// <summary>After the client disconnected.</summary>
 	public abstract event EventHandler<DisconnectEventArgs> OnDisconnected;
 
