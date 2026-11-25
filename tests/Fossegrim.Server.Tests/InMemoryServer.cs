@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text.RegularExpressions;
 using Fossegrim.Contracts;
 using Fossegrim.Core.Bots;
+using Fossegrim.Server.Networking;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -23,6 +24,10 @@ internal sealed partial class InMemoryServer(string dataDirectory, FakeTimeProvi
 
 	/// <summary>The voice servers the bots connect to.</summary>
 	public FakeVoice Voice { get; } = new();
+
+	public string? Listen { get; init; }
+
+	public string? PublicAddress { get; init; }
 
 	/// <summary>Everything the server printed to the console.</summary>
 	public string Output => output.ToString();
@@ -66,9 +71,6 @@ internal sealed partial class InMemoryServer(string dataDirectory, FakeTimeProvi
 		return status!;
 	}
 
-	/// <summary>A client that is paired as the first device, which is the Owner.</summary>
-	public async Task<HttpClient> PairOwner() => CreateClientWithToken((await Pair(PrintedCode())).Token);
-
 	public HttpClient CreateClientWithToken(string token)
 	{
 		var client = CreateClient();
@@ -94,14 +96,22 @@ internal sealed partial class InMemoryServer(string dataDirectory, FakeTimeProvi
 	protected override void ConfigureWebHost(IWebHostBuilder builder)
 	{
 		builder.UseSetting("Fossegrim:DataDir", dataDirectory);
+		builder.UseSetting("Fossegrim:Listen", Listen);
+		builder.UseSetting("Fossegrim:PublicAddress", PublicAddress);
 		builder.ConfigureTestServices(services =>
 		{
 			services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock));
 			services.Replace(ServiceDescriptor.Singleton<IVoiceConnectionFactory>(Voice));
 			services.Replace(ServiceDescriptor.Singleton(new ConsoleOutput(output)));
+			services.Replace(ServiceDescriptor.Singleton<IMachineAddress>(new FakeMachineAddress()));
 		});
 	}
 
-	[GeneratedRegex(@"fossegrim://127\.0\.0\.1:\d+/pair\?code=(?<code>[^\s&]+)")]
+	private sealed class FakeMachineAddress : IMachineAddress
+	{
+		public string Find() => "192.0.2.7";
+	}
+
+	[GeneratedRegex(@"fossegrim://\S+/pair\?code=(?<code>[^\s&]+)")]
 	private static partial Regex PairingLink();
 }

@@ -204,7 +204,7 @@ public sealed class BotConnectionTests : ServerTest
 	public async Task OneBotDoesNotAffectAnother()
 	{
 		var server = StartServer();
-		using var owner = await server.PairOwner();
+		using var owner = await PairOwner(server);
 		var first = await BotClient.Create(owner, Settings);
 		var second = await BotClient.Create(owner, Settings);
 
@@ -233,7 +233,7 @@ public sealed class BotConnectionTests : ServerTest
 	public async Task UnknownBotAnswers404(string action)
 	{
 		var server = StartServer();
-		using var owner = await server.PairOwner();
+		using var owner = await PairOwner(server);
 
 		using var response = await owner.Post($"/api/v1/bots/{Guid.NewGuid()}/{action}");
 
@@ -262,6 +262,6 @@ public sealed class BotConnectionTests : ServerTest
 	private async Task<(InMemoryServer Server, BotClient Bot)> StartWithBot()
 	{
 		var server = StartServer();
-		return (server, await BotClient.Create(await server.PairOwner(), Settings));
+		return (server, await BotClient.Create(await PairOwner(server), Settings));
 	}
 }

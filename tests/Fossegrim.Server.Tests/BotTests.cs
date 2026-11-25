@@ -10,7 +10,7 @@ public sealed class BotTests : ServerTest
 	public async Task CreatedBotIsListedAndStopped()
 	{
 		var server = StartServer();
-		using var owner = await server.PairOwner();
+		using var owner = await PairOwner(server);
 
 		using var response = await owner.Post("/api/v1/bots", NewBot);
 
@@ -28,7 +28,7 @@ public sealed class BotTests : ServerTest
 	public async Task OperatorSeesBotsButMayNotCreateOne()
 	{
 		var server = StartServer();
-		using var owner = await server.PairOwner();
+		using var owner = await PairOwner(server);
 		using var @operator = await PairOperator(server);
 
 		using var refused = await @operator.Post("/api/v1/bots", NewBot);
@@ -55,7 +55,7 @@ public sealed class BotTests : ServerTest
 	public async Task InvalidSettingsAreRefused(string? serverAddress, string? nickname, string? channel, int? passwordLength, string mentions)
 	{
 		var server = StartServer();
-		using var owner = await server.PairOwner();
+		using var owner = await PairOwner(server);
 		var password = passwordLength is { } length ? new string('x', length) : null;
 
 		using var response = await owner.Post("/api/v1/bots", new { serverAddress, nickname, channel, serverPassword = password });
@@ -71,7 +71,7 @@ public sealed class BotTests : ServerTest
 	public async Task UnknownBotAnswers404(string id)
 	{
 		var server = StartServer();
-		using var owner = await server.PairOwner();
+		using var owner = await PairOwner(server);
 
 		using var response = await owner.GetAsync($"/api/v1/bots/{id}/state", TestContext.Current.CancellationToken);
 

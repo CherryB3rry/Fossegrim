@@ -1,0 +1,122 @@
+using System.Net;
+using System.Text;
+using System.Text.Json;
+
+namespace Fossegrim.Server.Tests;
+
+public sealed class ServerSettingsTests : ServerTest
+{
+	[Fact]
+	public async Task NetworkAccessIsOffByDefault()
+	{
+		using var owner = await PairOwner(StartServer());
+
+		Assert.Equal("""{"enabled":false,"active":false,"setAtStart":false}""", await NetworkAccess(owner));
+	}
+
+	[Fact]
+	public async Task ChangeIsActiveAfterARestart()
+	{
+		var first = StartServer();
+		using var owner = await PairOwner(first);
+
+		using var response = await Put(owner, """{"networkAccess":{"enabled":true}}""");
+
+		const string pending = """{"enabled":true,"active":false,"setAtStart":false}""";
+		Assert.Equal(pending, await NetworkAccess(response));
+		Assert.Equal(pending, await NetworkAccess(owner));
+
+		first.Dispose();
+		using var ownerAfterRestart = await PairOwner(StartServer());
+		Assert.Equal("""{"enabled":true,"active":true,"setAtStart":false}""", await NetworkAccess(ownerAfterRestart));
+	}
+
+	[Theory]
+	[InlineData("0.0.0.0:5443", "true")]
+	[InlineData("127.0.0.1:5443", "false")]
+	public async Task SettingsTellThatTheListenOptionDecides(string listen, string active)
+	{
+		using var owner = await PairOwner(StartServer(listen));
+
+		Assert.Equal(
+			$$$"""{"enabled":false,"active":{{{active}}},"setAtStart":true}""", await NetworkAccess(owner));
+	}
+
+	[Theory]
+	[InlineData("{}")]
+	[InlineData("""{"networkAccess":null}""")]
+	[InlineData("""{"fromANewerClient":1}""")]
+	public async Task WhatIsMissingStaysAsItIs(string change)
+	{
+		using var owner = await PairOwner(StartServer());
+		using var first = await Put(owner, """{"networkAccess":{"enabled":true}}""");
+
+		using var response = await Put(owner, change);
+
+		Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+		Assert.Equal("""{"enabled":true,"active":false,"setAtStart":false}""", await NetworkAccess(owner));
+	}
+
+	[Theory]
+	[InlineData("")]
+	[InlineData("null")]
+	[InlineData("""{"networkAccess":{}}""")]
+	[InlineData("""{"networkAccess":{"enabled":null}}""")]
+	[InlineData("""{"networkAccess":true}""")]
+	public async Task MalformedChangeIsRefused(string change)
+	{
+		using var owner = await PairOwner(StartServer());
+
+		using var response = await Put(owner, change);
+
+		Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+		Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+	}
+
+	[Fact]
+	public async Task OnlyOwnersMayReadAndChangeThem()
+	{
+		var server = StartServer();
+		using var owner = await PairOwner(server);
+		using var operatorDevice = await PairOperator(server);
+
+		using var read = await operatorDevice.GetAsync("/api/v1/server/settings", TestContext.Current.CancellationToken);
+		using var change = await Put(operatorDevice, """{"networkAccess":{"enabled":true}}""");
+
+		foreach (var response in new[] { read, change })
+		{
+			Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+			Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+		}
+		Assert.Equal("""{"enabled":false,"active":false,"setAtStart":false}""", await NetworkAccess(owner));
+	}
+
+	[Fact]
+	public async Task NoTokenNoSettings()
+	{
+		using var client = StartServer().CreateClient();
+
+		using var read = await client.GetAsync("/api/v1/server/settings", TestContext.Current.CancellationToken);
+		using var change = await Put(client, """{"networkAccess":{"enabled":true}}""");
+
+		Assert.Equal(HttpStatusCode.Unauthorized, read.StatusCode);
+		Assert.Equal(HttpStatusCode.Unauthorized, change.StatusCode);
+	}
+
+	private static async Task<string> NetworkAccess(HttpClient client)
+	{
+		using var response = await client.GetAsync("/api/v1/server/settings", TestContext.Current.CancellationToken);
+		return await NetworkAccess(response);
+	}
+
+	private static async Task<string> NetworkAccess(HttpResponseMessage response)
+	{
+		Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+		using var settings = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+		return settings.RootElement.GetProperty("networkAccess").GetRawText();
+	}
+
+	private static Task<HttpResponseMessage> Put(HttpClient client, string body) =>
+		client.PutAsync("/api/v1/server/settings",
+			new StringContent(body, Encoding.UTF8, "application/json"), TestContext.Current.CancellationToken);
+}

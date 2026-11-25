@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Fossegrim.Core;
 using Fossegrim.Core.Devices;
+using Fossegrim.Server.Authentication;
 
 namespace Fossegrim.Server.Api;
 
@@ -10,7 +11,7 @@ internal static class RequesterMapping
 	public static Requester ToRequester(this ClaimsPrincipal user) => new(
 		user.FindFirstValue(ClaimTypes.NameIdentifier)!,
 		user.FindFirstValue(ClaimTypes.Name)!,
-		Enum.Parse<DeviceRole>(user.FindFirstValue(ClaimTypes.Role)!) switch
+		user.DeviceRole() switch
 		{
 			DeviceRole.Owner => RequesterRole.Owner,
 			DeviceRole.Operator => RequesterRole.Operator,

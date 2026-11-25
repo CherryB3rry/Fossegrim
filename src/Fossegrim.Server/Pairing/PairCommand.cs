@@ -13,7 +13,7 @@ internal sealed class PairCommand(
 	Database database,
 	PairingService pairing,
 	ServerOptions options,
-	ListenAddressStore listenAddress,
+	ServerAddressStore serverAddress,
 	ConsoleOutput console)
 {
 	public void Run(DeviceRole role)
@@ -23,6 +23,8 @@ internal sealed class PairCommand(
 			throw new CommandException(
 				$"There is no server data in {directory.Path}. Start the server first, or set its directory with --data-dir.");
 		database.RequireCurrentVersion();
-		console.WritePairingLink(listenAddress.Load() ?? options.Listen, role, pairing.CreateCode(role));
+		var address = serverAddress.Load()
+			?? throw new CommandException("The server has not been running yet. Start the server first.");
+		console.WritePairingLink(address.WithPublicAddress(options.PublicAddress), role, pairing.CreateCode(role));
 	}
 }

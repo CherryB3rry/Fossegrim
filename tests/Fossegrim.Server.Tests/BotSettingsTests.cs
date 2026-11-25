@@ -256,7 +256,7 @@ public sealed class BotSettingsTests : ServerTest
 	public async Task NoEndpointReadsASecretBack()
 	{
 		var server = StartServer();
-		using var owner = await server.PairOwner();
+		using var owner = await PairOwner(server);
 		using var @operator = await PairOperator(server);
 		using var created = await owner.Post("/api/v1/bots", Settings);
 		var bot = await BotClient.Create(owner, Settings);
@@ -323,12 +323,12 @@ public sealed class BotSettingsTests : ServerTest
 		Assert.All(SecretFiles(), file => Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(file)));
 	}
 
-	private IEnumerable<string> SecretFiles() => Directory.EnumerateFiles(Path.Combine(DataDirectory, "secrets"));
+	private IEnumerable<string> SecretFiles() => Directory.EnumerateFiles(Path.Combine(DataDirectory, "secrets"), "bot-*");
 
 	private async Task<(InMemoryServer Server, HttpClient Owner, BotClient Bot)> StartWithBot()
 	{
 		var server = StartServer();
-		var owner = await server.PairOwner();
+		var owner = await PairOwner(server);
 		return (server, owner, await BotClient.Create(owner, Settings));
 	}
 

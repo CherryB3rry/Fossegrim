@@ -12,7 +12,7 @@ public sealed class BotMailboxTests : ServerTest
 	public async Task FullMailboxAnswers503()
 	{
 		var server = StartServer();
-		var bot = await BotClient.Create(await server.PairOwner(), new { serverAddress = "ts.example.net", nickname = "Music" });
+		var bot = await BotClient.Create(await PairOwner(server), new { serverAddress = "ts.example.net", nickname = "Music" });
 		using var block = server.Voice.Connection.BlockConnect = new ManualResetEventSlim();
 		var blocking = bot.Connect();
 		(await server.Voice.Connection.NextAttempt()).Succeed();
@@ -36,7 +36,7 @@ public sealed class BotMailboxTests : ServerTest
 	public async Task BotThatDoesNotAnswerInTimeAnswers503()
 	{
 		var server = StartServer();
-		var bot = await BotClient.Create(await server.PairOwner(), new { serverAddress = "ts.example.net", nickname = "Music" });
+		var bot = await BotClient.Create(await PairOwner(server), new { serverAddress = "ts.example.net", nickname = "Music" });
 		using var block = server.Voice.Connection.BlockConnect = new ManualResetEventSlim();
 		var blocked = bot.Connect();
 		(await server.Voice.Connection.NextAttempt()).Succeed();

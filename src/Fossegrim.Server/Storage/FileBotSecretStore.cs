@@ -1,9 +1,10 @@
+using System.Text;
 using Fossegrim.Core.Bots;
 
 namespace Fossegrim.Server.Storage;
 
 /// <summary>One file per secret in the secrets folder.</summary>
-internal sealed class FileBotSecretStore(DataDirectory directory) : IBotSecretStore
+internal sealed class FileBotSecretStore(SecretFiles files) : IBotSecretStore
 {
 	public BotSecrets Load(Guid bot) => new(
 		Read(bot, "identity"),
@@ -18,14 +19,14 @@ internal sealed class FileBotSecretStore(DataDirectory directory) : IBotSecretSt
 	}
 
 	private Secret? Read(Guid bot, string name) =>
-		directory.ReadSecret(FileName(bot, name)) is { } value ? new Secret(value) : null;
+		files.Read(FileName(bot, name)) is { } value ? new Secret(Encoding.UTF8.GetString(value)) : null;
 
 	private void Write(Guid bot, string name, Secret? secret)
 	{
 		if (secret is null)
-			directory.RemoveSecret(FileName(bot, name));
+			files.Remove(FileName(bot, name));
 		else
-			directory.WriteSecret(FileName(bot, name), secret.Reveal());
+			files.Write(FileName(bot, name), Encoding.UTF8.GetBytes(secret.Reveal()));
 	}
 
 	private static string FileName(Guid bot, string name) => $"bot-{bot}-{name}";

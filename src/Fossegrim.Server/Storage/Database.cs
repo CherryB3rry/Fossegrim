@@ -31,6 +31,17 @@ internal sealed class Database(DataDirectory directory)
 		INSERT INTO server_state (id, any_device_ever_paired) VALUES (1, 0);
 		""",
 		"""
+		ALTER TABLE server_state DROP COLUMN listen_address;
+		ALTER TABLE server_state ADD COLUMN link_host TEXT;
+		ALTER TABLE server_state ADD COLUMN link_port INTEGER;
+		ALTER TABLE server_state ADD COLUMN certificate_fingerprint TEXT;
+		CREATE TABLE server_settings (
+			id INTEGER PRIMARY KEY CHECK (id = 1),
+			network_access INTEGER NOT NULL
+		) STRICT;
+		INSERT INTO server_settings (id, network_access) VALUES (1, 0);
+		""",
+		"""
 		CREATE TABLE bots (
 			id TEXT PRIMARY KEY,
 			server_address TEXT NOT NULL,
