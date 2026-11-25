@@ -100,7 +100,7 @@ internal sealed class AsyncMessageProcessor(Func<string, NotificationType> findT
 	{
 		if (errorStatus.ReturnCode is null)
 		{
-			return new LazyNotification([errorStatus], ntfyType);
+			return new LazyNotification(new CommandError[] { errorStatus }, ntfyType);
 		}
 
 		// otherwise it is the result status code to a request
