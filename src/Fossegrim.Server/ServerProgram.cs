@@ -1,10 +1,12 @@
 using System.Net;
+using Fossegrim.Core.Bots;
 using Fossegrim.Core.Devices;
 using Fossegrim.Server.Api;
 using Fossegrim.Server.Authentication;
 using Fossegrim.Server.Configuration;
 using Fossegrim.Server.Pairing;
 using Fossegrim.Server.Storage;
+using Fossegrim.TeamSpeak;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Data.Sqlite;
@@ -84,7 +86,9 @@ internal static class ServerProgram
 		services.AddSingleton(options);
 		AddCore(services);
 		AddStorage(services);
+		AddTeamSpeak(services);
 		AddApi(services);
+		services.AddHostedService<BotHost>();
 		services.AddHostedService<PairingAnnouncement>();
 		services.AddSingleton<PairCommand>();
 		replaceServices?.Invoke(services);
@@ -97,6 +101,7 @@ internal static class ServerProgram
 		var api = app.MapGroup("/api/v1");
 		api.MapStatus();
 		api.MapPairing();
+		api.MapBots();
 		return app;
 	}
 
@@ -129,6 +134,8 @@ internal static class ServerProgram
 	{
 		services.AddSingleton<PairingService>();
 		services.AddSingleton<PairedDevices>();
+		services.AddSingleton<BotManager>();
+		services.AddSingleton<BotService>();
 	}
 
 	private static void AddStorage(IServiceCollection services)
@@ -136,7 +143,15 @@ internal static class ServerProgram
 		services.AddSingleton<DataDirectory>();
 		services.AddSingleton<Database>();
 		services.AddSingleton<IDeviceStore, SqliteDeviceStore>();
+		services.AddSingleton<IBotStore, SqliteBotStore>();
+		services.AddSingleton<IBotSecretStore, FileBotSecretStore>();
 		services.AddSingleton<ListenAddressStore>();
+	}
+
+	private static void AddTeamSpeak(IServiceCollection services)
+	{
+		services.AddSingleton<IVoiceConnectionFactory, TeamSpeakConnectionFactory>();
+		services.AddSingleton<IVoiceIdentities, TeamSpeakIdentities>();
 	}
 
 	private static void AddApi(IServiceCollection services)

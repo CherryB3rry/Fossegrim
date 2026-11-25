@@ -29,6 +29,10 @@ public abstract class ServerTest : IDisposable
 		return InMemoryServer.CodeIn(run.Output);
 	}
 
+	/// <summary>A client of a second device. Needs an Owner that was paired before.</summary>
+	private protected async Task<HttpClient> PairOperator(InMemoryServer server) =>
+		server.CreateClientWithToken((await server.Pair(await PairCommandCode(), "Operator PC")).Token);
+
 	public void Dispose()
 	{
 		servers.ForEach(server => server.Dispose());

@@ -1,0 +1,58 @@
+namespace Fossegrim.Core.Bots;
+
+/// <summary>Use cases around bots. Checks here who may do what.</summary>
+public sealed class BotService(BotManager manager, IVoiceIdentities identities)
+{
+	public Result<IReadOnlyList<BotState>> List(Requester by) =>
+		Allows(by, RequesterRole.Operator) ? manager.All.Select(bot => bot.State).ToList() : Refusal.Forbidden;
+
+	/// <summary>Creates a bot with a new identity. It is not connected yet.</summary>
+	public Result<BotState> Create(BotSettings settings, PasswordChanges passwords, Requester by)
+	{
+		if (!Allows(by, RequesterRole.Owner))
+			return Refusal.Forbidden;
+		return Validate(settings, passwords).Then<BotState>(valid =>
+		{
+			var secrets = new BotSecrets(identities.Create(), null, null).With(passwords);
+			return manager.Create(new BotConfiguration(valid, secrets)).State;
+		});
+	}
+
+	public Result<BotState> State(Guid id, Requester by) =>
+		Find(id, by, RequesterRole.Operator).Then<BotState>(bot => bot.State);
+
+	public Task<Result<BotState>> Connect(Guid id, Requester by) =>
+		Find(id, by, RequesterRole.Operator).Then(bot => bot.Connect());
+
+	public Task<Result<BotState>> Disconnect(Guid id, Requester by) =>
+		Find(id, by, RequesterRole.Operator).Then(bot => bot.Disconnect());
+
+	public Result<BotConfiguration> Configuration(Guid id, Requester by) =>
+		Find(id, by, RequesterRole.Owner).Then<BotConfiguration>(bot => bot.Configuration);
+
+	/// <summary>Takes effect with the next connection.</summary>
+	public Task<Result<BotConfiguration>> Configure(Guid id, BotSettings settings, PasswordChanges passwords, Requester by) =>
+		Find(id, by, RequesterRole.Owner).Then(bot =>
+			Validate(settings, passwords).Then(valid =>
+				bot.Configure(current => new BotConfiguration(valid, current.Secrets.With(passwords)))));
+
+	/// <summary>Replaces the identity of the bot. Takes effect with the next connection.</summary>
+	/// <param name="keyOffset">The key offset of identities that are kept without it.</param>
+	public Task<Result<BotConfiguration>> ImportIdentity(Guid id, Secret identity, ulong keyOffset, Requester by) =>
+		Find(id, by, RequesterRole.Owner).Then(bot =>
+			identities.Import(identity, keyOffset) is { } imported
+				? bot.Configure(current => current with { Secrets = current.Secrets with { Identity = imported } })
+				: Task.FromResult<Result<BotConfiguration>>(Refusal.InvalidIdentity));
+
+	private Result<Bot> Find(Guid id, Requester by, RequesterRole minimum)
+	{
+		if (!Allows(by, minimum))
+			return Refusal.Forbidden;
+		return manager.Find(id) is { } bot ? bot : Refusal.BotNotFound;
+	}
+
+	private static bool Allows(Requester by, RequesterRole minimum) => by.Role >= minimum;
+
+	private static Result<BotSettings> Validate(BotSettings settings, PasswordChanges passwords) =>
+		passwords.AreValid ? settings.Validated() : Refusal.InvalidPassword;
+}

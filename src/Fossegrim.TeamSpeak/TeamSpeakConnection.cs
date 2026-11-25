@@ -1,0 +1,95 @@
+using System.Net;
+using Fossegrim.Core.Bots;
+using Microsoft.Extensions.Logging;
+using TSLib;
+using TSLib.Full;
+using LogLevel = Microsoft.Extensions.Logging.LogLevel;
+
+namespace Fossegrim.TeamSpeak;
+
+/// <summary>Connects one bot to TeamSpeak servers. Every connection is a session of its own.</summary>
+internal sealed partial class TeamSpeakConnection(ILogger<TeamSpeakConnection> logger, TimeProvider time) : IVoiceConnection
+{
+	/// <summary>How long a server may take to let go of a connection that was given up before it was established.</summary>
+	private static readonly TimeSpan AbandonTimeout = TimeSpan.FromSeconds(2);
+
+	private TeamSpeakSession? session;
+
+	public event Action<ConnectionEvent>? ConnectionChanged;
+
+	public async Task ConnectAsync(ConnectionSettings settings, CancellationToken cancellationToken)
+	{
+		if (session is not null)
+			throw new InvalidOperationException("The last connection was not closed.");
+
+		var identity = TeamSpeakIdentities.Read(settings.Identity)
+			?? throw new VoiceConnectionException("The identity of the bot is damaged.");
+		var address = await ResolveAsync(settings.ServerAddress, cancellationToken)
+			?? throw new VoiceConnectionException("The server address could not be found.");
+
+		var opened = new TeamSpeakSession(OnLost);
+		try
+		{
+			await opened.ConnectAsync(
+				new ConnectionDataFull(
+					address.ToString(),
+					identity,
+					username: settings.Nickname,
+					serverPassword: ToPassword(settings.ServerPassword),
+					defaultChannel: settings.Channel,
+					defaultChannelPassword: ToPassword(settings.ChannelPassword)),
+				cancellationToken);
+			session = opened;
+			LogConnected(settings.Nickname, address);
+		}
+		catch
+		{
+			using var timeout = new CancellationTokenSource(AbandonTimeout, time);
+			await opened.CloseAsync(timeout.Token);
+			throw;
+		}
+	}
+
+	public async Task DisconnectAsync(CancellationToken cancellationToken)
+	{
+		if (session is not { } open)
+			return;
+		session = null;
+		await open.CloseAsync(cancellationToken);
+	}
+
+	// Comes on the thread of the session.
+	private void OnLost(string reason)
+	{
+		LogLost(reason);
+		ConnectionChanged?.Invoke(new ConnectionEvent.Lost(reason));
+	}
+
+	/// <summary>
+	/// TSLib would resolve the address itself, but it cannot be cancelled meanwhile and remembers failures for minutes.
+	/// </summary>
+	private async Task<IPEndPoint?> ResolveAsync(string address, CancellationToken cancellationToken)
+	{
+		try
+		{
+			return await TsDnsResolver.TryResolveUncached(address).WaitAsync(cancellationToken);
+		}
+		catch (Exception e) when (e is not OperationCanceledException)
+		{
+			LogResolveFailed(e);
+			return null;
+		}
+	}
+
+	private static Password ToPassword(Secret? secret) =>
+		secret is null ? Password.Empty : Password.FromPlain(secret.Reveal());
+
+	[LoggerMessage(LogLevel.Information, "{Nickname} is connected to {Address}")]
+	private partial void LogConnected(string nickname, IPEndPoint address);
+
+	[LoggerMessage(LogLevel.Warning, "Connection lost: {Reason}")]
+	private partial void LogLost(string reason);
+
+	[LoggerMessage(LogLevel.Warning, "The server address could not be resolved")]
+	private partial void LogResolveFailed(Exception exception);
+}

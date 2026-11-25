@@ -1,0 +1,49 @@
+namespace Fossegrim.Core;
+
+/// <summary>What a use case answers: a value, or the reason why nothing was done.</summary>
+public abstract record Result<T>
+{
+	private Result() { }
+
+	public sealed record Ok(T Value) : Result<T>;
+
+	public sealed record Refused(Refusal Reason) : Result<T>;
+
+	/// <summary>Continues with the value, if there is one.</summary>
+	internal Result<TNext> Then<TNext>(Func<T, Result<TNext>> next) => this switch
+	{
+		Ok(var value) => next(value),
+		Refused(var reason) => reason,
+		_ => throw new InvalidOperationException(),
+	};
+
+	/// <inheritdoc cref="Then{TNext}(Func{T, Result{TNext}})"/>
+	internal Task<Result<TNext>> Then<TNext>(Func<T, Task<Result<TNext>>> next) => this switch
+	{
+		Ok(var value) => next(value),
+		Refused(var reason) => Task.FromResult<Result<TNext>>(reason),
+		_ => throw new InvalidOperationException(),
+	};
+
+	public static implicit operator Result<T>(T value) => new Ok(value);
+
+	public static implicit operator Result<T>(Refusal reason) => new Refused(reason);
+}
+
+public enum Refusal
+{
+	/// <summary>The role of the requester does not allow it.</summary>
+	Forbidden,
+	BotNotFound,
+
+	/// <summary>The bot has too much to do to accept more.</summary>
+	MailboxFull,
+
+	/// <summary>The bot did not answer in time. It may still do what was asked.</summary>
+	NoAnswer,
+	InvalidServerAddress,
+	InvalidNickname,
+	InvalidChannel,
+	InvalidPassword,
+	InvalidIdentity,
+}

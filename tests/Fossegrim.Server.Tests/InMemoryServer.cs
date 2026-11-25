@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.RegularExpressions;
 using Fossegrim.Contracts;
+using Fossegrim.Core.Bots;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -19,6 +20,9 @@ namespace Fossegrim.Server.Tests;
 internal sealed partial class InMemoryServer(string dataDirectory, FakeTimeProvider clock) : WebApplicationFactory<Program>
 {
 	private readonly StringWriter output = new();
+
+	/// <summary>The voice servers the bots connect to.</summary>
+	public FakeVoice Voice { get; } = new();
 
 	/// <summary>Everything the server printed to the console.</summary>
 	public string Output => output.ToString();
@@ -62,6 +66,9 @@ internal sealed partial class InMemoryServer(string dataDirectory, FakeTimeProvi
 		return status!;
 	}
 
+	/// <summary>A client that is paired as the first device, which is the Owner.</summary>
+	public async Task<HttpClient> PairOwner() => CreateClientWithToken((await Pair(PrintedCode())).Token);
+
 	public HttpClient CreateClientWithToken(string token)
 	{
 		var client = CreateClient();
@@ -90,6 +97,7 @@ internal sealed partial class InMemoryServer(string dataDirectory, FakeTimeProvi
 		builder.ConfigureTestServices(services =>
 		{
 			services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock));
+			services.Replace(ServiceDescriptor.Singleton<IVoiceConnectionFactory>(Voice));
 			services.Replace(ServiceDescriptor.Singleton(new ConsoleOutput(output)));
 		});
 	}

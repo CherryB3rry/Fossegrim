@@ -1,0 +1,31 @@
+namespace Fossegrim.Core.Bots;
+
+/// <summary>The settings of a bot without its secrets.</summary>
+/// <param name="Channel">Path or ID of the channel to join; <c>null</c> for the default channel of the server.</param>
+public sealed record BotSettings(string ServerAddress, string Nickname, string? Channel)
+{
+	// Limits of TeamSpeak.
+	public const int MinNicknameLength = 3;
+	public const int MaxNicknameLength = 30;
+
+	public const int MaxServerAddressLength = 255;
+	public const int MaxChannelLength = 1024;
+
+	/// <summary>The settings as they are kept, or why they are refused.</summary>
+	internal Result<BotSettings> Validated()
+	{
+		var address = ServerAddress.Trim();
+		if (address.Length is 0 or > MaxServerAddressLength || address.Any(c => char.IsWhiteSpace(c) || char.IsControl(c)))
+			return Refusal.InvalidServerAddress;
+
+		var nickname = Nickname.Trim();
+		if (nickname.Length is < MinNicknameLength or > MaxNicknameLength || nickname.Any(char.IsControl))
+			return Refusal.InvalidNickname;
+
+		var channel = string.IsNullOrWhiteSpace(Channel) ? null : Channel.Trim();
+		if (channel is not null && (channel.Length > MaxChannelLength || channel.Any(char.IsControl)))
+			return Refusal.InvalidChannel;
+
+		return new BotSettings(address, nickname, channel);
+	}
+}

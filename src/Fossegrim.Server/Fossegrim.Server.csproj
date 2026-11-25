@@ -19,6 +19,7 @@
     <ItemGroup>
         <ProjectReference Include="../Fossegrim.Contracts/Fossegrim.Contracts.csproj"/>
         <ProjectReference Include="../Fossegrim.Core/Fossegrim.Core.csproj"/>
+        <ProjectReference Include="../Fossegrim.TeamSpeak/Fossegrim.TeamSpeak.csproj"/>
     </ItemGroup>
 
     <ItemGroup>

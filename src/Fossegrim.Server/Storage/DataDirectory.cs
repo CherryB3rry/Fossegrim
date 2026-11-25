@@ -29,6 +29,27 @@ internal sealed class DataDirectory(ServerOptions options)
 		CreatePrivateFile(DatabaseFile);
 	}
 
+	/// <summary>Returns <c>null</c> when there is no such secret.</summary>
+	public string? ReadSecret(string name)
+	{
+		var path = System.IO.Path.Combine(SecretsDirectory, name);
+		return File.Exists(path) ? File.ReadAllText(path) : null;
+	}
+
+	/// <summary>Replaces the secret completely or not at all.</summary>
+	public void WriteSecret(string name, string value)
+	{
+		var path = System.IO.Path.Combine(SecretsDirectory, name);
+		var temporary = path + ".new";
+		// A leftover of an interrupted write could have other permissions.
+		File.Delete(temporary);
+		CreatePrivateFile(temporary);
+		File.WriteAllText(temporary, value);
+		File.Move(temporary, path, overwrite: true);
+	}
+
+	public void RemoveSecret(string name) => File.Delete(System.IO.Path.Combine(SecretsDirectory, name));
+
 	private static void CreatePrivateDirectory(string path)
 	{
 		if (OperatingSystem.IsWindows())

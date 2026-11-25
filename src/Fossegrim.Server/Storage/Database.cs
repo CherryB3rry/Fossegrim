@@ -30,6 +30,15 @@ internal sealed class Database(DataDirectory directory)
 		) STRICT;
 		INSERT INTO server_state (id, any_device_ever_paired) VALUES (1, 0);
 		""",
+		"""
+		CREATE TABLE bots (
+			id TEXT PRIMARY KEY,
+			server_address TEXT NOT NULL,
+			nickname TEXT NOT NULL,
+			channel TEXT,
+			created_at INTEGER NOT NULL
+		) STRICT;
+		""",
 	];
 
 	// No pooling: the server and the pair command use the same file from two processes,

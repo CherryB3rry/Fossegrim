@@ -26,6 +26,16 @@ internal static class SqliteExtensions
 		return reader.Read() ? read(reader) : null;
 	}
 
+	public static List<T> ToList<T>(this SqliteConnection connection, string sql, Func<SqliteDataReader, T> read)
+	{
+		using var command = connection.CreateCommand(sql, []);
+		using var reader = command.ExecuteReader();
+		var rows = new List<T>();
+		while (reader.Read())
+			rows.Add(read(reader));
+		return rows;
+	}
+
 	private static SqliteCommand CreateCommand(this SqliteConnection connection, string sql,
 		ReadOnlySpan<(string Name, object Value)> parameters)
 	{

@@ -1,0 +1,41 @@
+using Fossegrim.Core;
+using Fossegrim.Core.Bots;
+
+namespace Fossegrim.Server.Api;
+
+internal static class ResultMapping
+{
+	public static IResult ToHttp<T>(this Result<T> result, Func<T, IResult> ok) => result switch
+	{
+		Result<T>.Ok(var value) => ok(value),
+		Result<T>.Refused(var reason) => Problem(reason),
+		_ => throw new ArgumentOutOfRangeException(nameof(result), result, null),
+	};
+
+	private static IResult Problem(Refusal reason)
+	{
+		var (status, detail) = reason switch
+		{
+			Refusal.Forbidden => (StatusCodes.Status403Forbidden,
+				"The role of this device does not allow this."),
+			Refusal.BotNotFound => (StatusCodes.Status404NotFound,
+				"There is no such bot."),
+			Refusal.MailboxFull => (StatusCodes.Status503ServiceUnavailable,
+				"The bot is too busy. Try again later."),
+			Refusal.NoAnswer => (StatusCodes.Status503ServiceUnavailable,
+				"The bot did not answer in time. It may still do what was asked."),
+			Refusal.InvalidServerAddress => (StatusCodes.Status400BadRequest,
+				$"The server address must have 1 to {BotSettings.MaxServerAddressLength} characters and no spaces."),
+			Refusal.InvalidNickname => (StatusCodes.Status400BadRequest,
+				$"The nickname must have {BotSettings.MinNicknameLength} to {BotSettings.MaxNicknameLength} characters and no control characters."),
+			Refusal.InvalidChannel => (StatusCodes.Status400BadRequest,
+				$"The channel must have at most {BotSettings.MaxChannelLength} characters and no control characters."),
+			Refusal.InvalidPassword => (StatusCodes.Status400BadRequest,
+				$"A password must have at most {PasswordChanges.MaxLength} characters."),
+			Refusal.InvalidIdentity => (StatusCodes.Status400BadRequest,
+				"This is not a valid TeamSpeak identity."),
+			_ => throw new ArgumentOutOfRangeException(nameof(reason), reason, null),
+		};
+		return TypedResults.Problem(statusCode: status, detail: detail);
+	}
+}

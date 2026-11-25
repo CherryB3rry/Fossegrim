@@ -1,14 +1,44 @@
-using ContractRole = Fossegrim.Contracts.DeviceRole;
-using CoreRole = Fossegrim.Core.Devices.DeviceRole;
+using Contracts = Fossegrim.Contracts;
+using Core = Fossegrim.Core;
 
 namespace Fossegrim.Server.Api;
 
 internal static class ContractMapping
 {
-	public static ContractRole ToContract(this CoreRole role) => role switch
+	public static Contracts.DeviceRole ToContract(this Core.Devices.DeviceRole role) => role switch
 	{
-		CoreRole.Owner => ContractRole.Owner,
-		CoreRole.Operator => ContractRole.Operator,
+		Core.Devices.DeviceRole.Owner => Contracts.DeviceRole.Owner,
+		Core.Devices.DeviceRole.Operator => Contracts.DeviceRole.Operator,
 		_ => throw new ArgumentOutOfRangeException(nameof(role), role, null),
+	};
+
+	public static Contracts.BotSummary ToSummary(this Core.Bots.BotState state) =>
+		new(state.Id, state.Nickname, state.Connection.ToContract());
+
+	public static Contracts.BotState ToContract(this Core.Bots.BotState state) =>
+		new(state.Id, state.Version, state.Nickname, state.Connection.ToContract());
+
+	/// <summary>Says about secrets only whether they are set.</summary>
+	public static Contracts.BotSettings ToContract(this Core.Bots.BotConfiguration configuration) => new(
+		configuration.Settings.ServerAddress,
+		configuration.Settings.Nickname,
+		configuration.Settings.Channel,
+		configuration.Secrets.ServerPassword.ToContract(),
+		configuration.Secrets.ChannelPassword.ToContract(),
+		configuration.Secrets.Identity.ToContract());
+
+	private static Contracts.SecretState ToContract(this Core.Bots.Secret? secret) =>
+		secret is null ? Contracts.SecretState.NotSet : Contracts.SecretState.Set;
+
+	private static Contracts.BotConnection ToContract(this Core.Bots.BotConnection connection) =>
+		new(connection.State.ToContract(), connection.Reason);
+
+	private static Contracts.ConnectionState ToContract(this Core.Bots.ConnectionState state) => state switch
+	{
+		Core.Bots.ConnectionState.Stopped => Contracts.ConnectionState.Stopped,
+		Core.Bots.ConnectionState.Connecting => Contracts.ConnectionState.Connecting,
+		Core.Bots.ConnectionState.Connected => Contracts.ConnectionState.Connected,
+		Core.Bots.ConnectionState.Failed => Contracts.ConnectionState.Failed,
+		_ => throw new ArgumentOutOfRangeException(nameof(state), state, null),
 	};
 }
