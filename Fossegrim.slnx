@@ -1,0 +1,16 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path=".editorconfig" />
+    <File Path="README.md" />
+    <File Path="version.txt" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/TSLib/TSLib.csproj" />
+    <Project Path="src/TSLibAutogen/TSLibAutogen.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TS3AudioBot.Tests/TS3AudioBot.Tests.csproj" />
+    <Project Path="tests/TSLib.Tests/TSLib.Tests.csproj" />
+  </Folder>
+  <Project Path="TS3AudioBot/TS3AudioBot.csproj" />
+</Solution>

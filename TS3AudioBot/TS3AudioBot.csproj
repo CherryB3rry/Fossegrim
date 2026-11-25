@@ -67,7 +67,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<ProjectReference Include="..\TSLib\TSLib.csproj" />
+		<ProjectReference Include="..\src\TSLib\TSLib.csproj" />
 	</ItemGroup>
 
     <ItemGroup>
