@@ -1,0 +1,99 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.RegularExpressions;
+using Fossegrim.Contracts;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Fossegrim.Server.Tests;
+
+/// <summary>
+/// The main test seam: the real server in memory, with fakes for everything outside and a fake clock.
+/// Storage is real SQLite. Several servers can run on the same data directory one after the other.
+/// </summary>
+internal sealed partial class InMemoryServer(string dataDirectory, FakeTimeProvider clock) : WebApplicationFactory<Program>
+{
+	private readonly StringWriter output = new();
+
+	/// <summary>Everything the server printed to the console.</summary>
+	public string Output => output.ToString();
+
+	/// <summary>The code from the pairing link that the server printed on its start.</summary>
+	public string PrintedCode()
+	{
+		StartServer();
+		return CodeIn(Output);
+	}
+
+	public static string CodeIn(string text) => PairingLink().Match(text).Groups["code"].Value;
+
+	public async Task<HttpResponseMessage> PostPairing(string? code, string? deviceName = "Test PC")
+	{
+		using var client = CreateClient();
+		return await client.PostAsJsonAsync("/api/v1/pairing", new { code, deviceName }, TestContext.Current.CancellationToken);
+	}
+
+	public async Task FailPairing(int times)
+	{
+		for (var i = 0; i < times; i++)
+		{
+			using var response = await PostPairing("AAAA-AAAA");
+			Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+		}
+	}
+
+	public async Task<PairingResponse> Pair(string code, string deviceName = "Test PC")
+	{
+		using var response = await PostPairing(code, deviceName);
+		response.EnsureSuccessStatusCode();
+		var pairing = await response.Content.ReadFromJsonAsync<PairingResponse>(TestContext.Current.CancellationToken);
+		return pairing!;
+	}
+
+	public async Task<StatusResponse> Status()
+	{
+		using var client = CreateClient();
+		var status = await client.GetFromJsonAsync<StatusResponse>("/api/v1/status", TestContext.Current.CancellationToken);
+		return status!;
+	}
+
+	public HttpClient CreateClientWithToken(string token)
+	{
+		var client = CreateClient();
+		client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+		return client;
+	}
+
+	/// <summary>
+	/// Whether the token gets past authentication: a path that does not exist then answers 404 instead of 401.
+	/// </summary>
+	public async Task<bool> Accepts(string token)
+	{
+		using var client = CreateClientWithToken(token);
+		using var response = await client.GetAsync("/api/v1/does-not-exist", TestContext.Current.CancellationToken);
+		return response.StatusCode switch
+		{
+			HttpStatusCode.NotFound => true,
+			HttpStatusCode.Unauthorized => false,
+			var other => throw new InvalidOperationException($"Unexpected status {other}"),
+		};
+	}
+
+	protected override void ConfigureWebHost(IWebHostBuilder builder)
+	{
+		builder.UseSetting("Fossegrim:DataDir", dataDirectory);
+		builder.ConfigureTestServices(services =>
+		{
+			services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock));
+			services.Replace(ServiceDescriptor.Singleton(new ConsoleOutput(output)));
+		});
+	}
+
+	[GeneratedRegex(@"fossegrim://127\.0\.0\.1:\d+/pair\?code=(?<code>[^\s&]+)")]
+	private static partial Regex PairingLink();
+}

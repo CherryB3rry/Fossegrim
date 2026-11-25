@@ -1,0 +1,38 @@
+using Microsoft.Extensions.Time.Testing;
+
+namespace Fossegrim.Server.Tests;
+
+/// <summary>Base of tests on the main seam. Starts servers that share one fresh data directory and clock.</summary>
+public abstract class ServerTest : IDisposable
+{
+	private readonly TemporaryDirectory directory = new();
+	private readonly List<InMemoryServer> servers = [];
+
+	protected ServerTest() => DataDirectory = directory.NewPath("data");
+
+	protected string DataDirectory { get; }
+
+	private protected FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 11, 25, 12, 0, 0, TimeSpan.Zero));
+
+	private protected InMemoryServer StartServer()
+	{
+		var server = new InMemoryServer(DataDirectory, Clock);
+		servers.Add(server);
+		server.StartServer();
+		return server;
+	}
+
+	/// <summary>The code that <c>fossegrim-server pair</c> prints for this test's data directory.</summary>
+	protected async Task<string> PairCommandCode()
+	{
+		var run = await CommandRun.Start(["pair", "--data-dir", DataDirectory], Clock);
+		return InMemoryServer.CodeIn(run.Output);
+	}
+
+	public void Dispose()
+	{
+		servers.ForEach(server => server.Dispose());
+		directory.Dispose();
+		GC.SuppressFinalize(this);
+	}
+}

@@ -1,0 +1,91 @@
+using Fossegrim.Core.Devices;
+
+namespace Fossegrim.Server.Storage;
+
+internal sealed class SqliteDeviceStore(Database database) : IDeviceStore
+{
+	public bool AnyDeviceEverPaired
+	{
+		get
+		{
+			using var connection = database.Open();
+			return connection.Scalar<long>("SELECT any_device_ever_paired FROM server_state") != 0;
+		}
+	}
+
+	public Device? FindDevice(string tokenHash)
+	{
+		using var connection = database.Open();
+		return connection.SingleOrDefault(
+			"SELECT id, name, role, created_at FROM devices WHERE token_hash = $tokenHash",
+			row => new Device(
+				row.GetGuid(0),
+				row.GetString(1),
+				Enum.Parse<DeviceRole>(row.GetString(2)),
+				DateTimeOffset.FromUnixTimeMilliseconds(row.GetInt64(3))),
+			("$tokenHash", tokenHash));
+	}
+
+	public void AddCode(PairingCode code)
+	{
+		using var connection = database.Open();
+		connection.Execute(
+			"INSERT INTO pairing_codes (code_hash, role, expires_at, failures) VALUES ($hash, $role, $expiresAt, $failures)",
+			("$hash", code.Hash),
+			("$role", code.Role.ToString()),
+			("$expiresAt", code.ExpiresAt.ToUnixTimeMilliseconds()),
+			("$failures", code.Failures));
+	}
+
+	public PairingCode? FindCode(string codeHash)
+	{
+		using var connection = database.Open();
+		return connection.SingleOrDefault(
+			"SELECT code_hash, role, expires_at, failures FROM pairing_codes WHERE code_hash = $hash",
+			row => new PairingCode(
+				row.GetString(0),
+				Enum.Parse<DeviceRole>(row.GetString(1)),
+				DateTimeOffset.FromUnixTimeMilliseconds(row.GetInt64(2)),
+				row.GetInt32(3)),
+			("$hash", codeHash));
+	}
+
+	public void RemoveAllCodes()
+	{
+		using var connection = database.Open();
+		connection.Execute("DELETE FROM pairing_codes");
+	}
+
+	public void RemoveExpiredCodes(DateTimeOffset now)
+	{
+		using var connection = database.Open();
+		connection.Execute("DELETE FROM pairing_codes WHERE expires_at <= $now", ("$now", now.ToUnixTimeMilliseconds()));
+	}
+
+	public void CountFailureOnAllCodes()
+	{
+		using var connection = database.Open();
+		connection.Execute("UPDATE pairing_codes SET failures = failures + 1");
+	}
+
+	public bool TryCompletePairing(string codeHash, Device device, string tokenHash)
+	{
+		using var connection = database.Open();
+		using var transaction = connection.BeginTransaction(deferred: false);
+		if (connection.Execute("DELETE FROM pairing_codes WHERE code_hash = $hash", ("$hash", codeHash)) == 0)
+			return false;
+		connection.Execute(
+			"""
+			INSERT INTO devices (id, name, role, token_hash, created_at)
+			VALUES ($id, $name, $role, $tokenHash, $createdAt)
+			""",
+			("$id", device.Id.ToString()),
+			("$name", device.Name),
+			("$role", device.Role.ToString()),
+			("$tokenHash", tokenHash),
+			("$createdAt", device.CreatedAt.ToUnixTimeMilliseconds()));
+		connection.Execute("UPDATE server_state SET any_device_ever_paired = 1");
+		transaction.Commit();
+		return true;
+	}
+}

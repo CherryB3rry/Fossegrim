@@ -1,0 +1,81 @@
+using Microsoft.Data.Sqlite;
+
+namespace Fossegrim.Server.Storage;
+
+/// <summary>The SQLite database with a versioned schema.</summary>
+internal sealed class Database(DataDirectory directory)
+{
+	// Version n of the schema is reached by running the first n scripts.
+	// Scripts that were part of a release never change; a schema change is a new script at the end.
+	private static readonly string[] Migrations =
+	[
+		"""
+		CREATE TABLE devices (
+			id TEXT PRIMARY KEY,
+			name TEXT NOT NULL,
+			role TEXT NOT NULL,
+			token_hash TEXT NOT NULL UNIQUE,
+			created_at INTEGER NOT NULL
+		) STRICT;
+		CREATE TABLE pairing_codes (
+			code_hash TEXT PRIMARY KEY,
+			role TEXT NOT NULL,
+			expires_at INTEGER NOT NULL,
+			failures INTEGER NOT NULL DEFAULT 0
+		) STRICT;
+		CREATE TABLE server_state (
+			id INTEGER PRIMARY KEY CHECK (id = 1),
+			any_device_ever_paired INTEGER NOT NULL,
+			listen_address TEXT
+		) STRICT;
+		INSERT INTO server_state (id, any_device_ever_paired) VALUES (1, 0);
+		""",
+	];
+
+	// No pooling: the server and the pair command use the same file from two processes,
+	// and opening a local file is cheap enough.
+	private readonly string connectionString = new SqliteConnectionStringBuilder
+	{
+		DataSource = directory.DatabaseFile,
+		Pooling = false,
+	}.ToString();
+
+	public SqliteConnection Open()
+	{
+		var connection = new SqliteConnection(connectionString);
+		connection.Open();
+		return connection;
+	}
+
+	/// <summary>Brings an empty or older database to the current version of the schema.</summary>
+	public void Migrate()
+	{
+		using var connection = Open();
+		// Takes the write lock at once, so that two processes cannot migrate at the same time.
+		using var transaction = connection.BeginTransaction(deferred: false);
+		var version = ReadVersion(connection);
+		if (version > Migrations.Length)
+			throw NewerVersion();
+		foreach (var script in Migrations.Skip(version))
+			connection.Execute(script);
+		connection.Execute($"PRAGMA user_version = {Migrations.Length}");
+		transaction.Commit();
+	}
+
+	/// <summary>For commands that use the database of a server without changing its schema.</summary>
+	public void RequireCurrentVersion()
+	{
+		using var connection = Open();
+		var version = ReadVersion(connection);
+		if (version > Migrations.Length)
+			throw NewerVersion();
+		if (version < Migrations.Length)
+			throw new CommandException(
+				$"The database {directory.DatabaseFile} was written by an older version of Fossegrim. Start the server once to update it.");
+	}
+
+	private static int ReadVersion(SqliteConnection connection) => (int)connection.Scalar<long>("PRAGMA user_version");
+
+	private CommandException NewerVersion() =>
+		new($"The database {directory.DatabaseFile} was written by a newer version of Fossegrim.");
+}

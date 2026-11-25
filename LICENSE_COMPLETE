@@ -30,6 +30,9 @@ For more information see here: https://github.com/Splamy/TS3AudioBot
     - GitVersionTask
       Copyright (c) 2013 NServiceBus Ltd
       https://github.com/GitTools/GitVersion
+    - Microsoft.Data.Sqlite, Microsoft.Extensions.*, System.ServiceProcess.ServiceController
+      Copyright (c) .NET Foundation and Contributors
+      https://github.com/dotnet/dotnet
 
 
 # [Apache License 2.0]
@@ -38,6 +41,9 @@ For more information see here: https://github.com/Splamy/TS3AudioBot
     - SixLabors.ImageSharp
       Copyright 2018 Six Labors
       https://github.com/SixLabors/ImageSharp
+    - SQLitePCLRaw
+      Copyright 2014-2024 SourceGear, LLC
+      https://github.com/ericsink/SQLitePCL.raw
 
 
 # BouncyCastle.Cryptography
@@ -178,3 +184,8 @@ INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
 CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) 
 ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF 
 THE POSSIBILITY OF SUCH DAMAGE.
+
+
+# SQLite
+
+The SQLite library that SQLitePCLRaw contains is in the public domain, see https://sqlite.org/copyright.html

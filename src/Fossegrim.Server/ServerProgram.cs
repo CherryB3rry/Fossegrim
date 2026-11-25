@@ -1,0 +1,155 @@
+using System.Net;
+using Fossegrim.Core.Devices;
+using Fossegrim.Server.Api;
+using Fossegrim.Server.Authentication;
+using Fossegrim.Server.Configuration;
+using Fossegrim.Server.Pairing;
+using Fossegrim.Server.Storage;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.Data.Sqlite;
+
+namespace Fossegrim.Server;
+
+/// <summary>Composition root: the one place where all parts are created and wired together.</summary>
+internal static class ServerProgram
+{
+	/// <param name="replaceServices">Lets tests replace what is outside of the server.</param>
+	public static async Task<int> RunAsync(string[] args, TextWriter output, TextWriter error,
+		Action<IServiceCollection>? replaceServices = null)
+	{
+		if (!CommandLine.TryParse(args, out var commandLine, out var problem))
+		{
+			await error.WriteLineAsync(problem);
+			await error.WriteLineAsync(CommandLine.Usage);
+			return 2;
+		}
+
+		try
+		{
+			switch (commandLine.Command)
+			{
+			case ServerCommand.Help:
+				await output.WriteLineAsync(CommandLine.Usage);
+				return 0;
+
+			case ServerCommand.Pair:
+				await using (var app = CreateApp(commandLine.ConfigurationArguments, output, replaceServices))
+				{
+					app.Services.GetRequiredService<PairCommand>().Run(commandLine.PairRole);
+				}
+				return 0;
+
+			default:
+				await using (var app = CreateApp(commandLine.ConfigurationArguments, output, replaceServices))
+				{
+					PrepareStorage(app);
+					await app.RunAsync();
+				}
+				return 0;
+			}
+		}
+		catch (Exception e) when (e is CommandException or IOException or UnauthorizedAccessException or SqliteException)
+		{
+			await error.WriteLineAsync(e.Message);
+			return 1;
+		}
+	}
+
+	/// <summary>Has to run before the server is started.</summary>
+	public static void PrepareStorage(WebApplication app)
+	{
+		app.Services.GetRequiredService<DataDirectory>().Create();
+		app.Services.GetRequiredService<Database>().Migrate();
+	}
+
+	public static WebApplication CreateApp(string[] configurationArguments, TextWriter output,
+		Action<IServiceCollection>? replaceServices = null)
+	{
+		var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+		{
+			Args = configurationArguments,
+			// Read appsettings.json from next to the program, not from wherever it was started.
+			ContentRootPath = AppContext.BaseDirectory,
+		});
+		builder.Logging.AddFilter("Microsoft.AspNetCore", LogLevel.Warning);
+		// ASP.NET Core would log every request without a valid token.
+		builder.Logging.AddFilter(typeof(DeviceTokenHandler).FullName, LogLevel.Warning);
+		var options = ServerOptions.Read(builder.Configuration);
+		ListenOnlyOn(options.Listen, builder.WebHost);
+
+		var services = builder.Services;
+		services.AddSingleton(TimeProvider.System);
+		services.AddSingleton(new ConsoleOutput(output));
+		services.AddSingleton(options);
+		AddCore(services);
+		AddStorage(services);
+		AddApi(services);
+		services.AddHostedService<PairingAnnouncement>();
+		services.AddSingleton<PairCommand>();
+		replaceServices?.Invoke(services);
+
+		var app = builder.Build();
+		UseProblemDetails(app);
+		app.UseAuthentication();
+		app.UseAuthorization();
+
+		var api = app.MapGroup("/api/v1");
+		api.MapStatus();
+		api.MapPairing();
+		return app;
+	}
+
+	/// <summary>No other way to configure addresses in ASP.NET Core may open the server to the network.</summary>
+	private static void ListenOnlyOn(IPEndPoint address, ConfigureWebHostBuilder webHost)
+	{
+		webHost.PreferHostingUrls(false);
+		webHost.ConfigureKestrel(kestrel =>
+		{
+			// Replaces the endpoints from the "Kestrel" section of the configuration.
+			kestrel.Configure();
+			kestrel.Listen(address);
+		});
+	}
+
+	/// <summary>
+	/// Every error without a body gets Problem Details. ASP.NET Core's defaults would answer in plain text
+	/// to a client that does not ask for JSON.
+	/// </summary>
+	private static void UseProblemDetails(WebApplication app)
+	{
+		app.UseExceptionHandler(new ExceptionHandlerOptions { ExceptionHandler = WriteProblem });
+		app.UseStatusCodePages(context => WriteProblem(context.HttpContext));
+
+		static Task WriteProblem(HttpContext context) =>
+			TypedResults.Problem(statusCode: context.Response.StatusCode).ExecuteAsync(context);
+	}
+
+	private static void AddCore(IServiceCollection services)
+	{
+		services.AddSingleton<PairingService>();
+		services.AddSingleton<PairedDevices>();
+	}
+
+	private static void AddStorage(IServiceCollection services)
+	{
+		services.AddSingleton<DataDirectory>();
+		services.AddSingleton<Database>();
+		services.AddSingleton<IDeviceStore, SqliteDeviceStore>();
+		services.AddSingleton<ListenAddressStore>();
+	}
+
+	private static void AddApi(IServiceCollection services)
+	{
+		// Same answer to a malformed request in every environment.
+		services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
+
+		services
+			.AddAuthentication(DeviceTokenHandler.SchemeName)
+			.AddScheme<AuthenticationSchemeOptions, DeviceTokenHandler>(DeviceTokenHandler.SchemeName, null);
+		// Every request needs a device token unless its endpoint explicitly allows anonymous access.
+		// This also covers paths that do not exist.
+		services.AddAuthorizationBuilder().SetFallbackPolicy(
+			new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+	}
+}
