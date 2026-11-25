@@ -194,20 +194,20 @@ public partial class IdentityData
 	private static byte[] ExportPublicKey(ECPoint publicKey)
 		=> new DerSequence(
 			new DerBitString([0b0000_0000], 7),
-			new DerInteger(32),
+			DerInteger.ValueOf(32),
 			new DerInteger(publicKey.AffineXCoord.ToBigInteger()),
 			new DerInteger(publicKey.AffineYCoord.ToBigInteger())).GetDerEncoded();
 
 	private static byte[] ExportPrivateKey(BigInteger privateKey)
 		=> new DerSequence(
 			new DerBitString([0b1100_0000], 6),
-			new DerInteger(32),
+			DerInteger.ValueOf(32),
 			new DerInteger(privateKey)).GetDerEncoded();
 
 	private static byte[] ExportPrivateAndPublicKey(BigInteger privateKey, ECPoint publicKey)
 		=> new DerSequence(
 			new DerBitString([0b1000_0000], 7),
-			new DerInteger(32),
+			DerInteger.ValueOf(32),
 			new DerInteger(publicKey.AffineXCoord.ToBigInteger()),
 			new DerInteger(publicKey.AffineYCoord.ToBigInteger()),
 			new DerInteger(privateKey)).GetDerEncoded();

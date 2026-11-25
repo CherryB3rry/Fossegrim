@@ -7,7 +7,6 @@
 // You should have received a copy of the Open Software License along with this
 // program. If not, see <https://opensource.org/licenses/OSL-3.0>.
 
-using Chaos.NaCl.Ed25519Ref10;
 using Microsoft.Extensions.Logging;
 using Org.BouncyCastle.Asn1.X9;
 using Org.BouncyCastle.Crypto;
@@ -15,6 +14,7 @@ using Org.BouncyCastle.Crypto.Engines;
 using Org.BouncyCastle.Crypto.Modes;
 using Org.BouncyCastle.Crypto.Parameters;
 using Org.BouncyCastle.Math;
+using Org.BouncyCastle.Math.EC.Rfc8032;
 using Org.BouncyCastle.Security;
 using System;
 using System.Buffers.Binary;
@@ -22,7 +22,6 @@ using System.Diagnostics;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
-using System.Threading;
 using TSLib.Commands;
 using TSLib.Helper;
 using ECPoint = Org.BouncyCastle.Math.EC.ECPoint;
@@ -39,8 +38,6 @@ public sealed class TsCrypt
 	private static readonly (byte[], byte[]) DummyKeyAndNonceTuple = (DummyKey.ToArray(), DummyIv.ToArray());
 	private static ReadOnlySpan<byte> Ts3InitMac => "TS3INIT1"u8;
 	private const uint InitVersion = 1566914096; // 3.5.0 [Stable]
-	private readonly Lock cipherLock = new();
-	private readonly EaxBlockCipher eaxCipher = new(new AesEngine());
 
 	internal const int MacLen = 8;
 	internal const int PacketTypeKinds = 9;
@@ -154,29 +151,26 @@ public sealed class TsCrypt
 		Log.LogDebug("Parsed license successfully in {0:F3}ms", sw.Elapsed.TotalMilliseconds);
 
 		sw.Restart();
-		var key = licenseChain.DeriveKey();
+		if (!licenseChain.DeriveKey().Get(out var key, out error))
+			return error;
 		Log.LogDebug("Processed license successfully in {0:F3}ms", sw.Elapsed.TotalMilliseconds);
 
 		sw.Restart();
-		var keyArr = GetSharedSecret2(key, privateKey);
+		if (!GetSharedSecret2(key, privateKey).Get(out var keyArr, out error))
+			return error;
 		Log.LogDebug("Calculated shared secret in {0:F3}ms", sw.Elapsed.TotalMilliseconds);
 
 		return SetSharedSecret(alphaTmp, betaBytes, keyArr);
 	}
 
-	private static byte[] GetSharedSecret2(ReadOnlySpan<byte> publicKey, ReadOnlySpan<byte> privateKey)
+	private static R<byte[], string> GetSharedSecret2(ReadOnlySpan<byte> publicKey, ReadOnlySpan<byte> privateKey)
 	{
 		Span<byte> privateKeyCpy = stackalloc byte[32];
 		privateKey.CopyTo(privateKeyCpy);
 		privateKeyCpy[31] &= 0x7F;
-		GroupOperations.ge_frombytes_negate_vartime(out var pub1, publicKey);
-		GroupOperations.ge_scalarmult_vartime(out GroupElementP2 mul, privateKeyCpy, pub1);
-		Span<byte> sharedTmp = stackalloc byte[32];
-		GroupOperations.ge_tobytes(sharedTmp, mul);
-		sharedTmp[31] ^= 0x80;
-		var bytes = new byte[64];
-		Chaos.NaCl.Sha512.Hash(sharedTmp, bytes);
-		return bytes;
+		if (Edwards25519Point.Decode(publicKey) is not { } publicKeyPoint)
+			return "license public key is invalid";
+		return SHA512.HashData(publicKeyPoint.Multiply(privateKeyCpy).Encode());
 	}
 
 	internal R<byte[], string> ProcessInit1<TDir>(byte[]? data)
@@ -327,11 +321,9 @@ public sealed class TsCrypt
 		var privateKey = new byte[32];
 		using (var rng = RandomNumberGenerator.Create())
 			rng.GetBytes(privateKey);
-		ScalarOperations.sc_clamp(privateKey);
+		Edwards25519Point.ClampScalar(privateKey);
 
-		GroupOperations.ge_scalarmult_base(out var A, privateKey);
-		var publicKey = new byte[32];
-		GroupOperations.ge_p3_tobytes(publicKey, A);
+		var publicKey = Edwards25519Point.MultiplyBase(privateKey).Encode();
 
 		return (publicKey, privateKey);
 	}
@@ -359,20 +351,20 @@ public sealed class TsCrypt
 
 		byte[] result;
 		int len;
-		lock (cipherLock)
+		// A cipher instance refuses to encrypt twice with the same key and nonce,
+		// but the protocol uses one constant key and nonce for all handshake packets.
+		var eaxCipher = CreateCipher();
+		try
 		{
 			eaxCipher.Init(true, ivAndKey);
 			result = new byte[eaxCipher.GetOutputSize(packet.Size)];
-			try
-			{
-				len = eaxCipher.ProcessBytes(packet.Data, 0, packet.Size, result, 0);
-				len += eaxCipher.DoFinal(result, len);
-			}
-			catch (Exception ex)
-			{
-				Log.LogError(ex, "Internal encryption error.");
-				throw;
-			}
+			len = eaxCipher.ProcessBytes(packet.Data, 0, packet.Size, result, 0);
+			len += eaxCipher.DoFinal(result, len);
+		}
+		catch (Exception ex)
+		{
+			Log.LogError(ex, "Internal encryption error.");
+			throw;
 		}
 
 		// result consists of [Data..., Mac...]
@@ -442,25 +434,24 @@ public sealed class TsCrypt
 		ICipherParameters ivAndKey = new AeadParameters(new KeyParameter(key), 8 * MacLen, nonce, packet.Header);
 		try
 		{
-			byte[] result;
-			lock (cipherLock)
-			{
-				eaxCipher.Init(false, ivAndKey);
-				result = new byte[eaxCipher.GetOutputSize(dataLen + MacLen)];
+			var eaxCipher = CreateCipher();
+			eaxCipher.Init(false, ivAndKey);
+			var result = new byte[eaxCipher.GetOutputSize(dataLen + MacLen)];
 
-				int len = eaxCipher.ProcessBytes(packet.Raw, MacLen + Packet<TDir>.HeaderLength, dataLen, result, 0);
-				len += eaxCipher.ProcessBytes(packet.Raw, 0, MacLen, result, len);
-				len += eaxCipher.DoFinal(result, len);
+			int len = eaxCipher.ProcessBytes(packet.Raw, MacLen + Packet<TDir>.HeaderLength, dataLen, result, 0);
+			len += eaxCipher.ProcessBytes(packet.Raw, 0, MacLen, result, len);
+			len += eaxCipher.DoFinal(result, len);
 
-				if (len != dataLen)
-					return false;
-			}
+			if (len != dataLen)
+				return false;
 
 			packet.Data = result;
 		}
 		catch (Exception) { return false; }
 		return true;
 	}
+
+	private static EaxBlockCipher CreateCipher() => new(new AesEngine());
 
 	private static bool FakeDecrypt<TDir>(ref Packet<TDir> packet, ReadOnlySpan<byte> mac)
 	{
@@ -608,9 +599,9 @@ public sealed class TsCrypt
 	{
 		var ver = Encoding.ASCII.GetBytes(sign.Platform + sign.Version);
 		var signArr = Base64Decode(sign.Sign);
-		if (signArr is null)
+		if (signArr is null || signArr.Length != Ed25519.SignatureSize)
 			return false;
-		return Chaos.NaCl.Ed25519.Verify(signArr, ver, TsVersionSignPublicKey);
+		return Ed25519.Verify(signArr, 0, TsVersionSignPublicKey, 0, ver, 0, ver.Length);
 	}
 
 	public static void VersionSelfCheck()

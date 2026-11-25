@@ -1,10 +1,14 @@
-﻿using System.Text;
+﻿using System.Numerics;
+using System.Security.Cryptography;
+using System.Text;
+using Org.BouncyCastle.Math.EC.Rfc8032;
 using TSLib.Full;
 
 namespace TSLib.Tests;
 
 public class TsCryptTests
 {
+	private const int NoCrypt = 0;
 	private const int CryptVariant1 = 1;
 	private const int CryptVariant2 = 2;
 
@@ -267,11 +271,206 @@ public class TsCryptTests
 		Assert.Equal(expectedNonceBytes, nonce);
 	}
 
+	// Recorded with the crypto packages used before BouncyCastle.Cryptography
+	private const string RecordedProof =
+		"MEQCIDsgVgog2JDI0bHqWzs4OhccDqXHYcRl5pJ7us4/NhIoAiAIOSQ57MU4V4ytQujw+mAGmlhUykzCiqYYkMs5toE4Kg==";
+	private const string RecordedRsaPuzzle =
+		"A/Tdhc/OHuLRMXFlCTir0rd2EIAahORuMHwaqXAQGnzt5msjn+SiF0y1FJ+C0Rf1jNzP0NVeui4QblRTs3VxwRf1eCPMhzLS1Pg0ZHBE619kJRyUQUmmjys8EzGPT2PXQ1OIjVn0KASq/PzdKlW9zIL17o5Y3X/OT+j3kHQAQ4SVAAAnEF4FcP0X6kRMyGXWf0avmmDVfmbTuj5w/JiQqbl3R800oBAk732QQfM7goaDIRAtUagjv966SgEflXNlh0CK1IGXod42iqvjRTxzlzi47duHYlcQVIfuelYPBFoJKrmysa0E638=";
+	private const string RecordedRsaSolution =
+		"rsEWeZ69ucGkQnaYQ2D/hsLgZaGpPtuCYBbsE9BrJDNJj/dibyk4PSxKnOH4WXM9TSHyyVNVQMJN60WipuN1zQ==";
+	private const string RecordedLicenseKey = "jpxgOAccCd8UoPP9RmuJ3wany7jtHm8DeEXr8ez+HZ4=";
+
+	[Theory]
+	[InlineData(0, PacketType.Command, "clientinitiv alpha=x", "MC+clLxZGy8ABwAqAp10i0Wqe++5nv6tCBm6z0HgFqIi")]
+	[InlineData(0, PacketType.Voice, "", "RlplaOqIuuMABwAqAA==")]
+	[InlineData(0, PacketType.Ack, "a", "POR3thiwqGEABwAqBp8=")]
+	[InlineData(0, PacketType.Command, "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz", "QXrqCnTy7ewABwAqAoRimFq+dfytjfC+BEOh2UvyDeUgRsja3sQeccrCnwANctfSeSsXiDYHNoVxzV/Kyg==")]
+	[InlineData(1, PacketType.Command, "clientinitiv alpha=x", "nthKdWpwqosABwAqAqW2K9RKw4oAsMlUCZIZWdeynBzu")]
+	[InlineData(1, PacketType.Voice, "", "P+g9fmhEOsYABwAqAA==")]
+	[InlineData(1, PacketType.Ack, "a", "MMPi+LO/bXIABwAqBlk=")]
+	[InlineData(1, PacketType.Command, "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz", "mJKTyO6YCb0ABwAqArygOMtezZkUo8dHBcgCT92gh1vss/Pe9HMA46u1aUsQIijM5ubAapVhojJVW3PMBA==")]
+	[InlineData(2, PacketType.Command, "clientinitiv alpha=x", "zTcQGer+vbYABwAqAo/JjLzvp1mB9JfoJZSPogQSRrKo")]
+	[InlineData(2, PacketType.Voice, "", "ECI8qwFew6gABwAqAA==")]
+	[InlineData(2, PacketType.Ack, "a", "9K7GEPjlHKUABwAqBoI=")]
+	[InlineData(2, PacketType.Command, "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz", "a2RYKHF6puEABwAqApbfn6P7qUqV55n7Kc6UtA4AXfWqsjeMN3b5ycmiAYzQt615Id6umyQKVgHkw/m6nA==")]
+	public void EncryptsClientPacketLikeRecorded(int cryptVersion, PacketType packetType, string text, string expectedRaw)
+	{
+		var packet = new Packet<C2S>(Encoding.ASCII.GetBytes(text), packetType, 7, 0)
+		{
+			HeaderExt = new C2S { ClientId = 42 }
+		};
+
+		SetupCrypt(cryptVersion).Encrypt(ref packet);
+
+		Assert.Equal(expectedRaw, Convert.ToBase64String(packet.Raw));
+	}
+
+	[Theory]
+	[InlineData(0, PacketType.Command, "clientinitiv alpha=x", "2aQPWSsB5wYABwKddItFqnvvuZ7+rQgZus9B4BaiIg==")]
+	[InlineData(0, PacketType.Voice, "", "a093JiylYN8ABwA=")]
+	[InlineData(0, PacketType.Ack, "a", "Wka+BD4ZXXgABwaf")]
+	[InlineData(0, PacketType.Command, "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz", "qPF5x+OqEcUABwKEYphavnX8rY3wvgRDodlL8g3lIEbI2t7EHnHKwp8ADXLX0nkrF4g2BzaFcc1fyso=")]
+	[InlineData(1, PacketType.Command, "clientinitiv alpha=x", "sWnIJMCyw9EABwLDa8UU66BK6feI/4/+6vDyJ6MfGQ==")]
+	[InlineData(1, PacketType.Voice, "", "ghQxXccnQusABwA=")]
+	[InlineData(1, PacketType.Ack, "a", "FzSh2JsnfMgABwaS")]
+	[InlineData(1, PacketType.Command, "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz", "82UQb6INF9AABwLafdYL/65Z/eSG7IOk8eb4NbhYGyHay6y3/bdE+qH0lDFKuuVa5z1PSLVUVpdhV2Y=")]
+	[InlineData(2, PacketType.Command, "clientinitiv alpha=x", "pz4tpmahSBcABwKATJ2tLx1Zp7M8nuilWsq28sLHJg==")]
+	[InlineData(2, PacketType.Voice, "", "s0G8wP5QU5MABwA=")]
+	[InlineData(2, PacketType.Ack, "a", "368pbJ1vrq8ABwb4")]
+	[InlineData(2, PacketType.Command, "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz", "oaQ/qTdpIHoABwKZWo6yOxNKs6AyjeT/Qdy84NmAJAl2QfezkosX9u1S+ta+9eYJZSFC5ZH0Y/Kn6S4=")]
+	public void DecryptsRecordedServerPacket(int cryptVersion, PacketType packetType, string expectedText, string raw)
+	{
+		var packet = Packet<S2C>.FromRaw(Convert.FromBase64String(raw))!.Value;
+		Assert.Equal(packetType, packet.PacketType);
+
+		Assert.True(SetupCrypt(cryptVersion).Decrypt(ref packet));
+
+		Assert.Equal(expectedText, Encoding.ASCII.GetString(packet.Data));
+	}
+
+	/// <summary>
+	/// All handshake packets share one constant key and nonce, so a connection encrypts several packets with them.
+	/// </summary>
+	[Fact]
+	public void EncryptsSeveralHandshakePackets()
+	{
+		var tsCrypt = SetupCrypt(NoCrypt);
+
+		foreach (var text in new[] { "clientinitiv alpha=x", "clientek ek=y" })
+		{
+			var packet = new Packet<S2C>(Encoding.ASCII.GetBytes(text), PacketType.Command, 7, 0);
+			tsCrypt.Encrypt(ref packet);
+
+			var received = Packet<S2C>.FromRaw(packet.Raw)!.Value;
+			Assert.True(tsCrypt.Decrypt(ref received));
+			Assert.Equal(text, Encoding.ASCII.GetString(received.Data));
+		}
+	}
+
+	[Theory]
+	[InlineData(0)] // mac
+	[InlineData(10)] // header
+	[InlineData(12)] // data
+	public void RejectsTamperedPacket(int tamperedByte)
+	{
+		var packet = new Packet<S2C>("clientinitiv alpha=x"u8, PacketType.Command, 7, 0);
+		SetupCrypt(CryptVariant2).Encrypt(ref packet);
+		var raw = packet.Raw;
+		raw[tamperedByte] ^= 0x10;
+		var tampered = Packet<S2C>.FromRaw(raw)!.Value;
+
+		Assert.False(SetupCrypt(CryptVariant2).Decrypt(ref tampered));
+	}
+
+	[Fact]
+	public void SolvesRecordedRsaPuzzle()
+	{
+		var answer = SetupCrypt(NoCrypt).ProcessInit1<S2C>(Convert.FromBase64String(RecordedRsaPuzzle)).Unwrap();
+
+		const int solutionOffset = 4 + 1 + 64 + 64 + 4 + 100;
+		Assert.Equal(RecordedRsaSolution, Convert.ToBase64String(answer, solutionOffset, 64));
+	}
+
+	[Fact]
+	public void AcceptsRecordedProof()
+	{
+		Assert.True(TsCrypt.VerifySign(ServerIdentity.PublicKey,
+			Convert.FromBase64String(TestV2Licence), Convert.FromBase64String(RecordedProof)));
+	}
+
+	[Fact]
+	public void RejectsProofOfOtherIdentity()
+	{
+		Assert.False(TsCrypt.VerifySign(ClientIdentity.PublicKey,
+			Convert.FromBase64String(TestV2Licence), Convert.FromBase64String(RecordedProof)));
+	}
+
+	[Fact]
+	public void RejectsMalformedProof()
+	{
+		Assert.False(TsCrypt.VerifySign(ServerIdentity.PublicKey, [1, 2], [3, 4]));
+	}
+
+	[Fact]
+	public void CryptoInit2RejectsLicenseKeyOffTheCurve()
+	{
+		var license = Convert.FromBase64String(TestV2Licence);
+		const int firstBlockKeyOffset = 2;
+		license.AsSpan(firstBlockKeyOffset, 32).Clear();
+		license[firstBlockKeyOffset] = 2; // y = 2 has no x on edwards25519
+		var proof = Convert.ToBase64String(TsCrypt.Sign(ServerIdentity.PrivateKey, license));
+
+		var result = new TsCrypt(ClientIdentity).CryptoInit2(Convert.ToBase64String(license), Test2VOmega,
+			proof, TestV2Beta, Convert.FromBase64String(TestV2PrivateKey));
+
+		Assert.False(result.Ok);
+	}
+
+	[Fact]
+	public void DerivesRecordedLicenseKey()
+	{
+		var license = Licenses.Parse(Convert.FromBase64String(TestV2Licence)).Unwrap();
+
+		Assert.Equal(RecordedLicenseKey, Convert.ToBase64String(license.DeriveKey().Unwrap()));
+	}
+
+	[Fact]
+	public void TemporaryKeysBelongTogether()
+	{
+		var (publicKey, privateKey) = TsCrypt.GenerateTemporaryKey();
+
+		// Only the private scalar of the public key can produce a valid Ed25519 signature.
+		var message = "fossegrim"u8.ToArray();
+		var order = BigInteger.Pow(2, 252) + BigInteger.Parse("27742317777372353535851937790883648493");
+		byte[] nonceOne = [0x58, .. Enumerable.Repeat((byte)0x66, 31)]; // 1 * base point
+		var challenge = new BigInteger(SHA512.HashData([.. nonceOne, .. publicKey, .. message]), isUnsigned: true);
+		var response = (1 + challenge * new BigInteger(privateKey, isUnsigned: true)) % order;
+		var signature = new byte[64];
+		nonceOne.CopyTo(signature, 0);
+		response.TryWriteBytes(signature.AsSpan(32), out _, isUnsigned: true);
+
+		Assert.True(Ed25519.Verify(signature, 0, publicKey, 0, message, 0, message.Length));
+	}
+
+	[Fact]
+	public void TemporaryKeysAreClampedAndUnique()
+	{
+		var (_, privateKey1) = TsCrypt.GenerateTemporaryKey();
+		var (_, privateKey2) = TsCrypt.GenerateTemporaryKey();
+
+		Assert.Equal(0, privateKey1[0] & 7);
+		Assert.Equal(0x40, privateKey1[31] & 0xC0);
+		Assert.NotEqual(privateKey1, privateKey2);
+	}
+
+	[Fact]
+	public void AllKnownVersionsAreSigned() => TsCrypt.VersionSelfCheck();
+
+	[Theory]
+	[InlineData("")]
+	[InlineData("AAAA")]
+	[InlineData("*")]
+	[InlineData("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==")]
+	public void RejectsInvalidVersionSignature(string sign)
+	{
+		Assert.False(TsCrypt.EdCheck(new TsVersionSigned("3.5.0 [Build: 1]", "Linux", 1, sign)));
+	}
+
+	[Fact]
+	public void RejectsVersionSignatureOfOtherPlatform()
+	{
+		var known = TsVersionSigned.VER_WIN_3_X_X;
+
+		Assert.False(TsCrypt.EdCheck(new TsVersionSigned(known.Version, "Linux", known.Build, known.Sign)));
+	}
+
 	private static TsCrypt SetupCrypt(int version)
 	{
 		var tsCrypt = new TsCrypt(ClientIdentity);
 		switch (version)
 		{
+		case NoCrypt:
+			break;
 		case CryptVariant1:
 			tsCrypt.CryptoInit(TestV1Alpha, TestV1Beta, TestV1Omega).Unwrap();
 			break;

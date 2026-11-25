@@ -7,7 +7,6 @@
 // You should have received a copy of the Open Software License along with this
 // program. If not, see <https://opensource.org/licenses/OSL-3.0>.
 
-using Chaos.NaCl.Ed25519Ref10;
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
@@ -53,11 +52,15 @@ public class Licenses
 		return res;
 	}
 
-	public byte[] DeriveKey()
+	public R<byte[], string> DeriveKey()
 	{
-		var round = LicenseRootKey.ToArray(); //Ed25519.DecodePoint(LicenseRootKey);
+		var round = LicenseRootKey.ToArray();
 		foreach (var block in Blocks)
-			round = block.DeriveKey(round);
+		{
+			if (!block.DeriveKey(round).Get(out var next, out var error))
+				return error;
+			round = next;
+		}
 		return round;
 	}
 }
@@ -161,24 +164,16 @@ public abstract class LicenseBlock
 	/// Where <code>pub_key</code> and <code>parent</code> are public keys, and <code>hash</code> a private key.
 	/// </summary>
 	/// <param name="parent">The preceding key (from the previous block or root key).</param>
-	/// <returns>The new public key after processing it with this block.</returns>
-	public byte[] DeriveKey(ReadOnlySpan<byte> parent)
+	/// <returns>The new public key after processing it with this block, or an error if one of the keys is invalid.</returns>
+	public R<byte[], string> DeriveKey(ReadOnlySpan<byte> parent)
 	{
-		ScalarOperations.sc_clamp(Hash);
-		GroupOperations.ge_frombytes_negate_vartime(out var pubkey, Key);
-		GroupOperations.ge_frombytes_negate_vartime(out var parkey, parent);
+		if (Edwards25519Point.Decode(Key) is not { } publicKey)
+			return "License block key is invalid";
+		if (Edwards25519Point.Decode(parent) is not { } parentKey)
+			return "License parent key is invalid";
 
-		GroupOperations.ge_scalarmult_vartime(out GroupElementP1P1 res, Hash, pubkey);
-		GroupOperations.ge_p3_to_cached(out var pargrp, parkey);
-
-		GroupOperations.ge_p1p1_to_p3(out var r, res);
-		GroupOperations.ge_add(out var a, r, pargrp);
-		GroupOperations.ge_p1p1_to_p3(out var r2, a);
-		var final = new byte[32];
-		GroupOperations.ge_p3_tobytes(final, r2);
-		final[31] ^= 0x80;
-
-		return final;
+		Edwards25519Point.ClampScalar(Hash);
+		return publicKey.Multiply(Hash).Add(parentKey).Encode();
 	}
 }
 
