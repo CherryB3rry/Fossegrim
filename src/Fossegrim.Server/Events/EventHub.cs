@@ -1,7 +1,6 @@
 using Fossegrim.Contracts;
 using Fossegrim.Core;
 using Fossegrim.Core.Bots;
-using Fossegrim.Core.Devices;
 using Fossegrim.Server.Api;
 using Microsoft.AspNetCore.SignalR;
 
@@ -11,8 +10,7 @@ namespace Fossegrim.Server.Events;
 /// Pushes the events of the bots to the clients. A connection only gets here with a valid device token;
 /// <see cref="Context"/> identifies its device by the device ID.
 /// </summary>
-internal sealed class EventHub(EventConnections connections, PairedDevices devices, BotService bots)
-	: Hub<IEventClient>, IEventHub
+internal sealed class EventHub(EventConnections connections, BotService bots) : Hub<IEventClient>, IEventHub
 {
 	public const string Path = "/hubs/events";
 
@@ -30,9 +28,9 @@ internal sealed class EventHub(EventConnections connections, PairedDevices devic
 
 	public Task JoinBot(Guid botId)
 	{
-		// Who may follow a bot may read its state.
-		bots.State(botId, CurrentRequester()).ValueOrHubError();
-		Connection().Join(botId);
+		var connection = Connection();
+		bots.Watch(botId, CurrentRequester(connection)).ValueOrHubError();
+		connection.Join(botId);
 		return Task.CompletedTask;
 	}
 
@@ -45,11 +43,10 @@ internal sealed class EventHub(EventConnections connections, PairedDevices devic
 	private EventConnection Connection() =>
 		connections.Find(Context.ConnectionId) ?? throw new HubException("The connection is closing.");
 
-	/// <summary>The device as it is now, not as it was when the connection was opened.</summary>
-	private Requester CurrentRequester()
+	private Requester CurrentRequester(EventConnection connection)
 	{
-		if (devices.Find(Connection().DeviceId) is { } device)
-			return device.ToRequester();
+		if (connections.RequesterOf(connection) is { } requester)
+			return requester;
 		Context.Abort();
 		throw new HubException("This device is no longer paired.");
 	}

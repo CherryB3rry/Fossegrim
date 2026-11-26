@@ -18,13 +18,19 @@ internal sealed partial class EventConnections(
 
 	public EventConnection? Find(string connectionId) => open.GetValueOrDefault(connectionId);
 
+	/// <summary>
+	/// The device of the connection as it is now, not as it was when the connection was opened;
+	/// <c>null</c> when it is no longer paired.
+	/// </summary>
+	public Requester? RequesterOf(EventConnection connection) => devices.Find(connection.DeviceId)?.ToRequester();
+
 	/// <summary>Called when a client has connected.</summary>
 	public void Open(HubCallerContext context)
 	{
 		var connection = new EventConnection(context, Guid.Parse(context.UserIdentifier!));
 		open[connection.Id] = connection;
 		// The device may have been revoked after its token was checked, but before the connection was known here.
-		if (devices.Find(connection.DeviceId) is null)
+		if (RequesterOf(connection) is null)
 		{
 			Close(connection.Id);
 			return;
@@ -81,9 +87,7 @@ internal sealed partial class EventConnections(
 	{
 		try
 		{
-			await connection.RunAsync(
-				hub.Clients.Client(connection.Id),
-				() => devices.Find(connection.DeviceId)?.Role.ToRequesterRole());
+			await connection.RunAsync(hub.Clients.Client(connection.Id), () => RequesterOf(connection));
 		}
 		catch (Exception e)
 		{

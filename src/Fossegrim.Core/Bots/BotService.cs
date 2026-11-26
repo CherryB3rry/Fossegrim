@@ -28,6 +28,9 @@ public sealed class BotService(BotManager manager, IVoiceIdentities identities)
 	public Result<BotState> State(Guid id, Requester by) =>
 		Find(id, by, RequesterRole.Operator).Then<BotState>(bot => bot.State);
 
+	/// <summary>Whether the requester may follow the changes of the bot: whoever may see its state.</summary>
+	public Result<BotState> Watch(Guid id, Requester by) => State(id, by);
+
 	public Task<Result<BotState>> Connect(Guid id, Requester by) =>
 		Find(id, by, RequesterRole.Operator).Then(bot => bot.Connect());
 

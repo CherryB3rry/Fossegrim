@@ -47,20 +47,20 @@ internal sealed class EventConnection(HubCallerContext context, Guid deviceId)
 	}
 
 	/// <summary>Sends until the connection is dropped.</summary>
-	/// <param name="currentRole">The role the device has now; <c>null</c> when it is no longer paired.</param>
-	public async Task RunAsync(IEventClient client, Func<RequesterRole?> currentRole)
+	/// <param name="currentRequester">The device as it is now; <c>null</c> when it is no longer paired.</param>
+	public async Task RunAsync(IEventClient client, Func<Requester?> currentRequester)
 	{
 		await foreach (var (audience, send) in outbox.Reader.ReadAllAsync())
 		{
 			if (dropped)
 				return;
 			// The role is not taken from the time the connection was opened, because it may have changed since.
-			if (currentRole() is not { } role)
+			if (currentRequester() is not { } requester)
 			{
 				Drop();
 				return;
 			}
-			if (role >= audience)
+			if (requester.IsAtLeast(audience))
 				await send(client);
 		}
 	}
