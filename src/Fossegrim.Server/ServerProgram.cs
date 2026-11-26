@@ -125,6 +125,7 @@ internal static class ServerProgram
 		api.MapStatus();
 		api.MapPairing();
 		api.MapServerSettings();
+		api.MapDevices();
 		api.MapBots();
 		app.MapHub<EventHub>(EventHub.Path);
 		return app;
@@ -169,6 +170,7 @@ internal static class ServerProgram
 	{
 		services.AddSingleton<PairingService>();
 		services.AddSingleton<PairedDevices>();
+		services.AddSingleton<DeviceService>();
 		services.AddSingleton<ServerSettingsService>();
 		services.AddSingleton<BotManager>();
 		services.AddSingleton<BotService>();
@@ -207,5 +209,6 @@ internal static class ServerProgram
 		services.AddSignalR();
 		services.AddSingleton<EventConnections>();
 		services.AddSingleton<IBotEventSink>(provider => provider.GetRequiredService<EventConnections>());
+		services.AddSingleton<IDeviceEventSink>(provider => provider.GetRequiredService<EventConnections>());
 	}
 }

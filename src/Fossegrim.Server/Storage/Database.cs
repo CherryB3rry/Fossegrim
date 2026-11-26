@@ -50,6 +50,10 @@ internal sealed class Database(DataDirectory directory)
 			created_at INTEGER NOT NULL
 		) STRICT;
 		""",
+		"""
+		ALTER TABLE devices ADD COLUMN last_seen INTEGER NOT NULL DEFAULT 0;
+		UPDATE devices SET last_seen = created_at;
+		""",
 	];
 
 	// No pooling: the server and the pair command use the same file from two processes,

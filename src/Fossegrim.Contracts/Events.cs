@@ -24,6 +24,9 @@ public interface IEventClient
 
 	/// <summary>Only for Owners.</summary>
 	Task SettingsChanged(BotSettingsChanged change);
+
+	/// <summary>Only for Owners, whether they have joined a bot or not.</summary>
+	Task DevicesChanged(DevicesChanged change);
 }
 
 /// <summary>The connection state of a bot.</summary>
@@ -31,3 +34,9 @@ public sealed record BotStateChanged(Guid BotId, long Version, string Nickname, 
 
 /// <summary>The settings of a bot as <c>GET /api/v1/bots/{id}/settings</c> shows them, without secrets.</summary>
 public sealed record BotSettingsChanged(Guid BotId, long Version, BotSettings Settings);
+
+/// <summary>
+/// The paired devices as <c>GET /api/v1/devices</c> shows them. Sent when a device is paired, renamed, promoted or revoked;
+/// a device that is only seen again sends nothing. The version is that of the device list, not of a bot.
+/// </summary>
+public sealed record DevicesChanged(long Version, IReadOnlyList<PairedDevice> Devices);

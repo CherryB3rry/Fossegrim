@@ -1,5 +1,6 @@
 using Fossegrim.Core;
 using Fossegrim.Core.Bots;
+using Fossegrim.Core.Devices;
 using Microsoft.AspNetCore.SignalR;
 
 namespace Fossegrim.Server.Api;
@@ -49,6 +50,14 @@ internal static class ResultMapping
 				$"A password must have at most {PasswordChanges.MaxLength} characters."),
 			Refusal.InvalidIdentity => (StatusCodes.Status400BadRequest,
 				"This is not a valid TeamSpeak identity."),
+			Refusal.DeviceNotFound => (StatusCodes.Status404NotFound,
+				"There is no such device."),
+			Refusal.InvalidDeviceName => (StatusCodes.Status400BadRequest,
+				$"The device name must have 1 to {Device.MaxNameLength} characters and no control characters."),
+			Refusal.OwnerCannotBeDemoted => (StatusCodes.Status409Conflict,
+				"An Owner cannot be made an Operator. Revoke the device and pair it again with an Operator code."),
+			Refusal.LastOwner => (StatusCodes.Status409Conflict,
+				"The last Owner cannot be revoked. Make another device Owner first."),
 			_ => throw new ArgumentOutOfRangeException(nameof(reason), reason, null),
 		};
 	}

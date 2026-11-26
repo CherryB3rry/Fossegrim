@@ -12,7 +12,7 @@ namespace Fossegrim.Server.Events;
 internal sealed partial class EventConnections(
 	IHubContext<EventHub, IEventClient> hub,
 	PairedDevices devices,
-	ILogger<EventConnections> logger) : IBotEventSink
+	ILogger<EventConnections> logger) : IBotEventSink, IDeviceEventSink
 {
 	private readonly ConcurrentDictionary<string, EventConnection> open = new();
 
@@ -23,14 +23,23 @@ internal sealed partial class EventConnections(
 	{
 		var connection = new EventConnection(context, Guid.Parse(context.UserIdentifier!));
 		open[connection.Id] = connection;
+		// The device may have been revoked after its token was checked, but before the connection was known here.
+		if (devices.Find(connection.DeviceId) is null)
+		{
+			Close(connection.Id);
+			return;
+		}
 		_ = Task.Run(() => Run(connection));
 	}
 
 	/// <summary>Called when a connection is gone, whatever the reason.</summary>
 	public void Close(string connectionId)
 	{
-		if (open.TryRemove(connectionId, out var connection))
-			connection.Drop();
+		if (!open.TryRemove(connectionId, out var connection))
+			return;
+		connection.Drop();
+		// The device was there all the time the connection was open, without showing its token again.
+		devices.Seen(connection.DeviceId);
 	}
 
 	public void Publish(BotEvent change)
@@ -50,6 +59,22 @@ internal sealed partial class EventConnections(
 		// Created once for all connections.
 		static Func<IEventClient, Task> Message<T>(T message, Func<IEventClient, T, Task> send) =>
 			client => send(client, message);
+	}
+
+	public void Publish(Core.Devices.DeviceList devices)
+	{
+		var change = new DevicesChanged(devices.Version, devices.Devices.Select(device => device.ToContract()).ToList());
+		Func<IEventClient, Task> send = client => client.DevicesChanged(change);
+		// Devices belong to no bot, so every connection is told; the role decides when it is sent.
+		foreach (var connection in open.Values)
+			connection.Send(RequesterRole.Owner, send);
+	}
+
+	public void Revoked(Guid deviceId)
+	{
+		foreach (var connection in open.Values)
+			if (connection.DeviceId == deviceId)
+				connection.Drop();
 	}
 
 	private async Task Run(EventConnection connection)

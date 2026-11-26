@@ -47,9 +47,9 @@ public abstract class ServerTest : IDisposable
 	}
 
 	/// <summary>The code that <c>fossegrim-server pair</c> prints for this test's data directory.</summary>
-	protected async Task<string> PairCommandCode()
+	protected async Task<string> PairCommandCode(params string[] options)
 	{
-		var run = await CommandRun.Start(["pair", "--data-dir", DataDirectory], Clock);
+		var run = await CommandRun.Start(["pair", "--data-dir", DataDirectory, .. options], Clock);
 		return InMemoryServer.CodeIn(run.Output);
 	}
 

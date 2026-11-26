@@ -314,7 +314,10 @@ public sealed class EventTests : ServerTest
 		Assert.Equal(HttpStatusCode.Unauthorized, error.StatusCode);
 	}
 
-	/// <summary>Changes a device behind the back of the server, until there is an API for it.</summary>
+	/// <summary>
+	/// Changes a device behind the back of the server. The API cannot demote, and a revocation through it closes the
+	/// connections at once, so these tests check what holds when the server is not told.
+	/// </summary>
 	private void ChangeDevice(string sql)
 	{
 		using var connection = new SqliteConnection($"Data Source={Path.Combine(DataDirectory, "fossegrim.db")};Pooling=False");

@@ -12,6 +12,19 @@ internal static class ContractMapping
 		_ => throw new ArgumentOutOfRangeException(nameof(role), role, null),
 	};
 
+	public static Core.Devices.DeviceRole ToCore(this Contracts.DeviceRole role) => role switch
+	{
+		Contracts.DeviceRole.Owner => Core.Devices.DeviceRole.Owner,
+		Contracts.DeviceRole.Operator => Core.Devices.DeviceRole.Operator,
+		_ => throw new ArgumentOutOfRangeException(nameof(role), role, null),
+	};
+
+	public static Contracts.DeviceList ToContract(this Core.Devices.DeviceList list) =>
+		new(list.Version, list.Devices.Select(ToContract).ToList());
+
+	public static Contracts.PairedDevice ToContract(this Core.Devices.Device device) =>
+		new(device.Id, device.Name, device.Role.ToContract(), device.CreatedAt, device.LastSeen);
+
 	public static Contracts.BotSummary ToSummary(this Core.Bots.BotState state) =>
 		new(state.Id, state.Nickname, state.Connection.ToContract());
 
