@@ -71,8 +71,13 @@ public sealed class TeamSpeakLoggingTests : ServerTest
 			serverPassword = ServerPassword,
 			channelPassword = ChannelPassword,
 		});
+		var botId = (await bot.State()).Id;
+		await using var events = await EventClient.Connect(server, owner.Token);
+		await events.Join(botId);
+		await Assert.ThrowsAnyAsync<Exception>(() => EventClient.Connect(server, $"{owner.Token}x", skipNegotiation: true));
+		await Assert.ThrowsAnyAsync<Exception>(() => EventClient.Connect(server, null, query: $"?access_token={owner.Token}"));
 		var createdIdentity = await File.ReadAllTextAsync(
-			Path.Combine(DataDirectory, "secrets", $"bot-{(await bot.State()).Id}-identity"), cancellation);
+			Path.Combine(DataDirectory, "secrets", $"bot-{botId}-identity"), cancellation);
 		using (var tooLong = await bot.Put("settings", new { serverAddress = teamSpeak.Address, nickname = "Music", serverPassword = new string('x', 300) + Garbage }))
 			Assert.Equal(HttpStatusCode.BadRequest, tooLong.StatusCode);
 		using (var malformed = await Put(ownerClient, $"{bot.Path}/settings", $$"""{"serverPassword":"{{Garbage}}", """))
@@ -91,6 +96,7 @@ public sealed class TeamSpeakLoggingTests : ServerTest
 			Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
 
 		await ConnectAndDisconnect(bot);
+		await events.Next<BotSettingsChanged>();
 		Assert.Contains(
 			TsString.Escape(TsCrypt.HashPassword(ChangedServerPassword)), await teamSpeak.Received("clientinit", cancellation));
 
