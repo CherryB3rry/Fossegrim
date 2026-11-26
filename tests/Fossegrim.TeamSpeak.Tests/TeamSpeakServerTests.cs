@@ -71,8 +71,9 @@ public sealed class TeamSpeakServerTests
 		await observer.Sees(nickname, "Default Channel");
 		await Disconnect();
 
-		// TeamSpeak 3 puts the bot into the default channel, TeamSpeak 6 as far along the path as it can.
+		// TeamSpeak 6 puts the bot as far along the path as it can, from where it goes to the default channel.
 		Assert.Equal("The channel does not exist.", await Connect(server, ChannelPath + "/Missing"));
+		await observer.Sees(nickname, "Default Channel");
 		await Disconnect();
 
 		Assert.Null(await Connect(server, "Missing", lastChannel: await observer.OwnChannel()));

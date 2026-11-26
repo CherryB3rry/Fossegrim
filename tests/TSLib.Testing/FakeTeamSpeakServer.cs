@@ -11,7 +11,8 @@ namespace TSLib.Testing;
 
 /// <summary>
 /// A TeamSpeak server on a loopback port that is just good enough for one client: it does the handshake with the old
-/// key exchange, answers every command with success and can hand out one file. Lost packets are not sent again.
+/// key exchange, answers every command with success, moves the client where it asks to and can hand out one file.
+/// Lost packets are not sent again.
 /// </summary>
 public sealed class FakeTeamSpeakServer : IAsyncDisposable
 {
@@ -56,6 +57,12 @@ public sealed class FakeTeamSpeakServer : IAsyncDisposable
 
 	/// <summary>What a download gets.</summary>
 	public byte[] File { get; set; } = "file"u8.ToArray();
+
+	/// <summary>The channels the client sees. Set before the client connects.</summary>
+	public IReadOnlyList<FakeChannel> Channels { get; set; } = [new(1, 0, "Default Channel", IsDefault: true)];
+
+	/// <summary>The channel the client is in once it is connected, whichever one it asked for.</summary>
+	public ulong EntryChannel { get; set; } = 1;
 
 	/// <summary>Every command the client sent, as text, including the one in the handshake.</summary>
 	public IReadOnlyList<string> Commands => commands;
@@ -206,18 +213,27 @@ public sealed class FakeTeamSpeakServer : IAsyncDisposable
 				new CommandParameter("client_server_password", parameters["client_server_password"]),
 				new CommandParameter("client_default_channel_password", parameters["client_default_channel_password"]),
 				new CommandParameter("client_default_token", parameters["client_default_token"])));
-			SendCommand(TsCommand.BuildToString("channellist",
-				new CommandParameter("cid", 1),
-				new CommandParameter("cpid", 0),
-				new CommandParameter("channel_name", "Default Channel"),
-				new CommandParameter("channel_order", 0)));
+			foreach (var channel in Channels)
+				SendCommand(TsCommand.BuildToString("channellist",
+					new CommandParameter("cid", channel.Id),
+					new CommandParameter("cpid", channel.Parent),
+					new CommandParameter("channel_name", channel.Name),
+					new CommandParameter("channel_order", 0),
+					new CommandParameter("channel_flag_default", channel.IsDefault)));
 			SendCommand(TsCommand.BuildToString("channellistfinished"));
 			SendCommand(TsCommand.BuildToString("notifycliententerview",
 				new CommandParameter("reasonid", 0),
-				new CommandParameter("ctid", 1),
+				new CommandParameter("ctid", EntryChannel),
 				new CommandParameter("clid", ClientId),
 				new CommandParameter("client_nickname", nickname),
 				new CommandParameter("client_unique_identifier", parameters["hwid"])));
+			break;
+
+		case "clientmove":
+			SendCommand(TsCommand.BuildToString("notifyclientmoved",
+				new CommandParameter("clid", parameters["clid"]),
+				new CommandParameter("reasonid", 0),
+				new CommandParameter("ctid", parameters["cid"])));
 			break;
 
 		case "permissionlist":
@@ -295,3 +311,6 @@ public sealed class FakeTeamSpeakServer : IAsyncDisposable
 		.Select(part => part.Split('=', 2))
 		.ToDictionary(pair => pair[0], pair => pair.Length > 1 ? TsString.Unescape(pair[1]) : "");
 }
+
+/// <param name="Parent">0 for a channel on the top level.</param>
+public sealed record FakeChannel(ulong Id, ulong Parent, string Name, bool IsDefault = false);

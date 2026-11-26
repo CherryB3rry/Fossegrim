@@ -129,11 +129,25 @@ internal sealed class TeamSpeakSession
 		if (channel is null)
 			return null;
 		if (ChannelPath.Find(channels, channel) is not { } wanted)
+		{
+			await JoinDefaultAsync(current);
 			return "The channel does not exist.";
+		}
 		if (wanted == current)
 			return null;
 		var moved = await client.ClientMove(client.ClientId, new ChannelId(wanted), channelPassword);
 		return moved.GetOk(out var error) ? null : $"The channel cannot be joined: {TeamSpeakFailures.TextOf(error)}.";
+	}
+
+	/// <summary>
+	/// For a path whose last part is missing, some servers leave the client in the deepest channel of the path that exists
+	/// instead of in the default channel.
+	/// </summary>
+	private async Task JoinDefaultAsync(ulong? current)
+	{
+		if (client.Book.Channels.Values.FirstOrDefault(found => found.IsDefault == true) is { } fallback && fallback.Id.Value != current)
+			// When even this fails, the bot stays where the server put it; the problem is reported all the same.
+			await client.ClientMove(client.ClientId, fallback.Id);
 	}
 
 	private void OnEnded(ConnectionEvent.Lost lost)
