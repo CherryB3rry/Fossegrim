@@ -40,6 +40,9 @@ internal static class ContractMapping
 	public static Contracts.BotState ToContract(this Core.Bots.BotState state) =>
 		new(state.Id, state.Version, state.Nickname, state.Connection.ToContract());
 
+	public static Contracts.BotStateChanged ToEvent(this Core.Bots.BotState state) =>
+		new(state.Id, state.Version, state.Nickname, state.Connection.ToContract());
+
 	/// <summary>Says about secrets only whether they are set.</summary>
 	public static Contracts.BotSettings ToContract(this Core.Bots.BotConfiguration configuration) => new(
 		configuration.Settings.ServerAddress,

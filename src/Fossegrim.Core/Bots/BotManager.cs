@@ -7,6 +7,7 @@ public sealed class BotManager(
 	IBotStore store,
 	IBotSecretStore secretStore,
 	IVoiceConnectionFactory voiceConnections,
+	IBotEventSink events,
 	TimeProvider time)
 {
 	private ImmutableList<Bot> bots = [];
@@ -37,7 +38,7 @@ public sealed class BotManager(
 
 	private Bot Add(Guid id, BotConfiguration configuration)
 	{
-		var bot = new Bot(id, configuration, changed => Save(id, changed), voiceConnections.Create(), time);
+		var bot = new Bot(id, configuration, changed => Save(id, changed), voiceConnections.Create(), events, time);
 		ImmutableInterlocked.Update(ref bots, all => all.Add(bot));
 		return bot;
 	}

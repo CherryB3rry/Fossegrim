@@ -1,0 +1,33 @@
+namespace Fossegrim.Contracts;
+
+/// <summary>
+/// What a client may call on the hub at <c>/hubs/events</c>. The connection needs a device token like every request.
+/// A client joins the bots it shows, loads their state once with <c>GET /api/v1/bots/{id}/state</c> and from then on
+/// follows the events. After a reconnect it joins again and loads the state again.
+/// </summary>
+public interface IEventHub
+{
+	/// <summary>From now on the events of this bot reach the connection.</summary>
+	Task JoinBot(Guid botId);
+
+	Task LeaveBot(Guid botId);
+}
+
+/// <summary>
+/// The events that the hub sends. Each carries the full state of its part and the state version of its bot.
+/// The version grows with every change while the server runs; a client ignores what is older than what it has.
+/// Versions may leave gaps, for example for events the role of the device does not receive.
+/// </summary>
+public interface IEventClient
+{
+	Task BotStateChanged(BotStateChanged change);
+
+	/// <summary>Only for Owners.</summary>
+	Task SettingsChanged(BotSettingsChanged change);
+}
+
+/// <summary>The connection state of a bot.</summary>
+public sealed record BotStateChanged(Guid BotId, long Version, string Nickname, BotConnection Connection);
+
+/// <summary>The settings of a bot as <c>GET /api/v1/bots/{id}/settings</c> shows them, without secrets.</summary>
+public sealed record BotSettingsChanged(Guid BotId, long Version, BotSettings Settings);

@@ -15,6 +15,7 @@ internal sealed class Bot
 
 	private readonly Action<BotConfiguration> store;
 	private readonly IVoiceConnection voice;
+	private readonly IBotEventSink events;
 	private readonly TimeProvider time;
 	private readonly Channel<BotMessage> mailbox = Channel.CreateBounded<BotMessage>(
 		new BoundedChannelOptions(MailboxCapacity) { SingleReader = true });
@@ -38,12 +39,14 @@ internal sealed class Bot
 	private volatile ConnectionAttempt? openAttempt;
 
 	/// <param name="store">Stores a changed configuration. May take its time.</param>
-	public Bot(Guid id, BotConfiguration configuration, Action<BotConfiguration> store, IVoiceConnection voice, TimeProvider time)
+	public Bot(Guid id, BotConfiguration configuration, Action<BotConfiguration> store, IVoiceConnection voice,
+		IBotEventSink events, TimeProvider time)
 	{
 		Id = id;
 		this.configuration = configuration;
 		this.store = store;
 		this.voice = voice;
+		this.events = events;
 		this.time = time;
 		configuring = Task.FromResult(configuration);
 		state = new BotState(id, 1, configuration.Settings.Nickname, new BotConnection(ConnectionState.Stopped));
@@ -148,8 +151,7 @@ internal sealed class Bot
 			break;
 
 		case BotMessage.Configured(var changed, var command):
-			configuration = changed;
-			Change(state with { Nickname = changed.Settings.Nickname });
+			Change(changed);
 			command.Reply.SetResult(changed);
 			break;
 
@@ -182,8 +184,19 @@ internal sealed class Bot
 	/// <summary>The only place where the state changes.</summary>
 	private void Change(BotState next)
 	{
-		if (next != state)
-			state = next with { Version = state.Version + 1 };
+		if (next == state)
+			return;
+		state = next with { Version = state.Version + 1 };
+		events.Publish(new BotEvent.StateChanged(state));
+	}
+
+	/// <summary>The only place where the configuration changes. It counts as a change of the state version too.</summary>
+	private void Change(BotConfiguration next)
+	{
+		configuration = next;
+		state = state with { Version = state.Version + 1 };
+		events.Publish(new BotEvent.SettingsChanged(Id, state.Version, next));
+		Change(state with { Nickname = next.Settings.Nickname });
 	}
 
 	private async Task<BotConfiguration> ConfigureAsync(Task<BotConfiguration> previous, BotMessage.Configure command)

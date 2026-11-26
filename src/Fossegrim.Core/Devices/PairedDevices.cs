@@ -7,4 +7,7 @@ public sealed class PairedDevices(IDeviceStore store)
 	public bool AnyEverPaired => store.AnyDeviceEverPaired;
 
 	public Device? FindByTokenHash(string tokenHash) => store.FindDevice(tokenHash);
+
+	/// <summary>The device as it is now; <c>null</c> when it is no longer paired.</summary>
+	public Device? Find(Guid id) => store.FindDevice(id);
 }

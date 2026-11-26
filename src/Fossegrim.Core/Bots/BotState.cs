@@ -1,7 +1,7 @@
 namespace Fossegrim.Core.Bots;
 
 /// <summary>What everyone who may see the bot can see of it.</summary>
-/// <param name="Version">Grows with every change.</param>
+/// <param name="Version">Grows with every change of the bot, including its settings.</param>
 public sealed record BotState(Guid Id, long Version, string Nickname, BotConnection Connection);
 
 /// <param name="Reason">Why the bot is in this state, when that is not obvious.</param>

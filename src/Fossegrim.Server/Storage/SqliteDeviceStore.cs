@@ -1,4 +1,5 @@
 using Fossegrim.Core.Devices;
+using Microsoft.Data.Sqlite;
 
 namespace Fossegrim.Server.Storage;
 
@@ -17,13 +18,16 @@ internal sealed class SqliteDeviceStore(Database database) : IDeviceStore
 	{
 		using var connection = database.Open();
 		return connection.SingleOrDefault(
-			"SELECT id, name, role, created_at FROM devices WHERE token_hash = $tokenHash",
-			row => new Device(
-				row.GetGuid(0),
-				row.GetString(1),
-				Enum.Parse<DeviceRole>(row.GetString(2)),
-				DateTimeOffset.FromUnixTimeMilliseconds(row.GetInt64(3))),
+			"SELECT id, name, role, created_at FROM devices WHERE token_hash = $tokenHash", ReadDevice,
 			("$tokenHash", tokenHash));
+	}
+
+	public Device? FindDevice(Guid id)
+	{
+		using var connection = database.Open();
+		return connection.SingleOrDefault(
+			"SELECT id, name, role, created_at FROM devices WHERE id = $id", ReadDevice,
+			("$id", id.ToString()));
 	}
 
 	public void AddCode(PairingCode code)
@@ -88,4 +92,10 @@ internal sealed class SqliteDeviceStore(Database database) : IDeviceStore
 		transaction.Commit();
 		return true;
 	}
+
+	private static Device ReadDevice(SqliteDataReader row) => new(
+		row.GetGuid(0),
+		row.GetString(1),
+		Enum.Parse<DeviceRole>(row.GetString(2)),
+		DateTimeOffset.FromUnixTimeMilliseconds(row.GetInt64(3)));
 }
