@@ -8,7 +8,7 @@ namespace Fossegrim.Server.Installation;
 internal static partial class SystemdUnit
 {
 	public const string Name = "fossegrim.service";
-	public const string Path = "/etc/systemd/system/" + Name;
+	public const string FilePath = "/etc/systemd/system/" + Name;
 	public const string User = "fossegrim";
 
 	/// <summary>The directory for which systemd creates and owns the data directory itself.</summary>
@@ -81,8 +81,8 @@ internal static partial class SystemdUnit
 	public static bool CreatesDataDirectory(string dataDirectory) => StateDirectory(dataDirectory) is not null;
 
 	private static string? StateDirectory(string dataDirectory) =>
-		System.IO.Path.GetDirectoryName(dataDirectory.TrimEnd('/')) == StateDirectoryParent
-			? System.IO.Path.GetFileName(dataDirectory.TrimEnd('/'))
+		Path.GetDirectoryName(dataDirectory.TrimEnd('/')) == StateDirectoryParent
+			? Path.GetFileName(dataDirectory.TrimEnd('/'))
 			: null;
 
 	/// <summary>One word of a command line or of a list in a unit, which systemd reads back as it was.</summary>

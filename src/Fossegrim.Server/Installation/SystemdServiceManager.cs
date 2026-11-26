@@ -19,7 +19,7 @@ internal sealed class SystemdServiceManager(IOperatingSystem system) : IServiceM
 
 		if (!SystemdUnit.CreatesDataDirectory(service.DataDirectory))
 			system.Require("install", "-d", "-m", "700", "-o", User, "-g", User, service.DataDirectory);
-		system.WriteFile(SystemdUnit.Path, SystemdUnit.Text(service));
+		system.WriteFile(SystemdUnit.FilePath, SystemdUnit.Text(service));
 		system.Require("systemctl", "daemon-reload");
 		system.Require("systemctl", "enable", "--now", Unit);
 	}
