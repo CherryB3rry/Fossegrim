@@ -29,7 +29,7 @@ public sealed class PairingService(IDeviceStore store, DeviceService devices, Ti
 
 	/// <summary>A code that a paired device hands to another device. Only Owners may.</summary>
 	public Result<IssuedPairingCode> CreateCode(DeviceRole role, Requester by) =>
-		by.Role >= RequesterRole.Owner ? Issue(role) : Refusal.Forbidden;
+		by.IsAtLeast(RequesterRole.Owner) ? Issue(role) : Refusal.Forbidden;
 
 	private IssuedPairingCode Issue(DeviceRole role)
 	{

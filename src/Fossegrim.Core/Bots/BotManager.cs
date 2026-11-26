@@ -50,7 +50,7 @@ public sealed class BotManager(
 			id,
 			configuration,
 			runtime,
-			new BotStorage(changed => Save(id, changed), current => SaveRuntime(id, current)),
+			new Storage(id, store, secretStore, errors),
 			voiceConnections.Create(),
 			events,
 			time);
@@ -90,21 +90,25 @@ public sealed class BotManager(
 		}
 	}
 
-	private void Save(Guid id, BotConfiguration configuration)
+	/// <summary>Keeps what one bot has to keep in the stores of all bots.</summary>
+	private sealed class Storage(Guid id, IBotStore store, IBotSecretStore secretStore, IBotErrorReport errors) : IBotStorage
 	{
-		secretStore.Save(id, configuration.Secrets);
-		store.SaveSettings(id, configuration.Settings);
-	}
-
-	private void SaveRuntime(Guid id, BotRuntime runtime)
-	{
-		try
+		public void SaveConfiguration(BotConfiguration configuration)
 		{
-			store.SaveRuntime(id, runtime);
+			secretStore.Save(id, configuration.Secrets);
+			store.SaveSettings(id, configuration.Settings);
 		}
-		catch (Exception e)
+
+		public void SaveRuntime(BotRuntime runtime)
 		{
-			errors.RuntimeNotStored(id, e);
+			try
+			{
+				store.SaveRuntime(id, runtime);
+			}
+			catch (Exception e)
+			{
+				errors.RuntimeNotStored(id, e);
+			}
 		}
 	}
 }

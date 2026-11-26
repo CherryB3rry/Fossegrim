@@ -6,6 +6,12 @@ public interface IDeviceStore
 	/// <summary>Whether any device has ever been paired, even if it was revoked since.</summary>
 	bool AnyDeviceEverPaired { get; }
 
+	/// <summary>
+	/// Like <see cref="AnyDeviceEverPaired"/>, but <c>null</c> when the store cannot be read, instead of an error.
+	/// The store reports why on its own.
+	/// </summary>
+	bool? AnyDeviceEverPairedIfReadable { get; }
+
 	Device? FindDevice(string tokenHash);
 
 	Device? FindDevice(Guid id);

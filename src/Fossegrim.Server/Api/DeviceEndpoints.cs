@@ -38,11 +38,9 @@ internal static partial class DeviceEndpoints
 		ILoggerFactory loggers) =>
 		pairing.CreateCode((request?.Role ?? Contracts.DeviceRole.Operator).ToCore(), user.ToRequester()).ToHttp(code =>
 		{
-			// Saved by the running server once it is reachable.
-			var address = serverAddress.Load() ?? throw new InvalidOperationException("The address of the server is not known.");
 			LogCodeCreated(Logger(loggers), user.Name(), code.Role);
 			return TypedResults.Ok(new PairingCodeResponse(
-				code.Text, code.Role.ToContract(), code.ExpiresAt, PairingLinkOutput.PairingLink(address, code.Text)));
+				code.Text, code.Role.ToContract(), code.ExpiresAt, serverAddress.PairingLink(code.Text)));
 		});
 
 	private static string Name(this ClaimsPrincipal user) => user.FindFirstValue(ClaimTypes.Name)!;

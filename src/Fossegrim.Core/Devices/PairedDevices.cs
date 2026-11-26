@@ -3,8 +3,11 @@ namespace Fossegrim.Core.Devices;
 /// <summary>Use cases: what is known about the devices that are paired with this server.</summary>
 public sealed class PairedDevices(IDeviceStore store, TimeProvider time)
 {
-	/// <summary>Whether any device has ever been paired, even if it was revoked since.</summary>
-	public bool AnyEverPaired => store.AnyDeviceEverPaired;
+	/// <summary>
+	/// Whether any device has ever been paired, even if it was revoked since; <c>null</c> when the devices cannot be read,
+	/// so the server is not healthy.
+	/// </summary>
+	public bool? AnyEverPaired => store.AnyDeviceEverPairedIfReadable;
 
 	/// <summary>The device that uses this token, or <c>null</c> when there is none. The device counts as seen now.</summary>
 	public Device? Authenticate(string tokenHash)

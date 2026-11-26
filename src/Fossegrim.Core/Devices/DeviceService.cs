@@ -10,7 +10,7 @@ public sealed class DeviceService(IDeviceStore store, IDeviceEventSink events)
 
 	public Result<DeviceList> List(Requester by)
 	{
-		if (!IsOwner(by))
+		if (!by.IsAtLeast(RequesterRole.Owner))
 			return Refusal.Forbidden;
 		lock (gate)
 			return Current();
@@ -19,7 +19,7 @@ public sealed class DeviceService(IDeviceStore store, IDeviceEventSink events)
 	/// <summary>Renames a device or promotes it to Owner.</summary>
 	public Result<Device> Change(Guid id, DeviceChange change, Requester by)
 	{
-		if (!IsOwner(by))
+		if (!by.IsAtLeast(RequesterRole.Owner))
 			return Refusal.Forbidden;
 		if (change.Name is { } name && !Device.IsValidName(name))
 			return Refusal.InvalidDeviceName;
@@ -45,7 +45,7 @@ public sealed class DeviceService(IDeviceStore store, IDeviceEventSink events)
 	/// </summary>
 	public Result<Device> Revoke(Guid id, Requester by)
 	{
-		if (!IsOwner(by))
+		if (!by.IsAtLeast(RequesterRole.Owner))
 			return Refusal.Forbidden;
 		lock (gate)
 		{
@@ -75,8 +75,6 @@ public sealed class DeviceService(IDeviceStore store, IDeviceEventSink events)
 		version++;
 		events.Publish(Current());
 	}
-
-	private static bool IsOwner(Requester by) => by.Role >= RequesterRole.Owner;
 }
 
 /// <summary>What changes of a device. <c>null</c> keeps what it is.</summary>

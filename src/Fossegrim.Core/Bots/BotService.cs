@@ -4,7 +4,7 @@ namespace Fossegrim.Core.Bots;
 public sealed class BotService(BotManager manager, IVoiceIdentities identities)
 {
 	public Result<IReadOnlyList<BotState>> List(Requester by) =>
-		Allows(by, RequesterRole.Operator) ? manager.All.Select(bot => bot.State).ToList() : Refusal.Forbidden;
+		by.IsAtLeast(RequesterRole.Operator) ? manager.All.Select(bot => bot.State).ToList() : Refusal.Forbidden;
 
 	/// <summary>Anyone may know it, since it says nothing about any of the bots.</summary>
 	public BotCount Count()
@@ -16,7 +16,7 @@ public sealed class BotService(BotManager manager, IVoiceIdentities identities)
 	/// <summary>Creates a bot with a new identity. It is not connected yet.</summary>
 	public Result<BotState> Create(BotSettings settings, PasswordChanges passwords, Requester by)
 	{
-		if (!Allows(by, RequesterRole.Owner))
+		if (!by.IsAtLeast(RequesterRole.Owner))
 			return Refusal.Forbidden;
 		return Validate(settings, passwords).Then<BotState>(valid =>
 		{
@@ -56,12 +56,10 @@ public sealed class BotService(BotManager manager, IVoiceIdentities identities)
 
 	private Result<Bot> Find(Guid id, Requester by, RequesterRole minimum)
 	{
-		if (!Allows(by, minimum))
+		if (!by.IsAtLeast(minimum))
 			return Refusal.Forbidden;
 		return manager.Find(id) is { } bot ? bot : Refusal.BotNotFound;
 	}
-
-	private static bool Allows(Requester by, RequesterRole minimum) => by.Role >= minimum;
 
 	private static Result<BotSettings> Validate(BotSettings settings, PasswordChanges passwords) =>
 		passwords.AreValid ? settings.Validated() : Refusal.InvalidPassword;

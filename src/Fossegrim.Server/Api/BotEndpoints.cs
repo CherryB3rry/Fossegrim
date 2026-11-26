@@ -14,11 +14,8 @@ internal static class BotEndpoints
 		bots.MapGet("", (BotService service, ClaimsPrincipal user) =>
 			service.List(user.ToRequester()).ToHttp(list => TypedResults.Ok(list.Select(state => state.ToSummary()))));
 
-		bots.MapPost("", (CreateBotRequest request, BotService service, ClaimsPrincipal user) =>
-			service.Create(
-				new BotSettings(request.ServerAddress ?? "", request.Nickname ?? "", request.Channel),
-				Passwords(request.ServerPassword, request.ChannelPassword),
-				user.ToRequester())
+		bots.MapPost("", (BotSettingsRequest request, BotService service, ClaimsPrincipal user) =>
+			service.Create(request.Settings(), request.Passwords(), user.ToRequester())
 			.ToHttp(state => TypedResults.Created($"/api/v1/bots/{state.Id}/state", state.ToContract())));
 
 		bots.MapGet("/{id:guid}/state", (Guid id, BotService service, ClaimsPrincipal user) =>
@@ -33,12 +30,8 @@ internal static class BotEndpoints
 		bots.MapGet("/{id:guid}/settings", (Guid id, BotService service, ClaimsPrincipal user) =>
 			service.Configuration(id, user.ToRequester()).ToHttp(current => TypedResults.Ok(current.ToContract())));
 
-		bots.MapPut("/{id:guid}/settings", async (Guid id, ChangeBotSettingsRequest request, BotService service, ClaimsPrincipal user) =>
-			(await service.Configure(
-				id,
-				new BotSettings(request.ServerAddress ?? "", request.Nickname ?? "", request.Channel),
-				Passwords(request.ServerPassword, request.ChannelPassword),
-				user.ToRequester()))
+		bots.MapPut("/{id:guid}/settings", async (Guid id, BotSettingsRequest request, BotService service, ClaimsPrincipal user) =>
+			(await service.Configure(id, request.Settings(), request.Passwords(), user.ToRequester()))
 			.ToHttp(changed => TypedResults.Ok(changed.ToContract())));
 
 		bots.MapPut("/{id:guid}/identity", async (Guid id, ImportIdentityRequest request, BotService service, ClaimsPrincipal user) =>
@@ -50,8 +43,11 @@ internal static class BotEndpoints
 	private static IResult Accepted(Core.Bots.BotState state) =>
 		TypedResults.Accepted($"/api/v1/bots/{state.Id}/state", state.ToContract());
 
-	private static PasswordChanges Passwords(string? serverPassword, string? channelPassword) =>
-		new(ToSecret(serverPassword), ToSecret(channelPassword));
+	private static BotSettings Settings(this BotSettingsRequest request) =>
+		new(request.ServerAddress ?? "", request.Nickname ?? "", request.Channel);
+
+	private static PasswordChanges Passwords(this BotSettingsRequest request) =>
+		new(ToSecret(request.ServerPassword), ToSecret(request.ChannelPassword));
 
 	private static Secret? ToSecret(string? value) => value is null ? null : new Secret(value);
 }

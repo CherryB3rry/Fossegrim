@@ -3,7 +3,7 @@ using Microsoft.Data.Sqlite;
 
 namespace Fossegrim.Server.Storage;
 
-internal sealed class SqliteDeviceStore(Database database) : IDeviceStore
+internal sealed partial class SqliteDeviceStore(Database database, ILogger<SqliteDeviceStore> logger) : IDeviceStore
 {
 	public bool AnyDeviceEverPaired
 	{
@@ -11,6 +11,22 @@ internal sealed class SqliteDeviceStore(Database database) : IDeviceStore
 		{
 			using var connection = database.Open();
 			return connection.Scalar<long>("SELECT any_device_ever_paired FROM server_state") != 0;
+		}
+	}
+
+	public bool? AnyDeviceEverPairedIfReadable
+	{
+		get
+		{
+			try
+			{
+				return AnyDeviceEverPaired;
+			}
+			catch (SqliteException e)
+			{
+				LogUnreadable(e);
+				return null;
+			}
 		}
 	}
 
@@ -132,4 +148,7 @@ internal sealed class SqliteDeviceStore(Database database) : IDeviceStore
 		Enum.Parse<DeviceRole>(row.GetString(2)),
 		DateTimeOffset.FromUnixTimeMilliseconds(row.GetInt64(3)),
 		DateTimeOffset.FromUnixTimeMilliseconds(row.GetInt64(4)));
+
+	[LoggerMessage(LogLevel.Error, "The database cannot be read")]
+	private partial void LogUnreadable(Exception exception);
 }

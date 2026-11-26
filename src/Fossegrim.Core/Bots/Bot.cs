@@ -18,7 +18,7 @@ internal sealed class Bot
 	private static readonly TimeSpan LongestRetryDelay = TimeSpan.FromSeconds(60);
 	private static readonly TimeSpan StableConnection = TimeSpan.FromSeconds(60);
 
-	private readonly BotStorage storage;
+	private readonly IBotStorage storage;
 	private readonly IVoiceConnection voice;
 	private readonly IBotEventSink events;
 	private readonly TimeProvider time;
@@ -60,7 +60,7 @@ internal sealed class Bot
 	private volatile ConnectionAttempt? openAttempt;
 
 	/// <param name="runtime">What the bot was doing when the server stopped last.</param>
-	public Bot(Guid id, BotConfiguration configuration, BotRuntime runtime, BotStorage storage, IVoiceConnection voice,
+	public Bot(Guid id, BotConfiguration configuration, BotRuntime runtime, IBotStorage storage, IVoiceConnection voice,
 		IBotEventSink events, TimeProvider time)
 	{
 		Id = id;
@@ -318,7 +318,7 @@ internal sealed class Bot
 		try
 		{
 			var after = command.Change(before);
-			await Task.Run(() => storage.Configuration(after));
+			await Task.Run(() => storage.SaveConfiguration(after));
 			await Post(new BotMessage.Configured(after, command));
 			return after;
 		}
@@ -341,7 +341,7 @@ internal sealed class Bot
 	private async Task StoreRuntimeAsync(Task previous, BotRuntime runtime)
 	{
 		await previous;
-		await Task.Run(() => storage.Runtime(runtime));
+		await Task.Run(() => storage.SaveRuntime(runtime));
 	}
 
 	private async Task ConnectAsync(Task previous, ConnectionAttempt current, BotConfiguration target, string? lastChannel)

@@ -2,12 +2,15 @@ using System.Text.Json.Serialization;
 
 namespace Fossegrim.Contracts;
 
-/// <summary>Body of <c>POST /api/v1/bots</c>.</summary>
+/// <summary>
+/// Body of <c>POST /api/v1/bots</c>, and of <c>PUT /api/v1/bots/{id}/settings</c>, which replaces all settings except the
+/// secrets: a password that is <c>null</c> or left out stays as it is, and an empty one is removed.
+/// </summary>
 /// <param name="Channel">
 /// Path of channel names such as <c>Lobby/Music</c> (a slash in a name is written as <c>\/</c>), or <c>/5</c> for a channel ID.
 /// <c>null</c> or empty for the default channel of the TeamSpeak server.
 /// </param>
-public sealed record CreateBotRequest(
+public sealed record BotSettingsRequest(
 	string? ServerAddress,
 	string? Nickname,
 	string? Channel,
@@ -71,18 +74,6 @@ public enum SecretState
 	[JsonStringEnumMemberName("set")]
 	Set,
 }
-
-/// <summary>
-/// Body of <c>PUT /api/v1/bots/{id}/settings</c>. Replaces all settings except the secrets:
-/// a password that is <c>null</c> or left out stays as it is, and an empty one is removed.
-/// </summary>
-/// <param name="Channel">See <see cref="CreateBotRequest"/>.</param>
-public sealed record ChangeBotSettingsRequest(
-	string? ServerAddress,
-	string? Nickname,
-	string? Channel,
-	string? ServerPassword,
-	string? ChannelPassword);
 
 /// <summary>Body of <c>PUT /api/v1/bots/{id}/identity</c>.</summary>
 /// <param name="Identity">
