@@ -34,6 +34,14 @@ internal sealed class BotClient(HttpClient client, Guid id, ObservedBotEvents? e
 
 	public Task<HttpResponseMessage> Put(string path, object body) => client.Put($"{Path}/{path}", body);
 
+	public Task<HttpResponseMessage> Enqueue(string query) => client.Post($"{Path}/queue", new { query });
+
+	public Task<IReadOnlyList<QueueItem>> Queue() => client.Get<IReadOnlyList<QueueItem>>($"{Path}/queue");
+
+	/// <summary>Waits until the player is in this state.</summary>
+	public Task<BotState> Plays(PlayerState expected) =>
+		Has(state => state.Player.State == expected, $"with a player that is {expected}");
+
 	/// <summary>Waits until the bot has reacted to something that happened outside of the API.</summary>
 	public Task<BotState> Reaches(ConnectionState expected) =>
 		Has(state => state.Connection.State == expected, $"in state {expected}");
@@ -54,7 +62,7 @@ internal sealed class BotClient(HttpClient client, Guid id, ObservedBotEvents? e
 			}
 			catch (OperationCanceledException) when (patience.IsCancellationRequested)
 			{
-				Assert.Fail($"The bot is {state.Connection} instead of {description}");
+				Assert.Fail($"The bot is {state.Connection} with {state.Player} and {state.Queue.Count} queued instead of {description}");
 			}
 		}
 	}

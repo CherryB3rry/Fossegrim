@@ -11,9 +11,13 @@ public interface IBotStore
 	void SaveSettings(Guid bot, BotSettings settings);
 
 	void SaveRuntime(Guid bot, BotRuntime runtime);
+
+	/// <summary>Replaces the stored queue of the bot.</summary>
+	void SaveQueue(Guid bot, IReadOnlyList<QueueItem> queue);
 }
 
-public sealed record StoredBot(Guid Id, BotSettings Settings, BotRuntime Runtime);
+/// <param name="Queue">The item that played when the server stopped comes first.</param>
+public sealed record StoredBot(Guid Id, BotSettings Settings, BotRuntime Runtime, IReadOnlyList<QueueItem> Queue);
 
 /// <summary>What a bot was doing, so that it can go on with it after a restart of the server.</summary>
 /// <param name="ShouldConnect">Whether the bot is supposed to be connected.</param>

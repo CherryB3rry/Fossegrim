@@ -1,9 +1,13 @@
 using System.Net.Sockets;
 using Fossegrim.Core.Bots;
 using Fossegrim.Core.Devices;
+using Fossegrim.Core.Media;
+using Fossegrim.Media;
+using Fossegrim.Media.Processes;
 using Fossegrim.Core.Settings;
 using Fossegrim.Server.Api;
 using Fossegrim.Server.Authentication;
+using Fossegrim.Server.Chat;
 using Fossegrim.Server.Configuration;
 using Fossegrim.Server.Events;
 using Fossegrim.Server.Logging;
@@ -112,12 +116,15 @@ internal static partial class ServerProgram
 		AddCore(services);
 		AddStorage(services);
 		AddTeamSpeak(services);
+		AddMedia(services);
 		AddApi(services);
 		services.AddSingleton<ListenAddress>();
 		services.AddSingleton<ServerCertificate>();
 		services.AddSingleton<IMachineAddress, MachineAddress>();
 		services.AddSingleton<IBotErrorReport, BotErrorLog>();
 		services.AddHostedService<BotHost>();
+		services.AddSingleton<IChatTexts, ChatTexts>();
+		services.AddHostedService<ChatCommands>();
 		services.AddHostedService<PairingAnnouncement>();
 		services.AddSingleton<PairCommand>();
 		replaceServices?.Invoke(services);
@@ -199,6 +206,7 @@ internal static partial class ServerProgram
 		services.AddSingleton<PairedDevices>();
 		services.AddSingleton<DeviceService>();
 		services.AddSingleton<ServerSettingsService>();
+		services.AddSingleton<MediaSources>();
 		services.AddSingleton<BotManager>();
 		services.AddSingleton<BotService>();
 	}
@@ -220,6 +228,14 @@ internal static partial class ServerProgram
 		services.AddSingleton<IVoiceConnectionFactory, TeamSpeakConnectionFactory>();
 		services.AddSingleton<IVoiceIdentities, TeamSpeakIdentities>();
 		services.AddSingleton<TeamSpeakLogging>();
+	}
+
+	private static void AddMedia(IServiceCollection services)
+	{
+		services.AddSingleton<IProcessRunner, ProcessRunner>();
+		services.AddSingleton(new MediaTools());
+		services.AddSingleton<IMediaSource, YoutubeSource>();
+		services.AddSingleton<IAudioSourceFactory, FfmpegAudioSourceFactory>();
 	}
 
 	private static void AddApi(IServiceCollection services)

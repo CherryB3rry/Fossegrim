@@ -58,6 +58,8 @@ internal static class ResultMapping
 				"An Owner cannot be made an Operator. Revoke the device and pair it again with an Operator code."),
 			Refusal.LastOwner => (StatusCodes.Status409Conflict,
 				"The last Owner cannot be revoked. Make another device Owner first."),
+			Refusal.LinkNotAllowed => (StatusCodes.Status400BadRequest,
+				"Only http and https links to YouTube can be played."),
 			_ => throw new ArgumentOutOfRangeException(nameof(reason), reason, null),
 		};
 	}

@@ -61,6 +61,21 @@ internal sealed class Database(DataDirectory directory)
 		ALTER TABLE bots ADD COLUMN should_connect INTEGER NOT NULL DEFAULT 0;
 		ALTER TABLE bots ADD COLUMN last_channel TEXT;
 		""",
+		"""
+		CREATE TABLE queue_items (
+			id TEXT PRIMARY KEY,
+			bot_id TEXT NOT NULL REFERENCES bots (id) ON DELETE CASCADE,
+			position INTEGER NOT NULL,
+			link TEXT NOT NULL,
+			requester_id TEXT NOT NULL,
+			requester_name TEXT NOT NULL,
+			track_source TEXT,
+			track_link TEXT,
+			track_title TEXT,
+			track_duration_ms INTEGER,
+			UNIQUE (bot_id, position)
+		) STRICT;
+		""",
 	];
 
 	// No pooling: the server and the pair command use the same file from two processes,

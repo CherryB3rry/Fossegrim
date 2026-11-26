@@ -1,4 +1,6 @@
 using Fossegrim.Core.Bots;
+using Fossegrim.Core.Media;
+using Microsoft.Data.Sqlite;
 
 namespace Fossegrim.Server.Storage;
 
@@ -7,6 +9,13 @@ internal sealed class SqliteBotStore(Database database) : IBotStore
 	public IReadOnlyList<StoredBot> LoadAll()
 	{
 		using var connection = database.Open();
+		var queues = connection.ToList(
+			"""
+			SELECT bot_id, id, link, requester_id, requester_name, track_source, track_link, track_title, track_duration_ms
+			FROM queue_items ORDER BY bot_id, position
+			""",
+			row => (Bot: row.GetGuid(0), Item: ReadItem(row)))
+			.ToLookup(row => row.Bot, row => row.Item);
 		return connection.ToList(
 			"""
 			SELECT id, server_address, nickname, channel, should_connect, last_channel
@@ -15,7 +24,48 @@ internal sealed class SqliteBotStore(Database database) : IBotStore
 			row => new StoredBot(
 				row.GetGuid(0),
 				new BotSettings(row.GetString(1), row.GetString(2), row.IsDBNull(3) ? null : row.GetString(3)),
-				new BotRuntime(row.GetBoolean(4), row.IsDBNull(5) ? null : row.GetString(5))));
+				new BotRuntime(row.GetBoolean(4), row.IsDBNull(5) ? null : row.GetString(5)),
+				queues[row.GetGuid(0)].ToList()));
+	}
+
+	public void SaveQueue(Guid bot, IReadOnlyList<QueueItem> queue)
+	{
+		using var connection = database.Open();
+		using var transaction = connection.BeginTransaction();
+		connection.Execute("DELETE FROM queue_items WHERE bot_id = $id", Id(bot));
+		for (var position = 0; position < queue.Count; position++)
+		{
+			var item = queue[position];
+			connection.Execute(
+				"""
+				INSERT INTO queue_items (id, bot_id, position, link, requester_id, requester_name,
+					track_source, track_link, track_title, track_duration_ms)
+				VALUES ($item, $id, $position, $link, $requesterId, $requesterName,
+					$trackSource, $trackLink, $trackTitle, $trackDuration)
+				""",
+				[
+					Id(bot),
+					("$item", item.Id.ToString()),
+					("$position", position),
+					("$link", item.Link),
+					("$requesterId", item.RequestedBy.Id),
+					("$requesterName", item.RequestedBy.Name),
+					("$trackSource", (object?)item.Track?.Source ?? DBNull.Value),
+					("$trackLink", (object?)item.Track?.Link ?? DBNull.Value),
+					("$trackTitle", (object?)item.Track?.Title ?? DBNull.Value),
+					("$trackDuration", (object?)(long?)item.Track?.Duration?.TotalMilliseconds ?? DBNull.Value),
+				]);
+		}
+		transaction.Commit();
+	}
+
+	private static QueueItem ReadItem(SqliteDataReader row)
+	{
+		var track = row.IsDBNull(5)
+			? null
+			: new TrackInfo(row.GetString(5), row.GetString(6), row.GetString(7),
+				row.IsDBNull(8) ? null : TimeSpan.FromMilliseconds(row.GetInt64(8)));
+		return new QueueItem(row.GetGuid(1), row.GetString(2), new RequestedBy(row.GetString(3), row.GetString(4)), track);
 	}
 
 	public void Add(StoredBot bot, DateTimeOffset createdAt)

@@ -12,10 +12,13 @@ public abstract class ServerTest : IDisposable
 
 	private protected TestClock Clock { get; } = new(new DateTimeOffset(2026, 11, 25, 12, 0, 0, TimeSpan.Zero));
 
-	private protected InMemoryServer StartServer(string? listen = null, string? publicAddress = null, bool realVoice = false)
+	/// <param name="prepare">Sets up the fakes of the server before it starts.</param>
+	private protected InMemoryServer StartServer(string? listen = null, string? publicAddress = null, bool realVoice = false,
+		Action<InMemoryServer>? prepare = null)
 	{
 		var server = new InMemoryServer(DataDirectory, Clock) { Listen = listen, PublicAddress = publicAddress, RealVoice = realVoice };
 		servers.Add(server);
+		prepare?.Invoke(server);
 		server.StartServer();
 		return server;
 	}

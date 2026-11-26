@@ -349,7 +349,8 @@ public sealed class EventTests : ServerTest
 	{
 		null or string or ValueType => false,
 		Core.Bots.Secret => true,
-		_ => value.GetType().GetProperties()
+		System.Collections.IEnumerable items => items.Cast<object?>().Any(HoldsASecret),
+		_ => value.GetType().GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)
 			.Where(property => property.GetIndexParameters().Length == 0)
 			.Any(property => HoldsASecret(property.GetValue(value))),
 	};

@@ -13,12 +13,32 @@ public abstract record BotEvent
 	/// <summary>The lowest role that may receive the event.</summary>
 	public abstract RequesterRole Audience { get; }
 
-	/// <summary>The connection state or the nickname changed.</summary>
+	/// <summary>The connection state or the nickname changed. Carries the whole state, but only these parts are new.</summary>
 	public sealed record StateChanged(BotState State) : BotEvent
 	{
 		public override Guid BotId => State.Id;
 
 		public override long Version => State.Version;
+
+		public override RequesterRole Audience => RequesterRole.Operator;
+	}
+
+	/// <summary>Items were added to the queue, removed from it or resolved.</summary>
+	public sealed record QueueChanged(Guid BotId, long Version, IReadOnlyList<QueueItem> Queue) : BotEvent
+	{
+		public override Guid BotId { get; } = BotId;
+
+		public override long Version { get; } = Version;
+
+		public override RequesterRole Audience => RequesterRole.Operator;
+	}
+
+	/// <summary>The player changed its state or its current item.</summary>
+	public sealed record NowPlayingChanged(Guid BotId, long Version, PlayerView Player) : BotEvent
+	{
+		public override Guid BotId { get; } = BotId;
+
+		public override long Version { get; } = Version;
 
 		public override RequesterRole Audience => RequesterRole.Operator;
 	}

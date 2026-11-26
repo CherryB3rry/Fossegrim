@@ -7,4 +7,7 @@ internal interface IBotStorage
 
 	/// <summary>Stores what the bot is doing. Never throws.</summary>
 	void SaveRuntime(BotRuntime runtime);
+
+	/// <summary>Stores the queue with the current item first. Never throws.</summary>
+	void SaveQueue(IReadOnlyList<QueueItem> queue);
 }

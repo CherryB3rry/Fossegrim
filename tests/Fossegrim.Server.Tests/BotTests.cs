@@ -20,7 +20,7 @@ public sealed class BotTests : ServerTest
 		var summary = Assert.Single(await owner.Get<BotSummary[]>("/api/v1/bots"));
 		Assert.Equal(new BotSummary(created.Id, "Music", new BotConnection(ConnectionState.Stopped, null)), summary);
 		var state = await owner.Get<BotState>($"/api/v1/bots/{created.Id}/state");
-		Assert.Equal(created, state);
+		Assert.Equivalent(created, state, strict: true);
 		Assert.Equal(ConnectionState.Stopped, state.Connection.State);
 	}
 
@@ -39,7 +39,7 @@ public sealed class BotTests : ServerTest
 		using var created = await owner.Post("/api/v1/bots", NewBot);
 		var bot = await created.Read<BotState>();
 		Assert.Equal(bot.Id, Assert.Single(await @operator.Get<BotSummary[]>("/api/v1/bots")).Id);
-		Assert.Equal(bot, await @operator.Get<BotState>($"/api/v1/bots/{bot.Id}/state"));
+		Assert.Equivalent(bot, await @operator.Get<BotState>($"/api/v1/bots/{bot.Id}/state"), strict: true);
 	}
 
 	[Theory]

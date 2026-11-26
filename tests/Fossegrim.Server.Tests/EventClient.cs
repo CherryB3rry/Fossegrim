@@ -31,6 +31,8 @@ internal sealed class EventClient : IAsyncDisposable
 			return Task.CompletedTask;
 		};
 		Receive<BotStateChanged>(nameof(IEventClient.BotStateChanged));
+		Receive<QueueChanged>(nameof(IEventClient.QueueChanged));
+		Receive<NowPlayingChanged>(nameof(IEventClient.NowPlayingChanged));
 		Receive<BotSettingsChanged>(nameof(IEventClient.SettingsChanged));
 		Receive<DevicesChanged>(nameof(IEventClient.DevicesChanged));
 	}
@@ -81,6 +83,16 @@ internal sealed class EventClient : IAsyncDisposable
 		using var patience = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
 		patience.CancelAfter(Patience);
 		return Assert.IsType<T>(await events.Reader.ReadAsync(patience.Token));
+	}
+
+	/// <summary>The next event of type <typeparamref name="T"/>; events of other types before it are skipped.</summary>
+	public async Task<T> NextOf<T>()
+	{
+		using var patience = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+		patience.CancelAfter(Patience);
+		while (true)
+			if (await events.Reader.ReadAsync(patience.Token) is T found)
+				return found;
 	}
 
 	public ValueTask DisposeAsync() => connection.DisposeAsync();

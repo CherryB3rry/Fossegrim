@@ -1,3 +1,5 @@
+using Fossegrim.Core.Media;
+
 namespace Fossegrim.Core.Bots;
 
 /// <summary>What a bot handles one after the other.</summary>
@@ -28,6 +30,24 @@ internal abstract record BotMessage
 
 	/// <summary>It is time for the next attempt to connect.</summary>
 	public sealed record RetryDue(ConnectionAttempt Attempt) : BotMessage;
+
+	/// <param name="Origin">Where to answer in chat; <c>null</c> for a request that did not come by chat.</param>
+	public sealed record Enqueue(string Query, Requester By, ChatOrigin? Origin) : Command<Result<Guid>>;
+
+	/// <summary>The media source found what an item stands for.</summary>
+	public sealed record Resolved(Guid Item, IReadOnlyList<TrackInfo> Tracks) : BotMessage;
+
+	/// <summary>The media source found nothing for an item.</summary>
+	public sealed record NotResolved(Guid Item, string Reason) : BotMessage;
+
+	/// <summary>The audio of the item that is starting can be read.</summary>
+	public sealed record StreamOpened(Guid Item, IAudioSource Source) : BotMessage;
+
+	/// <summary>The item that is starting cannot be played.</summary>
+	public sealed record StreamFailed(Guid Item, string Reason) : BotMessage;
+
+	/// <summary>Something happened to what plays.</summary>
+	public sealed record PlaybackChanged(PlaybackEvent Change) : BotMessage;
 
 	/// <summary>The message could not be handled.</summary>
 	public virtual void Fail(Exception exception) { }

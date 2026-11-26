@@ -127,6 +127,7 @@ public sealed class DeviceTests : ServerTest
 			ALTER TABLE devices DROP COLUMN last_seen;
 			ALTER TABLE bots DROP COLUMN should_connect;
 			ALTER TABLE bots DROP COLUMN last_channel;
+			DROP TABLE queue_items;
 			PRAGMA user_version = 4;
 			""");
 		Clock.Advance(TimeSpan.FromMinutes(1));

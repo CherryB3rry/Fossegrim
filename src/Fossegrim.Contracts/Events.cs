@@ -22,6 +22,10 @@ public interface IEventClient
 {
 	Task BotStateChanged(BotStateChanged change);
 
+	Task QueueChanged(QueueChanged change);
+
+	Task NowPlayingChanged(NowPlayingChanged change);
+
 	/// <summary>Only for Owners.</summary>
 	Task SettingsChanged(BotSettingsChanged change);
 
@@ -31,6 +35,12 @@ public interface IEventClient
 
 /// <summary>The connection state of a bot.</summary>
 public sealed record BotStateChanged(Guid BotId, long Version, string Nickname, BotConnection Connection);
+
+/// <summary>The whole queue of a bot, after items were added, resolved or removed.</summary>
+public sealed record QueueChanged(Guid BotId, long Version, IReadOnlyList<QueueItem> Queue);
+
+/// <summary>The player of a bot changed its state or its current item.</summary>
+public sealed record NowPlayingChanged(Guid BotId, long Version, NowPlaying Player);
 
 /// <summary>The settings of a bot as <c>GET /api/v1/bots/{id}/settings</c> shows them, without secrets.</summary>
 public sealed record BotSettingsChanged(Guid BotId, long Version, BotSettings Settings);

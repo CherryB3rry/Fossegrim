@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text.RegularExpressions;
 using Fossegrim.Contracts;
 using Fossegrim.Core.Bots;
+using Fossegrim.Core.Media;
 using Fossegrim.Server.Events;
 using Fossegrim.Server.Networking;
 using Microsoft.AspNetCore.Hosting;
@@ -27,6 +28,9 @@ internal sealed partial class InMemoryServer(string dataDirectory, FakeTimeProvi
 
 	/// <summary>The voice servers the bots connect to.</summary>
 	public FakeVoice Voice { get; } = new();
+
+	/// <summary>Where the bots find their tracks and audio.</summary>
+	public FakeMedia Media { get; } = new();
 
 	/// <summary>The events of the bots as the core publishes them.</summary>
 	public ObservedBotEvents BotEvents { get; } = new();
@@ -115,6 +119,10 @@ internal sealed partial class InMemoryServer(string dataDirectory, FakeTimeProvi
 			services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock));
 			if (!RealVoice)
 				services.Replace(ServiceDescriptor.Singleton<IVoiceConnectionFactory>(Voice));
+			services.RemoveAll<IMediaSource>();
+			services.AddSingleton<IMediaSource>(Media);
+			services.RemoveAll<IAudioSourceFactory>();
+			services.AddSingleton<IAudioSourceFactory>(Media);
 			services.Replace(ServiceDescriptor.Singleton<IBotEventSink>(provider =>
 				BotEvents.Before(provider.GetRequiredService<EventConnections>())));
 			services.AddSingleton<ILoggerProvider>(Logs);

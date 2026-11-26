@@ -53,6 +53,10 @@ internal sealed partial class EventConnections(
 		Func<IEventClient, Task> send = change switch
 		{
 			BotEvent.StateChanged(var state) => Message(state.ToEvent(), (client, message) => client.BotStateChanged(message)),
+			BotEvent.QueueChanged(var bot, var version, var queue) => Message(
+				new QueueChanged(bot, version, queue.ToContract()), (client, message) => client.QueueChanged(message)),
+			BotEvent.NowPlayingChanged(var bot, var version, var player) => Message(
+				new NowPlayingChanged(bot, version, player.ToContract()), (client, message) => client.NowPlayingChanged(message)),
 			BotEvent.SettingsChanged(var bot, var version, var configuration) => Message(
 				new BotSettingsChanged(bot, version, configuration.ToContract()),
 				(client, message) => client.SettingsChanged(message)),

@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Fossegrim.Core.Media;
 
 namespace Fossegrim.Core.Bots;
 
@@ -9,13 +10,21 @@ public sealed class BotManager(
 	IVoiceConnectionFactory voiceConnections,
 	IBotEventSink events,
 	IBotErrorReport errors,
+	MediaSources media,
+	IAudioSourceFactory audioSources,
+	IChatTexts texts,
 	TimeProvider time)
 {
 	private const int CrashLimit = 5;
 	private static readonly TimeSpan CrashWindow = TimeSpan.FromMinutes(5);
 
+	private readonly BotDependencies dependencies = new(events, errors, media, audioSources, texts, time);
+
 	private ImmutableList<Bot> bots = [];
 	private ImmutableList<Task> loops = [];
+
+	/// <summary>Every chat message to any of the bots, with the ID of the bot. Raised on any thread.</summary>
+	public event Action<Guid, ChatMessage>? ChatMessageReceived;
 
 	/// <summary>Oldest first.</summary>
 	internal IReadOnlyList<Bot> All => bots;
@@ -23,8 +32,8 @@ public sealed class BotManager(
 	/// <summary>Brings back the bots of earlier runs. Called once, before anything else.</summary>
 	public void Start()
 	{
-		foreach (var (id, settings, runtime) in store.LoadAll())
-			Add(id, new BotConfiguration(settings, secretStore.Load(id)), runtime);
+		foreach (var (id, settings, runtime, queue) in store.LoadAll())
+			Add(id, new BotConfiguration(settings, secretStore.Load(id)), runtime, queue);
 	}
 
 	/// <summary>Takes all bots off their servers.</summary>
@@ -40,20 +49,21 @@ public sealed class BotManager(
 	{
 		var id = Guid.NewGuid();
 		secretStore.Save(id, configuration.Secrets);
-		store.Add(new StoredBot(id, configuration.Settings, BotRuntime.Stopped), time.GetUtcNow());
-		return Add(id, configuration, BotRuntime.Stopped);
+		store.Add(new StoredBot(id, configuration.Settings, BotRuntime.Stopped, []), time.GetUtcNow());
+		return Add(id, configuration, BotRuntime.Stopped, []);
 	}
 
-	private Bot Add(Guid id, BotConfiguration configuration, BotRuntime runtime)
+	private Bot Add(Guid id, BotConfiguration configuration, BotRuntime runtime, IReadOnlyList<QueueItem> queue)
 	{
 		var bot = new Bot(
 			id,
 			configuration,
 			runtime,
+			queue,
 			new Storage(id, store, secretStore, errors),
 			voiceConnections.Create(),
-			events,
-			time);
+			dependencies,
+			(botId, message) => ChatMessageReceived?.Invoke(botId, message));
 		ImmutableInterlocked.Update(ref bots, all => all.Add(bot));
 		var loop = Task.Run(() => Supervise(bot));
 		ImmutableInterlocked.Update(ref loops, all => all.Add(loop));
@@ -108,6 +118,18 @@ public sealed class BotManager(
 			catch (Exception e)
 			{
 				errors.RuntimeNotStored(id, e);
+			}
+		}
+
+		public void SaveQueue(IReadOnlyList<QueueItem> queue)
+		{
+			try
+			{
+				store.SaveQueue(id, queue);
+			}
+			catch (Exception e)
+			{
+				errors.QueueNotStored(id, e);
 			}
 		}
 	}

@@ -54,4 +54,7 @@ public enum Refusal
 
 	/// <summary>Without its last Owner, the server could no longer be managed from a device.</summary>
 	LastOwner,
+
+	/// <summary>Only http and https links to the hosts of a media source can be played.</summary>
+	LinkNotAllowed,
 }

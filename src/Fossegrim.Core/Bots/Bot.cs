@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Threading.Channels;
+using Fossegrim.Core.Media;
 
 namespace Fossegrim.Core.Bots;
 
@@ -8,7 +9,7 @@ namespace Fossegrim.Core.Bots;
 /// The loop never waits; slow work runs beside it and reports back with a message.
 /// The <see cref="BotManager"/> runs the loop and starts it again when it crashes.
 /// </summary>
-internal sealed class Bot
+internal sealed partial class Bot
 {
 	private const int MailboxCapacity = 1000;
 	private static readonly TimeSpan ReplyTimeout = TimeSpan.FromSeconds(5);
@@ -21,6 +22,10 @@ internal sealed class Bot
 	private readonly IBotStorage storage;
 	private readonly IVoiceConnection voice;
 	private readonly IBotEventSink events;
+	private readonly IBotErrorReport errors;
+	private readonly MediaSources media;
+	private readonly IAudioSourceFactory audioSources;
+	private readonly IChatTexts texts;
 	private readonly TimeProvider time;
 	private readonly Channel<BotMessage> mailbox = Channel.CreateBounded<BotMessage>(
 		new BoundedChannelOptions(MailboxCapacity) { SingleReader = true });
@@ -60,19 +65,24 @@ internal sealed class Bot
 	private volatile ConnectionAttempt? openAttempt;
 
 	/// <param name="runtime">What the bot was doing when the server stopped last.</param>
-	public Bot(Guid id, BotConfiguration configuration, BotRuntime runtime, IBotStorage storage, IVoiceConnection voice,
-		IBotEventSink events, TimeProvider time)
+	/// <param name="queue">The queue as it was when the server stopped last.</param>
+	/// <param name="chatReceived">Hears every chat message to the bot, on any thread.</param>
+	public Bot(Guid id, BotConfiguration configuration, BotRuntime runtime, IReadOnlyList<QueueItem> queue,
+		IBotStorage storage, IVoiceConnection voice, BotDependencies dependencies, Action<Guid, ChatMessage> chatReceived)
 	{
 		Id = id;
 		this.configuration = configuration;
 		this.storage = storage;
 		this.voice = voice;
-		this.events = events;
-		this.time = time;
+		(events, errors, media, audioSources, texts, time) = dependencies;
 		configuring = Task.FromResult(configuration);
 		(shouldConnect, lastChannel) = storedRuntime = runtime;
-		state = new BotState(id, 1, configuration.Settings.Nickname, new BotConnection(ConnectionState.Stopped));
+		state = new BotState(id, 1, configuration.Settings.Nickname, new BotConnection(ConnectionState.Stopped),
+			PlayerView.Idle, [.. queue]);
+		storedQueue = (null, state.Queue);
 		voice.ConnectionChanged += OnConnectionChanged;
+		voice.MessageReceived += message => chatReceived(id, message);
+		voice.Audio.Changed += change => _ = Post(new BotMessage.PlaybackChanged(change));
 	}
 
 	public Guid Id { get; }
@@ -111,15 +121,17 @@ internal sealed class Bot
 	}
 
 	/// <summary>For everything that must not get lost. Waits for room in the mailbox, so never for the loop itself to wait on.</summary>
-	private async Task Post(BotMessage message)
+	/// <returns>Whether the bot will handle the message; not when it is stopping.</returns>
+	private async Task<bool> Post(BotMessage message)
 	{
 		try
 		{
 			await mailbox.Writer.WriteAsync(message);
+			return true;
 		}
 		catch (ChannelClosedException)
 		{
-			// The bot is stopping.
+			return false;
 		}
 	}
 
@@ -144,13 +156,14 @@ internal sealed class Bot
 		}
 		else if (shouldConnect)
 			StartConnection();
-		StoreRuntime();
+		StartPlayback();
+		Store();
 		try
 		{
 			await foreach (var message in mailbox.Reader.ReadAllAsync(stopping.Token))
 			{
 				HandleSafely(message);
-				StoreRuntime();
+				Store();
 			}
 		}
 		catch (OperationCanceledException) when (stopping.IsCancellationRequested)
@@ -159,6 +172,7 @@ internal sealed class Bot
 		}
 		// The bot is still supposed to be connected when the server starts again.
 		EndConnection(new BotConnection(ConnectionState.Stopped));
+		await StopPlaybackAsync();
 		await voiceWork;
 		await configuring;
 		await storingRuntime;
@@ -222,6 +236,30 @@ internal sealed class Bot
 
 		case BotMessage.RetryDue(var due) when due == attempt:
 			StartConnection(due);
+			break;
+
+		case BotMessage.Enqueue enqueue:
+			Handle(enqueue);
+			break;
+
+		case BotMessage.Resolved(var item, var tracks):
+			OnResolved(item, tracks);
+			break;
+
+		case BotMessage.NotResolved(var item, var reason):
+			OnNotResolved(item, reason);
+			break;
+
+		case BotMessage.StreamOpened(var item, var source):
+			OnStreamOpened(item, source);
+			break;
+
+		case BotMessage.StreamFailed(var item, var reason):
+			OnStreamFailed(item, reason);
+			break;
+
+		case BotMessage.PlaybackChanged(var change):
+			Handle(change);
 			break;
 		}
 	}
@@ -294,13 +332,26 @@ internal sealed class Bot
 		Change(state with { Connection = next });
 	}
 
-	/// <summary>The only place where the state changes.</summary>
+	/// <summary>
+	/// The only place where the state changes. Each part that changes raises the version and is published on its own.
+	/// </summary>
 	private void Change(BotState next)
 	{
-		if (next == state)
-			return;
-		state = next with { Version = state.Version + 1 };
-		events.Publish(new BotEvent.StateChanged(state));
+		if (next.Connection != state.Connection || next.Nickname != state.Nickname)
+		{
+			state = state with { Connection = next.Connection, Nickname = next.Nickname, Version = state.Version + 1 };
+			events.Publish(new BotEvent.StateChanged(state));
+		}
+		if (next.Queue != state.Queue)
+		{
+			state = state with { Queue = next.Queue, Version = state.Version + 1 };
+			events.Publish(new BotEvent.QueueChanged(Id, state.Version, state.Queue));
+		}
+		if (next.Player != state.Player)
+		{
+			state = state with { Player = next.Player, Version = state.Version + 1 };
+			events.Publish(new BotEvent.NowPlayingChanged(Id, state.Version, state.Player));
+		}
 	}
 
 	/// <summary>The only place where the configuration changes. It counts as a change of the state version too.</summary>
@@ -327,6 +378,12 @@ internal sealed class Bot
 			command.Fail(e);
 			return before;
 		}
+	}
+
+	private void Store()
+	{
+		StoreRuntime();
+		StoreQueue();
 	}
 
 	private void StoreRuntime()

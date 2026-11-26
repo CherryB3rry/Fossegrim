@@ -37,6 +37,21 @@ public sealed class BotService(BotManager manager, IVoiceIdentities identities)
 	public Task<Result<BotState>> Disconnect(Guid id, Requester by) =>
 		Find(id, by, RequesterRole.Operator).Then(bot => bot.Disconnect());
 
+	/// <summary>
+	/// Adds a link to the queue at once, and resolves it beside. The item is played once it is resolved and nothing else plays.
+	/// </summary>
+	/// <param name="origin">Where to answer in chat; <c>null</c> for a request that did not come by chat.</param>
+	/// <returns>The ID of the new item.</returns>
+	public Task<Result<Guid>> Enqueue(Guid id, string query, Requester by, ChatOrigin? origin = null) =>
+		Find(id, by, RequesterRole.Listener).Then(bot => bot.Enqueue(query, by, origin));
+
+	/// <summary>Every chat message to any of the bots, with the ID of the bot. Raised on any thread.</summary>
+	public event Action<Guid, ChatMessage>? ChatMessageReceived
+	{
+		add => manager.ChatMessageReceived += value;
+		remove => manager.ChatMessageReceived -= value;
+	}
+
 	public Result<BotConfigurationView> Configuration(Guid id, Requester by) =>
 		Find(id, by, RequesterRole.Owner).Then<BotConfigurationView>(bot => bot.Configuration.View);
 

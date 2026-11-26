@@ -27,6 +27,13 @@ internal static class BotEndpoints
 		bots.MapPost("/{id:guid}/disconnect", async (Guid id, BotService service, ClaimsPrincipal user) =>
 			(await service.Disconnect(id, user.ToRequester())).ToHttp(Accepted));
 
+		bots.MapGet("/{id:guid}/queue", (Guid id, BotService service, ClaimsPrincipal user) =>
+			service.State(id, user.ToRequester()).ToHttp(state => TypedResults.Ok(state.Queue.ToContract())));
+
+		bots.MapPost("/{id:guid}/queue", async (Guid id, EnqueueRequest request, BotService service, ClaimsPrincipal user) =>
+			(await service.Enqueue(id, request.Query ?? "", user.ToRequester()))
+			.ToHttp(item => TypedResults.Accepted($"/api/v1/bots/{id}/queue", new EnqueueResponse(item))));
+
 		bots.MapGet("/{id:guid}/settings", (Guid id, BotService service, ClaimsPrincipal user) =>
 			service.Configuration(id, user.ToRequester()).ToHttp(current => TypedResults.Ok(current.ToContract())));
 

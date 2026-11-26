@@ -51,7 +51,30 @@ internal static class ContractMapping
 		new(state.Id, state.Nickname, state.Connection.ToContract());
 
 	public static Contracts.BotState ToContract(this Core.Bots.BotState state) =>
-		new(state.Id, state.Version, state.Nickname, state.Connection.ToContract());
+		new(state.Id, state.Version, state.Nickname, state.Connection.ToContract(), state.Player.ToContract(),
+			state.Queue.ToContract());
+
+	public static IReadOnlyList<Contracts.QueueItem> ToContract(this IReadOnlyList<Core.Bots.QueueItem> queue) =>
+		queue.Select(ToContract).ToList();
+
+	public static Contracts.NowPlaying ToContract(this Core.Bots.PlayerView player) =>
+		new(player.State.ToContract(), player.Current?.ToContract());
+
+	private static Contracts.QueueItem ToContract(this Core.Bots.QueueItem item) => new(
+		item.Id,
+		item.Link,
+		item.Track?.Title,
+		item.Track?.Duration,
+		item.RequestedBy.Name,
+		item.IsResolved ? Contracts.QueueItemState.Ready : Contracts.QueueItemState.Resolving);
+
+	private static Contracts.PlayerState ToContract(this Core.Bots.PlayerState state) => state switch
+	{
+		Core.Bots.PlayerState.Idle => Contracts.PlayerState.Idle,
+		Core.Bots.PlayerState.Starting => Contracts.PlayerState.Starting,
+		Core.Bots.PlayerState.Playing => Contracts.PlayerState.Playing,
+		_ => throw new ArgumentOutOfRangeException(nameof(state), state, null),
+	};
 
 	public static Contracts.BotStateChanged ToEvent(this Core.Bots.BotState state) =>
 		new(state.Id, state.Version, state.Nickname, state.Connection.ToContract());

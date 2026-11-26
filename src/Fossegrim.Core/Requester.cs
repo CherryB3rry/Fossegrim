@@ -11,6 +11,11 @@ public sealed record Requester(string Id, string Name, RequesterRole Role)
 /// <summary>Ordered: a higher role may do everything a lower one may.</summary>
 public enum RequesterRole
 {
+	/// <summary>A TeamSpeak user who is not a DJ.</summary>
+	Listener,
+
+	/// <summary>A TeamSpeak user who may control the music.</summary>
+	DJ,
 	Operator,
 	Owner,
 }
