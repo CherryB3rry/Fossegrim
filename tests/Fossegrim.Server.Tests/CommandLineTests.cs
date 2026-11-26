@@ -35,6 +35,26 @@ public sealed class CommandLineTests : ServerTest
 	}
 
 	[Fact]
+	public async Task HelpNamesInstallServiceAndThePortForTheFirewall()
+	{
+		var run = await CommandRun.Start(["--help"], Clock);
+
+		Assert.Contains("fossegrim-server install-service", run.Output);
+		Assert.Contains("TCP port", run.Output);
+		Assert.Contains("firewall", run.Output);
+	}
+
+	[Fact]
+	public void InstallServiceKeepsTheDataWhereServicesKeepIt()
+	{
+		Assert.SkipUnless(OperatingSystem.IsLinux(), "The directory differs on other operating systems.");
+
+		Assert.True(Configuration.CommandLine.TryParse(["install-service"], out var commandLine, out _));
+
+		Assert.Contains("--Fossegrim:DataDir=/var/lib/fossegrim", commandLine.ConfigurationArguments);
+	}
+
+	[Fact]
 	public async Task PairPrintsOperatorCode()
 	{
 		var server = StartServer();
