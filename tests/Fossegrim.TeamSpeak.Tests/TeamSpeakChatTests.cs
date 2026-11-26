@@ -1,0 +1,129 @@
+using System.Threading.Channels;
+using Fossegrim.Core.Bots;
+using Microsoft.Extensions.Logging.Abstractions;
+using TSLib.Commands;
+using TSLib.Testing;
+
+namespace Fossegrim.TeamSpeak.Tests;
+
+/// <summary>Chat and description of the bot, against a fake server.</summary>
+public sealed class TeamSpeakChatTests : IAsyncDisposable
+{
+	private static readonly Secret Identity = new TeamSpeakIdentities().Create();
+
+	private readonly FakeTeamSpeakServer server = FakeTeamSpeakServer.Start();
+	private readonly IVoiceConnection connection =
+		new TeamSpeakConnectionFactory(NullLoggerFactory.Instance, TimeProvider.System).Create();
+	private readonly Channel<ChatMessage> messages = Channel.CreateUnbounded<ChatMessage>();
+
+	public TeamSpeakChatTests() => connection.MessageReceived += message => messages.Writer.TryWrite(message);
+
+	[Fact]
+	public async Task MessagesInTheChannelAndToTheBotAreReceived()
+	{
+		await Connect();
+
+		server.Send(TextMessage(2, "!play https://youtu.be/x", 5, "Alice", "alice="));
+		server.Send(TextMessage(1, "hello bot", 6, "Bob", "bob="));
+
+		Assert.Equal(new ChatMessage(new ChatSender("5", "alice=", "Alice"), false, "!play https://youtu.be/x"), await NextMessage());
+		Assert.Equal(new ChatMessage(new ChatSender("6", "bob=", "Bob"), true, "hello bot"), await NextMessage());
+	}
+
+	[Fact]
+	public async Task OwnMessagesAndServerMessagesAreIgnored()
+	{
+		await Connect();
+
+		server.Send(TextMessage(2, "own", FakeTeamSpeakServer.ClientId, "Music", "music="));
+		server.Send(TextMessage(3, "server wide", 5, "Alice", "alice="));
+		server.Send(TextMessage(1, "last", 5, "Alice", "alice="));
+
+		Assert.Equal("last", (await NextMessage()).Text);
+	}
+
+	[Theory]
+	[InlineData("!play [URL]https://youtu.be/x[/URL]", "!play https://youtu.be/x")]
+	[InlineData("!play [url=https://youtu.be/x]Song[/url]", "!play https://youtu.be/x")]
+	[InlineData("!play [URL]https://youtu.be/x[/URL] [URL]https://youtu.be/y[/URL]", "!play https://youtu.be/x https://youtu.be/y")]
+	public async Task LinksArriveWithoutTheirMarkup(string sent, string received)
+	{
+		await Connect();
+
+		server.Send(TextMessage(2, sent, 5, "Alice", "alice="));
+
+		Assert.Equal(received, (await NextMessage()).Text);
+	}
+
+	[Fact]
+	public async Task BotWritesIntoItsChannelAndToSingleUsers()
+	{
+		await Connect();
+
+		await connection.SendChatAsync(ChatTarget.Channel.Instance, "Now playing: x", TestContext.Current.CancellationToken);
+		await connection.SendChatAsync(new ChatTarget.User("5"), "Only YouTube links", TestContext.Current.CancellationToken);
+
+		var sent = server.Commands.Where(command => command.StartsWith("sendtextmessage ", StringComparison.Ordinal)).ToList();
+		Assert.Contains(@"targetmode=2", sent[0]);
+		Assert.Contains(@"msg=Now\splaying:\sx", sent[0]);
+		Assert.Contains("targetmode=1", sent[1]);
+		Assert.Contains("target=5", sent[1]);
+	}
+
+	[Fact]
+	public async Task LongMessageIsCutToWhatTheServerTakes()
+	{
+		await Connect();
+
+		await connection.SendChatAsync(ChatTarget.Channel.Instance, new string('a', 2000), TestContext.Current.CancellationToken);
+
+		var sent = await server.Received("sendtextmessage", TestContext.Current.CancellationToken);
+		Assert.Contains($"msg={new string('a', 1024)} ", sent + " ");
+		Assert.DoesNotContain(new string('a', 1025), sent);
+	}
+
+	[Fact]
+	public async Task DescriptionIsSetAndCut()
+	{
+		await Connect();
+
+		await connection.SetDescriptionAsync("Me at the zoo " + new string('z', 300), TestContext.Current.CancellationToken);
+
+		var edit = await server.Received("clientedit", TestContext.Current.CancellationToken);
+		Assert.Contains($"clid={FakeTeamSpeakServer.ClientId}", edit);
+		Assert.Contains(TsString.Escape("Me at the zoo " + new string('z', 186)) + " ", edit + " ");
+	}
+
+	[Fact]
+	public async Task NothingIsSentWhileNotConnected()
+	{
+		await connection.SendChatAsync(ChatTarget.Channel.Instance, "hello", TestContext.Current.CancellationToken);
+		await connection.SetDescriptionAsync("hello", TestContext.Current.CancellationToken);
+
+		Assert.Empty(server.Commands);
+	}
+
+	private async Task Connect()
+	{
+		using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+		timeout.CancelAfter(TimeSpan.FromSeconds(10));
+		await connection.ConnectAsync(new ConnectionSettings(server.Address, "Music", null, Identity, null, null), timeout.Token);
+	}
+
+	private async Task<ChatMessage> NextMessage() =>
+		await messages.Reader.ReadAsync(TestContext.Current.CancellationToken).AsTask().WaitAsync(TimeSpan.FromSeconds(10));
+
+	private static string TextMessage(int targetMode, string text, ushort invokerId, string invokerName, string invokerUid) =>
+		TsCommand.BuildToString("notifytextmessage",
+			new CommandParameter("targetmode", targetMode),
+			new CommandParameter("msg", text),
+			new CommandParameter("invokerid", invokerId),
+			new CommandParameter("invokername", invokerName),
+			new CommandParameter("invokeruid", invokerUid));
+
+	public async ValueTask DisposeAsync()
+	{
+		await connection.DisconnectAsync(TestContext.Current.CancellationToken);
+		await server.DisposeAsync();
+	}
+}

@@ -16,6 +16,7 @@ internal sealed class TeamSpeakSession
 	private readonly TaskCompletionSource channelsKnown = new(TaskCreationOptions.RunContinuationsAsynchronously);
 	private readonly TaskCompletionSource<ConnectionEvent.Lost> ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
 	private readonly Action<ConnectionEvent> changed;
+	private readonly Action<ChatMessage> messaged;
 
 	private readonly Lock gate = new();
 
@@ -26,10 +27,17 @@ internal sealed class TeamSpeakSession
 	private TeamSpeakFailures.Departure? departure;
 
 	/// <param name="changed">Called when an established connection ends by itself, or when someone moves the bot.</param>
-	public TeamSpeakSession(Action<ConnectionEvent> changed)
+	/// <param name="messaged">Called for each chat message of someone else to the bot or into its channel.</param>
+	public TeamSpeakSession(Action<ConnectionEvent> changed, Action<ChatMessage> messaged)
 	{
 		this.changed = changed;
+		this.messaged = messaged;
 		client = new TsFullClient(scheduler);
+		client.OnEachTextMessage += (_, message) =>
+		{
+			if (ChatMessageOf(message) is { } received)
+				OnMessage(received);
+		};
 		// Comes before the client handles its own leaving and raises OnDisconnected.
 		client.OnClientLeftView += (_, views) =>
 		{
@@ -76,6 +84,30 @@ internal sealed class TeamSpeakSession
 		}
 		var lost = await ended.Task;
 		throw new VoiceConnectionException(lost.Reason, lost.Failure);
+	}
+
+	/// <exception cref="VoiceConnectionException">The server did not take the message.</exception>
+	public Task SendChatAsync(ChatTarget target, string text) => Do(() => target switch
+	{
+		ChatTarget.Channel => client.SendChannelMessage(text),
+		ChatTarget.User(var clientId) when ushort.TryParse(clientId, out var id) => client.SendPrivateMessage(text, new ClientId(id)),
+		_ => throw new ArgumentOutOfRangeException(nameof(target), target, null),
+	});
+
+	/// <exception cref="VoiceConnectionException">The server did not take the description.</exception>
+	public Task SetDescriptionAsync(string text) => Do(() => client.ChangeDescription(text));
+
+	/// <summary>Sends encoded audio into the channel. Called on the thread of the audio pipeline.</summary>
+	public void SendVoice(ReadOnlySpan<byte> data, Codec codec)
+	{
+		try
+		{
+			client.SendAudio(data, codec);
+		}
+		catch (ObjectDisposedException)
+		{
+			// The session was just closed.
+		}
 	}
 
 	/// <summary>Leaves the server and frees everything. Cancelling means not to wait for the server. Never throws.</summary>
@@ -148,6 +180,36 @@ internal sealed class TeamSpeakSession
 		if (client.Book.Channels.Values.FirstOrDefault(found => found.IsDefault == true) is { } fallback && fallback.Id.Value != current)
 			// When even this fails, the bot stays where the server put it; the problem is reported all the same.
 			await client.ClientMove(client.ClientId, fallback.Id);
+	}
+
+	private async Task Do(Func<Task<E<CommandError>>> command)
+	{
+		var result = await scheduler.InvokeAsync(command);
+		if (!result.GetOk(out var error))
+			throw new VoiceConnectionException($"The server refused it: {TeamSpeakFailures.TextOf(error)}.");
+	}
+
+	/// <summary>Messages of others into the channel or to the bot; <c>null</c> for everything else.</summary>
+	private ChatMessage? ChatMessageOf(TextMessage message)
+	{
+		if (message.InvokerId == client.ClientId || message.InvokerUid is not { } uid
+			|| message.Target is not (TextMessageTargetMode.Private or TextMessageTargetMode.Channel))
+			return null;
+		return new ChatMessage(
+			new ChatSender(message.InvokerId.Value.ToString(System.Globalization.CultureInfo.InvariantCulture), uid.Value,
+				message.InvokerName),
+			message.Target == TextMessageTargetMode.Private,
+			ChatText.WithoutLinkMarkup(message.Message));
+	}
+
+	private void OnMessage(ChatMessage message)
+	{
+		lock (gate)
+		{
+			if (!reportsChanges)
+				return;
+		}
+		messaged(message);
 	}
 
 	private void OnEnded(ConnectionEvent.Lost lost)

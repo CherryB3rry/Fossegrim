@@ -11,7 +11,8 @@ namespace TSLib.Testing;
 
 /// <summary>
 /// A TeamSpeak server on a loopback port that is just good enough for one client: it does the handshake with the old
-/// key exchange, answers every command with success, moves the client where it asks to and can hand out one file.
+/// key exchange, answers every command with success, moves the client where it asks to, counts the voice packets it gets
+/// and can hand out one file.
 /// Lost packets are not sent again.
 /// </summary>
 public sealed class FakeTeamSpeakServer : IAsyncDisposable
@@ -34,6 +35,7 @@ public sealed class FakeTeamSpeakServer : IAsyncDisposable
 	private readonly Task transferring;
 
 	private ImmutableList<string> commands = [];
+	private int voicePackets;
 	private IPEndPoint? client;
 	private bool keysExchanged;
 	private List<byte>? fragments;
@@ -66,6 +68,9 @@ public sealed class FakeTeamSpeakServer : IAsyncDisposable
 
 	/// <summary>Every command the client sent, as text, including the one in the handshake.</summary>
 	public IReadOnlyList<string> Commands => commands;
+
+	/// <summary>How many voice packets the client sent.</summary>
+	public int VoicePackets => Volatile.Read(ref voicePackets);
 
 	/// <summary>Waits for a command the client sent and returns it.</summary>
 	public async Task<string> Received(string name, CancellationToken cancellationToken)
@@ -125,6 +130,10 @@ public sealed class FakeTeamSpeakServer : IAsyncDisposable
 			Send(PacketType.Command == packet.PacketType ? PacketType.Ack : PacketType.AckLow, IdOf(packet.PacketId));
 			if (received.Add((packet.PacketType, packet.PacketId)))
 				Collect(packet);
+			break;
+
+		case PacketType.Voice:
+			Interlocked.Increment(ref voicePackets);
 			break;
 
 		case PacketType.Ping:

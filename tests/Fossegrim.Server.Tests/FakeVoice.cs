@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Threading.Channels;
 using Fossegrim.Core.Bots;
+using Fossegrim.Core.Media;
 
 namespace Fossegrim.Server.Tests;
 
@@ -32,9 +33,22 @@ internal sealed class FakeVoiceConnection : IVoiceConnection
 	private readonly TaskCompletionSource disconnectHeld = new(TaskCreationOptions.RunContinuationsAsynchronously);
 	private readonly Channel<bool> departures = Channel.CreateUnbounded<bool>();
 
+	private readonly Channel<SentChat> chats = Channel.CreateUnbounded<SentChat>();
+	private readonly Channel<string> descriptions = Channel.CreateUnbounded<string>();
+	private ImmutableList<SentChat> sentChats = [];
+
 	public event Action<ConnectionEvent>? ConnectionChanged;
 
+	public event Action<ChatMessage>? MessageReceived;
+
+	public FakeAudioPlayback FakeAudio { get; } = new();
+
+	public IAudioPlayback Audio => FakeAudio;
+
 	public bool IsConnected { get; private set; }
+
+	/// <summary>Every chat message the bot sent so far, in order.</summary>
+	public IReadOnlyList<SentChat> SentChats => sentChats;
 
 	/// <summary>Whether an attempt to connect was started that the test did not take yet.</summary>
 	public bool HasNextAttempt => attempts.Reader.TryPeek(out _);
@@ -61,6 +75,20 @@ internal sealed class FakeVoiceConnection : IVoiceConnection
 		IsConnected = false;
 		ConnectionChanged?.Invoke(new ConnectionEvent.Lost(failure, reason));
 	}
+
+	/// <summary>A TeamSpeak user writes to the bot privately or into its channel.</summary>
+	public void Say(string text, ChatSender? sender = null, bool isPrivate = false) =>
+		MessageReceived?.Invoke(new ChatMessage(sender ?? Alice, isPrivate, text));
+
+	public static ChatSender Alice { get; } = new("7", "alice-unique-id=", "Alice");
+
+	/// <summary>The next chat message the bot sent.</summary>
+	public async Task<SentChat> NextChat() =>
+		await chats.Reader.ReadAsync(TestContext.Current.CancellationToken).AsTask().WaitAsync(Patience);
+
+	/// <summary>The next description the bot set.</summary>
+	public async Task<string> NextDescription() =>
+		await descriptions.Reader.ReadAsync(TestContext.Current.CancellationToken).AsTask().WaitAsync(Patience);
 
 	/// <summary>Raises an event that no bot can handle, which makes the bot crash.</summary>
 	public void Crash() => ConnectionChanged?.Invoke(null!);
@@ -89,7 +117,23 @@ internal sealed class FakeVoiceConnection : IVoiceConnection
 		IsConnected = false;
 		departures.Writer.TryWrite(true);
 	}
+
+	public Task SendChatAsync(ChatTarget target, string text, CancellationToken cancellationToken)
+	{
+		var chat = new SentChat(target, text);
+		ImmutableInterlocked.Update(ref sentChats, all => all.Add(chat));
+		chats.Writer.TryWrite(chat);
+		return Task.CompletedTask;
+	}
+
+	public Task SetDescriptionAsync(string text, CancellationToken cancellationToken)
+	{
+		descriptions.Writer.TryWrite(text);
+		return Task.CompletedTask;
+	}
 }
+
+internal sealed record SentChat(ChatTarget Target, string Text);
 
 internal sealed class FakeConnectAttempt(ConnectionSettings settings, CancellationToken cancellation)
 {

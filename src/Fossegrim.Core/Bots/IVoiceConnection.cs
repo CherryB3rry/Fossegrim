@@ -1,3 +1,5 @@
+using Fossegrim.Core.Media;
+
 namespace Fossegrim.Core.Bots;
 
 /// <summary>Port: creates the voice connection of a new bot.</summary>
@@ -7,8 +9,8 @@ public interface IVoiceConnectionFactory
 }
 
 /// <summary>
-/// Port: the connection of one bot to a voice server. It is used by one caller at a time and can connect again and again.
-/// No method blocks its caller.
+/// Port: the connection of one bot to a voice server. It connects and disconnects for one caller at a time and can connect
+/// again and again; chat and description may be sent meanwhile. No method blocks its caller.
 /// </summary>
 public interface IVoiceConnection
 {
@@ -17,6 +19,12 @@ public interface IVoiceConnection
 	/// but not before <see cref="ConnectAsync"/> was called and not after <see cref="DisconnectAsync"/> has completed.
 	/// </summary>
 	event Action<ConnectionEvent> ConnectionChanged;
+
+	/// <summary>Someone else wrote to the bot or into its channel. Raised on any thread while connected.</summary>
+	event Action<ChatMessage> MessageReceived;
+
+	/// <summary>Sends what the bot plays, whether connected or not. The same for every connection.</summary>
+	IAudioPlayback Audio { get; }
 
 	/// <summary>
 	/// Completes when the bot is on the server: in the last channel of the settings if it still can be joined, else in
@@ -31,6 +39,44 @@ public interface IVoiceConnection
 	/// cancelling only means not to wait for the server any longer.
 	/// </summary>
 	Task DisconnectAsync(CancellationToken cancellationToken);
+
+	/// <summary>Sends a chat message, cut to what the server takes. Does nothing while not connected.</summary>
+	/// <exception cref="VoiceConnectionException">The server did not take it.</exception>
+	Task SendChatAsync(ChatTarget target, string text, CancellationToken cancellationToken);
+
+	/// <summary>Sets what others see as the description of the bot, cut to what the server takes. Does nothing while not connected.</summary>
+	/// <exception cref="VoiceConnectionException">The server did not take it, for example for a missing permission.</exception>
+	Task SetDescriptionAsync(string text, CancellationToken cancellationToken);
+}
+
+/// <summary>A chat message to the bot.</summary>
+/// <param name="IsPrivate">Whether it was written to the bot only; otherwise into the channel of the bot.</param>
+public sealed record ChatMessage(ChatSender Sender, bool IsPrivate, string Text)
+{
+	/// <summary>Where an answer goes that everyone who saw the message may see.</summary>
+	public ChatTarget Origin => IsPrivate ? Sender.Private : ChatTarget.Channel.Instance;
+}
+
+/// <summary>Who wrote a chat message.</summary>
+/// <param name="ClientId">The connection of the user on the voice server, to answer privately. Changes when the user connects again.</param>
+/// <param name="UniqueId">Stays the same for the identity of the user; cannot be faked.</param>
+public sealed record ChatSender(string ClientId, string UniqueId, string Nickname)
+{
+	public ChatTarget Private => new ChatTarget.User(ClientId);
+}
+
+public abstract record ChatTarget
+{
+	private ChatTarget() { }
+
+	/// <summary>The channel the bot is in.</summary>
+	public sealed record Channel : ChatTarget
+	{
+		public static Channel Instance { get; } = new();
+	}
+
+	/// <summary>One user, privately.</summary>
+	public sealed record User(string ClientId) : ChatTarget;
 }
 
 /// <param name="Channel">Path or ID of the channel to join; <c>null</c> for the default channel of the server.</param>

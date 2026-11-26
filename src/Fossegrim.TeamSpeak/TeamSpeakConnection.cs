@@ -1,5 +1,6 @@
 using System.Net;
 using Fossegrim.Core.Bots;
+using Fossegrim.Core.Media;
 using Microsoft.Extensions.Logging;
 using TSLib;
 using TSLib.Full;
@@ -13,9 +14,47 @@ internal sealed partial class TeamSpeakConnection(ILogger<TeamSpeakConnection> l
 	/// <summary>How long a server may take to let go of a connection that was given up before it was established.</summary>
 	private static readonly TimeSpan AbandonTimeout = TimeSpan.FromSeconds(2);
 
-	private TeamSpeakSession? session;
+	private readonly TeamSpeakPlayback playback = new();
+
+	// Set and cleared by connect and disconnect; read by chat as well.
+	private volatile TeamSpeakSession? session;
 
 	public event Action<ConnectionEvent>? ConnectionChanged;
+
+	public event Action<ChatMessage>? MessageReceived;
+
+	public IAudioPlayback Audio => playback;
+
+	public async Task SendChatAsync(ChatTarget target, string text, CancellationToken cancellationToken)
+	{
+		if (session is not { } open)
+			return;
+		try
+		{
+			await open.SendChatAsync(target, ChatText.Cut(text, ChatText.MaxMessageLength)).WaitAsync(cancellationToken);
+		}
+		catch (VoiceConnectionException e)
+		{
+			LogChatNotSent(e.Message);
+			throw;
+		}
+	}
+
+	public async Task SetDescriptionAsync(string text, CancellationToken cancellationToken)
+	{
+		if (session is not { } open)
+			return;
+		try
+		{
+			await open.SetDescriptionAsync(ChatText.Cut(text, ChatText.MaxDescriptionLength)).WaitAsync(cancellationToken);
+		}
+		catch (VoiceConnectionException e)
+		{
+			// Usually a missing permission on the server, which does not keep the bot from playing.
+			LogDescriptionNotSet(e.Message);
+			throw;
+		}
+	}
 
 	public async Task<string?> ConnectAsync(ConnectionSettings settings, CancellationToken cancellationToken)
 	{
@@ -27,7 +66,7 @@ internal sealed partial class TeamSpeakConnection(ILogger<TeamSpeakConnection> l
 		var address = await ResolveAsync(settings.ServerAddress, cancellationToken)
 			?? throw new VoiceConnectionException("The server address could not be found.");
 
-		var opened = new TeamSpeakSession(OnChanged);
+		var opened = new TeamSpeakSession(OnChanged, message => MessageReceived?.Invoke(message));
 		try
 		{
 			var channelProblem = await opened.ConnectAsync(
@@ -43,6 +82,7 @@ internal sealed partial class TeamSpeakConnection(ILogger<TeamSpeakConnection> l
 				settings.LastChannel,
 				cancellationToken);
 			session = opened;
+			playback.Target = opened.SendVoice;
 			LogConnected(settings.Nickname, address);
 			if (channelProblem is not null)
 				LogNotInChannel(channelProblem);
@@ -61,6 +101,7 @@ internal sealed partial class TeamSpeakConnection(ILogger<TeamSpeakConnection> l
 		if (session is not { } open)
 			return;
 		session = null;
+		playback.Target = null;
 		await open.CloseAsync(cancellationToken);
 	}
 
@@ -109,6 +150,12 @@ internal sealed partial class TeamSpeakConnection(ILogger<TeamSpeakConnection> l
 
 	[LoggerMessage(LogLevel.Information, "Moved to channel {Channel}")]
 	private partial void LogMoved(string channel);
+
+	[LoggerMessage(LogLevel.Warning, "A chat message could not be sent: {Reason}")]
+	private partial void LogChatNotSent(string reason);
+
+	[LoggerMessage(LogLevel.Warning, "The description could not be set: {Reason}")]
+	private partial void LogDescriptionNotSet(string reason);
 
 	[LoggerMessage(LogLevel.Warning, "The server address could not be resolved")]
 	private partial void LogResolveFailed(Exception exception);
