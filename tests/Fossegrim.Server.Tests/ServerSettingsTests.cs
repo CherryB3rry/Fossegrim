@@ -82,11 +82,13 @@ public sealed class ServerSettingsTests : ServerTest
 
 		using var read = await operatorDevice.GetAsync("/api/v1/server/settings", TestContext.Current.CancellationToken);
 		using var change = await Put(operatorDevice, """{"networkAccess":{"enabled":true}}""");
+		using var otherOwnerOnly = await operatorDevice.Post("/api/v1/bots", new { serverAddress = "ts.example.net", nickname = "Music" });
 
 		foreach (var response in new[] { read, change })
 		{
 			Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
 			Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+			Assert.Equal(await Detail(otherOwnerOnly), await Detail(response));
 		}
 		Assert.Equal("""{"enabled":false,"active":false,"setAtStart":false}""", await NetworkAccess(owner));
 	}
@@ -114,6 +116,12 @@ public sealed class ServerSettingsTests : ServerTest
 		Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 		using var settings = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
 		return settings.RootElement.GetProperty("networkAccess").GetRawText();
+	}
+
+	private static async Task<string?> Detail(HttpResponseMessage response)
+	{
+		using var problem = JsonDocument.Parse(await response.Text());
+		return problem.RootElement.GetProperty("detail").GetString();
 	}
 
 	private static Task<HttpResponseMessage> Put(HttpClient client, string body) =>

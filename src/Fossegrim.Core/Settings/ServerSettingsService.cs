@@ -1,5 +1,3 @@
-using Fossegrim.Core.Devices;
-
 namespace Fossegrim.Core.Settings;
 
 /// <summary>Use cases: read and change the server settings. Only Owners may.</summary>
@@ -14,23 +12,27 @@ public sealed class ServerSettingsService(IServerSettingsStore store, ILogLevelS
 			logLevel.Set(store.Load().LogLevel);
 	}
 
-	/// <summary>Returns <c>null</c> when the role is not allowed to read them.</summary>
-	public ServerSettings? Read(DeviceRole role) => IsAllowed(role) ? store.Load() : null;
+	public Result<ServerSettings> Read(Requester by) => by.IsAtLeast(RequesterRole.Owner) ? store.Load() : Refusal.Forbidden;
 
-	/// <summary>Returns the new settings, or <c>null</c> when the role is not allowed to change them.</summary>
-	/// <param name="change">Called with the current settings. Two changes never run at the same time.</param>
-	public ServerSettings? Change(DeviceRole role, Func<ServerSettings, ServerSettings> change)
+	/// <summary>Returns the new settings. Two changes never run at the same time.</summary>
+	public Result<ServerSettings> Change(ServerSettingsChange change, Requester by)
 	{
-		if (!IsAllowed(role))
-			return null;
+		if (!by.IsAtLeast(RequesterRole.Owner))
+			return Refusal.Forbidden;
 		lock (gate)
 		{
-			var settings = change(store.Load());
+			var settings = change.AppliedTo(store.Load());
 			store.Save(settings);
 			logLevel.Set(settings.LogLevel);
 			return settings;
 		}
 	}
+}
 
-	private static bool IsAllowed(DeviceRole role) => role == DeviceRole.Owner;
+/// <summary>What changes of the server settings. <c>null</c> keeps what it is.</summary>
+public sealed record ServerSettingsChange(bool? NetworkAccess = null, ServerLogLevel? LogLevel = null)
+{
+	internal ServerSettings AppliedTo(ServerSettings settings) => new(
+		NetworkAccess ?? settings.NetworkAccess,
+		LogLevel ?? settings.LogLevel);
 }

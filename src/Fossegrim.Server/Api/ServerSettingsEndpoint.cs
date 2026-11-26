@@ -1,7 +1,6 @@
 using System.Security.Claims;
 using Fossegrim.Contracts;
 using Fossegrim.Core.Settings;
-using Fossegrim.Server.Authentication;
 using Fossegrim.Server.Networking;
 using ServerSettings = Fossegrim.Core.Settings.ServerSettings;
 
@@ -16,30 +15,23 @@ internal static partial class ServerSettingsEndpoint
 	}
 
 	private static IResult Read(ClaimsPrincipal user, ServerSettingsService service, ListenAddress listen) =>
-		Answer(user, service.Read(user.DeviceRole()), listen);
+		service.Read(user.ToRequester()).ToHttp(settings => Answer(settings, listen));
 
 	private static IResult Change(
 		ServerSettingsRequest request, ClaimsPrincipal user, ServerSettingsService service, ListenAddress listen,
 		ILoggerFactory loggers)
 	{
-		var changed = service.Change(user.DeviceRole(), settings => Apply(request, settings));
-		if (changed is not null)
+		var change = new ServerSettingsChange(request.NetworkAccess?.Enabled, request.Logging?.Level.ToCore());
+		return service.Change(change, user.ToRequester()).ToHttp(changed =>
+		{
 			LogChanged(loggers.CreateLogger(typeof(ServerSettingsEndpoint).FullName!),
 				user.FindFirstValue(ClaimTypes.Name)!, changed.NetworkAccess, changed.LogLevel);
-		return Answer(user, changed, listen);
+			return Answer(changed, listen);
+		});
 	}
 
-	private static ServerSettings Apply(ServerSettingsRequest request, ServerSettings settings) => settings with
-	{
-		NetworkAccess = request.NetworkAccess?.Enabled ?? settings.NetworkAccess,
-		LogLevel = request.Logging?.Level.ToCore() ?? settings.LogLevel,
-	};
-
-	private static IResult Answer(ClaimsPrincipal user, ServerSettings? settings, ListenAddress listen) => settings is null
-		? TypedResults.Problem(
-			statusCode: StatusCodes.Status403Forbidden,
-			detail: $"Role {user.DeviceRole()} may not read or change server settings.")
-		: TypedResults.Ok(new ServerSettingsResponse(
+	private static IResult Answer(ServerSettings settings, ListenAddress listen) =>
+		TypedResults.Ok(new ServerSettingsResponse(
 			new NetworkAccessResponse(settings.NetworkAccess, listen.IsNetworkAccess, listen.IsSetAtStart),
 			new LoggingSettings(settings.LogLevel.ToContract())));
 
