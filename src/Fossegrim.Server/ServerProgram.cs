@@ -5,6 +5,7 @@ using Fossegrim.Core.Settings;
 using Fossegrim.Server.Api;
 using Fossegrim.Server.Authentication;
 using Fossegrim.Server.Configuration;
+using Fossegrim.Server.Logging;
 using Fossegrim.Server.Networking;
 using Fossegrim.Server.Pairing;
 using Fossegrim.Server.Storage;
@@ -14,11 +15,12 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Options;
+using LogLevel = Microsoft.Extensions.Logging.LogLevel;
 
 namespace Fossegrim.Server;
 
 /// <summary>Composition root: the one place where all parts are created and wired together.</summary>
-internal static class ServerProgram
+internal static partial class ServerProgram
 {
 	/// <param name="replaceServices">Lets tests replace what is outside of the server.</param>
 	public static async Task<int> RunAsync(string[] args, TextWriter output, TextWriter error,
@@ -67,6 +69,11 @@ internal static class ServerProgram
 	{
 		app.Services.GetRequiredService<DataDirectory>().Create();
 		app.Services.GetRequiredService<Database>().Migrate();
+		app.Services.GetRequiredService<ServerSettingsService>().Start();
+		app.Services.GetRequiredService<LogFileProvider>().Start();
+		app.Services.GetRequiredService<TeamSpeakLogging>().Start();
+		var logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Fossegrim.Server");
+		LogStart(logger, ServerVersion.Text, app.Services.GetRequiredService<DataDirectory>().Path);
 		app.Services.GetRequiredService<ServerCertificate>().CreateIfMissing();
 		Listen(app);
 	}
@@ -93,9 +100,7 @@ internal static class ServerProgram
 			// Read appsettings.json from next to the program, not from wherever it was started.
 			ContentRootPath = AppContext.BaseDirectory,
 		});
-		builder.Logging.AddFilter("Microsoft.AspNetCore", LogLevel.Warning);
-		// ASP.NET Core would log every request without a valid token.
-		builder.Logging.AddFilter(typeof(DeviceTokenHandler).FullName, LogLevel.Warning);
+		AddLogging(builder);
 		var options = ServerOptions.Read(builder.Configuration);
 		ListenOnlyWhereTold(builder.WebHost);
 
@@ -116,6 +121,7 @@ internal static class ServerProgram
 		replaceServices?.Invoke(services);
 
 		var app = builder.Build();
+		app.UseRequestLogging();
 		UseProblemDetails(app);
 		app.UseAuthentication();
 		app.UseAuthorization();
@@ -126,6 +132,26 @@ internal static class ServerProgram
 		api.MapServerSettings();
 		api.MapBots();
 		return app;
+	}
+
+	/// <summary>
+	/// Console and files, with the level of the server settings. The rules of .NET's configuration do not count, so that
+	/// nothing can turn on the logs that would show parts of requests.
+	/// </summary>
+	private static void AddLogging(WebApplicationBuilder builder)
+	{
+		var level = new LogLevelFilter();
+		builder.Logging.ClearProviders();
+		builder.Logging.AddConsole();
+		builder.Services.AddSingleton<LogFileProvider>();
+		builder.Services.AddSingleton<ILoggerProvider>(services => services.GetRequiredService<LogFileProvider>());
+		builder.Services.AddSingleton<ILogLevelSwitch>(level);
+		builder.Services.PostConfigure<LoggerFilterOptions>(options =>
+		{
+			options.Rules.Clear();
+			options.MinLevel = LogLevel.Trace;
+			options.Rules.Add(new LoggerFilterRule(null, null, null, level.IsEnabled));
+		});
 	}
 
 	/// <summary>No other way to configure addresses in ASP.NET Core may open the server to the network.</summary>
@@ -188,6 +214,7 @@ internal static class ServerProgram
 	{
 		services.AddSingleton<IVoiceConnectionFactory, TeamSpeakConnectionFactory>();
 		services.AddSingleton<IVoiceIdentities, TeamSpeakIdentities>();
+		services.AddSingleton<TeamSpeakLogging>();
 	}
 
 	private static void AddApi(IServiceCollection services)
@@ -203,4 +230,7 @@ internal static class ServerProgram
 		services.AddAuthorizationBuilder().SetFallbackPolicy(
 			new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 	}
+
+	[LoggerMessage(LogLevel.Information, "Fossegrim {Version} starts with its data in {DataDirectory}")]
+	private static partial void LogStart(ILogger logger, string version, string dataDirectory);
 }

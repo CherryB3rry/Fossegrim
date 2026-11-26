@@ -50,6 +50,9 @@ internal sealed class Database(DataDirectory directory)
 			created_at INTEGER NOT NULL
 		) STRICT;
 		""",
+		"""
+		ALTER TABLE server_settings ADD COLUMN log_level TEXT NOT NULL DEFAULT 'Information';
+		""",
 	];
 
 	// No pooling: the server and the pair command use the same file from two processes,

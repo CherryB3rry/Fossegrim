@@ -17,8 +17,10 @@ internal sealed class DataDirectory(ServerOptions options)
 
 	public string SecretsDirectory { get; } = System.IO.Path.Combine(options.DataDirectory, "secrets");
 
+	public string LogsDirectory { get; } = System.IO.Path.Combine(options.DataDirectory, "logs");
+
 	/// <summary>
-	/// Creates what is missing. Secrets and database are made private on every start;
+	/// Creates what is missing. Secrets, logs and database are made private on every start;
 	/// an existing data directory keeps its permissions, because others may share it on purpose.
 	/// </summary>
 	public void Create()
@@ -26,6 +28,7 @@ internal sealed class DataDirectory(ServerOptions options)
 		if (!Directory.Exists(Path))
 			CreatePrivateDirectory(Path);
 		CreatePrivateDirectory(SecretsDirectory);
+		CreatePrivateDirectory(LogsDirectory);
 		CreatePrivateFile(DatabaseFile);
 	}
 
