@@ -8,6 +8,8 @@ public interface IDeviceStore
 
 	Device? FindDevice(string tokenHash);
 
+	Device? FindDevice(Guid id);
+
 	void AddCode(PairingCode code);
 
 	PairingCode? FindCode(string codeHash);

@@ -5,6 +5,7 @@ using Fossegrim.Core.Settings;
 using Fossegrim.Server.Api;
 using Fossegrim.Server.Authentication;
 using Fossegrim.Server.Configuration;
+using Fossegrim.Server.Events;
 using Fossegrim.Server.Networking;
 using Fossegrim.Server.Pairing;
 using Fossegrim.Server.Storage;
@@ -125,6 +126,7 @@ internal static class ServerProgram
 		api.MapPairing();
 		api.MapServerSettings();
 		api.MapBots();
+		app.MapHub<EventHub>(EventHub.Path);
 		return app;
 	}
 
@@ -202,5 +204,8 @@ internal static class ServerProgram
 		// This also covers paths that do not exist.
 		services.AddAuthorizationBuilder().SetFallbackPolicy(
 			new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+		services.AddSignalR();
+		services.AddSingleton<EventConnections>();
+		services.AddSingleton<IBotEventSink>(provider => provider.GetRequiredService<EventConnections>());
 	}
 }

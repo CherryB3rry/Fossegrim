@@ -20,6 +20,8 @@ public sealed class AuthenticationTests : ServerTest
 	[InlineData("GET", "/api/v1/bots")]
 	[InlineData("DELETE", "/api/v1/status")]
 	[InlineData("GET", "/api/v1/pairing")]
+	[InlineData("POST", "/hubs/events/negotiate?negotiateVersion=1")]
+	[InlineData("GET", "/hubs/events")]
 	public async Task EverythingElseAnswers401WithoutToken(string method, string path)
 	{
 		var server = StartServer();

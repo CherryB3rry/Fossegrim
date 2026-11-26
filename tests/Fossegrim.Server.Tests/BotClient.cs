@@ -7,6 +7,8 @@ internal sealed class BotClient(HttpClient client, Guid id)
 {
 	private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
 
+	public Guid Id => id;
+
 	public string Path => $"/api/v1/bots/{id}";
 
 	/// <summary>Creates a bot and returns it.</summary>
