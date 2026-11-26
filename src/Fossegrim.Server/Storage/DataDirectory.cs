@@ -2,6 +2,7 @@ using System.Runtime.Versioning;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using Fossegrim.Server.Configuration;
+using Microsoft.Extensions.Hosting.WindowsServices;
 
 namespace Fossegrim.Server.Storage;
 
@@ -81,6 +82,10 @@ internal sealed class DataDirectory(ServerOptions options)
 		file.SetAccessControl(security);
 	}
 
+	/// <summary>
+	/// Only the user of the server. For a Windows service also the administrators, as root on Linux, so that they can
+	/// print pairing links for it: nobody can log in as the account of a service.
+	/// </summary>
 	[SupportedOSPlatform("windows")]
 	private static void Restrict(FileSystemSecurity security, InheritanceFlags inheritance)
 	{
@@ -88,5 +93,9 @@ internal sealed class DataDirectory(ServerOptions options)
 		security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
 		security.AddAccessRule(new FileSystemAccessRule(
 			user.User!, FileSystemRights.FullControl, inheritance, PropagationFlags.None, AccessControlType.Allow));
+		if (WindowsServiceHelpers.IsWindowsService())
+			security.AddAccessRule(new FileSystemAccessRule(
+				new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null),
+				FileSystemRights.FullControl, inheritance, PropagationFlags.None, AccessControlType.Allow));
 	}
 }
