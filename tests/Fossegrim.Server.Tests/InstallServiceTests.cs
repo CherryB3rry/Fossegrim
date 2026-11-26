@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Fossegrim.Server.Installation;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -20,6 +21,9 @@ public sealed class InstallServiceTests : ServerTest
 
 	private bool userExists;
 
+	/// <summary>Whether the service starts only after install-service has begun to wait for it.</summary>
+	private bool startsLate;
+
 	public InstallServiceTests()
 	{
 		system.Answer = line => line switch
@@ -33,7 +37,7 @@ public sealed class InstallServiceTests : ServerTest
 			switch (line)
 			{
 			case "systemctl enable --now fossegrim.service":
-				service = StartServer(Listen, PublicAddress);
+				StartService(PublicAddressIn(system.Files["/etc/systemd/system/fossegrim.service"]));
 				break;
 			case "systemctl stop fossegrim.service":
 				service?.Dispose();
@@ -89,8 +93,72 @@ public sealed class InstallServiceTests : ServerTest
 		Assert.Contains("firewall", run.Output);
 	}
 
-	private Task<CommandRun> Install(params string[] options) => CommandRun.Start(
-		["install-service", "--data-dir", DataDirectory, "--listen", Listen, "--public-address", PublicAddress, .. options],
+	[Fact]
+	public async Task RunningAgainKeepsUserAndDataAndRestartsTheService()
+	{
+		var first = await Install();
+		var owner = await service!.Pair(InMemoryServer.CodeIn(first.Output));
+		var commandsBefore = system.Commands.Count;
+
+		var second = await Install();
+
+		Assert.Equal(0, second.ExitCode);
+		Assert.Equal(
+		[
+			"id -u fossegrim",
+			"systemctl is-active --quiet fossegrim.service",
+			"systemctl stop fossegrim.service",
+			$"install -d -m 700 -o fossegrim -g fossegrim {DataDirectory}",
+			"systemctl daemon-reload",
+			"systemctl enable --now fossegrim.service",
+		], system.Commands.Skip(commandsBefore));
+		Assert.True(await service!.Accepts(owner.Token));
+	}
+
+	[Fact]
+	public async Task RunningAgainPrintsALinkForAnOperatorOnceAnOwnerIsPaired()
+	{
+		var first = await Install();
+		await service!.Pair(InMemoryServer.CodeIn(first.Output));
+
+		var second = await Install();
+
+		var pairing = await service!.Pair(InMemoryServer.CodeIn(second.Output));
+		Assert.Equal(Contracts.DeviceRole.Operator, pairing.Role);
+	}
+
+	[Fact]
+	public async Task LinkHasTheAddressOfTheNewInstallationEvenIfTheServiceTakesItsTime()
+	{
+		await Install();
+		startsLate = true;
+
+		var second = await Install(publicAddress: "new.example.net");
+
+		Assert.Contains("fossegrim://new.example.net:5443/pair?code=", second.Output);
+	}
+
+	private void StartService(string publicAddress)
+	{
+		if (!startsLate)
+		{
+			service = StartServer(Listen, publicAddress);
+			return;
+		}
+		var waiting = Clock.TimerStarts(ServiceInstaller.PollInterval);
+		_ = Task.Run(async () =>
+		{
+			await waiting;
+			service = StartServer(Listen, publicAddress);
+			Clock.Advance(ServiceInstaller.PollInterval);
+		}, TestContext.Current.CancellationToken);
+	}
+
+	private static string PublicAddressIn(string unit) =>
+		Regex.Match(unit, @"--public-address (\S+)").Groups[1].Value;
+
+	private Task<CommandRun> Install(string publicAddress = PublicAddress) => CommandRun.Start(
+		["install-service", "--data-dir", DataDirectory, "--listen", Listen, "--public-address", publicAddress],
 		Clock,
 		services => services.Replace(ServiceDescriptor.Singleton<IOperatingSystem>(system)));
 }
