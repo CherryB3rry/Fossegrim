@@ -23,10 +23,8 @@ public abstract record BotEvent
 		public override RequesterRole Audience => RequesterRole.Operator;
 	}
 
-	/// <summary>
-	/// The settings changed. The configuration contains the secrets; whoever passes it on may only say whether they are set.
-	/// </summary>
-	public sealed record SettingsChanged(Guid BotId, long Version, BotConfiguration Configuration) : BotEvent
+	/// <summary>The settings changed.</summary>
+	public sealed record SettingsChanged(Guid BotId, long Version, BotConfigurationView Configuration) : BotEvent
 	{
 		public override Guid BotId { get; } = BotId;
 

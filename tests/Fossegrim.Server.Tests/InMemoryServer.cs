@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text.RegularExpressions;
 using Fossegrim.Contracts;
 using Fossegrim.Core.Bots;
+using Fossegrim.Server.Events;
 using Fossegrim.Server.Networking;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -26,6 +27,9 @@ internal sealed partial class InMemoryServer(string dataDirectory, FakeTimeProvi
 
 	/// <summary>The voice servers the bots connect to.</summary>
 	public FakeVoice Voice { get; } = new();
+
+	/// <summary>The events of the bots as the core publishes them.</summary>
+	public ObservedBotEvents BotEvents { get; } = new();
 
 	public string? Listen { get; init; }
 
@@ -111,6 +115,8 @@ internal sealed partial class InMemoryServer(string dataDirectory, FakeTimeProvi
 			services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock));
 			if (!RealVoice)
 				services.Replace(ServiceDescriptor.Singleton<IVoiceConnectionFactory>(Voice));
+			services.Replace(ServiceDescriptor.Singleton<IBotEventSink>(provider =>
+				BotEvents.Before(provider.GetRequiredService<EventConnections>())));
 			services.AddSingleton<ILoggerProvider>(Logs);
 			services.Replace(ServiceDescriptor.Singleton(new ConsoleOutput(output)));
 			services.Replace(ServiceDescriptor.Singleton<IMachineAddress>(new FakeMachineAddress()));

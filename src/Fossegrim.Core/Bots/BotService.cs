@@ -34,22 +34,22 @@ public sealed class BotService(BotManager manager, IVoiceIdentities identities)
 	public Task<Result<BotState>> Disconnect(Guid id, Requester by) =>
 		Find(id, by, RequesterRole.Operator).Then(bot => bot.Disconnect());
 
-	public Result<BotConfiguration> Configuration(Guid id, Requester by) =>
-		Find(id, by, RequesterRole.Owner).Then<BotConfiguration>(bot => bot.Configuration);
+	public Result<BotConfigurationView> Configuration(Guid id, Requester by) =>
+		Find(id, by, RequesterRole.Owner).Then<BotConfigurationView>(bot => bot.Configuration.View);
 
 	/// <summary>Takes effect with the next connection.</summary>
-	public Task<Result<BotConfiguration>> Configure(Guid id, BotSettings settings, PasswordChanges passwords, Requester by) =>
+	public Task<Result<BotConfigurationView>> Configure(Guid id, BotSettings settings, PasswordChanges passwords, Requester by) =>
 		Find(id, by, RequesterRole.Owner).Then(bot =>
 			Validate(settings, passwords).Then(valid =>
 				bot.Configure(current => new BotConfiguration(valid, current.Secrets.With(passwords)))));
 
 	/// <summary>Replaces the identity of the bot. Takes effect with the next connection.</summary>
 	/// <param name="keyOffset">The key offset of identities that are kept without it.</param>
-	public Task<Result<BotConfiguration>> ImportIdentity(Guid id, Secret identity, ulong keyOffset, Requester by) =>
+	public Task<Result<BotConfigurationView>> ImportIdentity(Guid id, Secret identity, ulong keyOffset, Requester by) =>
 		Find(id, by, RequesterRole.Owner).Then(bot =>
 			identities.Import(identity, keyOffset) is { } imported
 				? bot.Configure(current => current with { Secrets = current.Secrets with { Identity = imported } })
-				: Task.FromResult<Result<BotConfiguration>>(Refusal.InvalidIdentity));
+				: Task.FromResult<Result<BotConfigurationView>>(Refusal.InvalidIdentity));
 
 	private Result<Bot> Find(Guid id, Requester by, RequesterRole minimum)
 	{

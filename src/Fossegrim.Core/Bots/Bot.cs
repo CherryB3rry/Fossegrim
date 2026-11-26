@@ -85,8 +85,8 @@ internal sealed class Bot
 	public Task<Result<BotState>> Disconnect() => Ask(new BotMessage.Disconnect());
 
 	/// <summary>Takes effect with the next connection.</summary>
-	public Task<Result<BotConfiguration>> Configure(Func<BotConfiguration, BotConfiguration> change) =>
-		Ask(new BotMessage.Configure(change));
+	public async Task<Result<BotConfigurationView>> Configure(Func<BotConfiguration, BotConfiguration> change) =>
+		(await Ask(new BotMessage.Configure(change))).Then<BotConfigurationView>(changed => changed.View);
 
 	/// <summary>Makes the loop leave the server and end. The bot is of no use afterwards.</summary>
 	public Task Stop()
@@ -307,7 +307,7 @@ internal sealed class Bot
 	{
 		configuration = next;
 		state = state with { Version = state.Version + 1 };
-		events.Publish(new BotEvent.SettingsChanged(Id, state.Version, next));
+		events.Publish(new BotEvent.SettingsChanged(Id, state.Version, next.View));
 		Change(state with { Nickname = next.Settings.Nickname });
 	}
 

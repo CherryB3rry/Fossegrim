@@ -56,17 +56,16 @@ internal static class ContractMapping
 	public static Contracts.BotStateChanged ToEvent(this Core.Bots.BotState state) =>
 		new(state.Id, state.Version, state.Nickname, state.Connection.ToContract());
 
-	/// <summary>Says about secrets only whether they are set.</summary>
-	public static Contracts.BotSettings ToContract(this Core.Bots.BotConfiguration configuration) => new(
+	public static Contracts.BotSettings ToContract(this Core.Bots.BotConfigurationView configuration) => new(
 		configuration.Settings.ServerAddress,
 		configuration.Settings.Nickname,
 		configuration.Settings.Channel,
-		configuration.Secrets.ServerPassword.ToContract(),
-		configuration.Secrets.ChannelPassword.ToContract(),
-		configuration.Secrets.Identity.ToContract());
+		SecretState(configuration.HasServerPassword),
+		SecretState(configuration.HasChannelPassword),
+		SecretState(configuration.HasIdentity));
 
-	private static Contracts.SecretState ToContract(this Core.Bots.Secret? secret) =>
-		secret is null ? Contracts.SecretState.NotSet : Contracts.SecretState.Set;
+	private static Contracts.SecretState SecretState(bool isSet) =>
+		isSet ? Contracts.SecretState.Set : Contracts.SecretState.NotSet;
 
 	private static Contracts.BotConnection ToContract(this Core.Bots.BotConnection connection) =>
 		new(connection.State.ToContract(), connection.Reason, connection.ChannelProblem);

@@ -180,6 +180,23 @@ public sealed class EventTests : ServerTest
 			Assert.DoesNotContain(events.Raw, message => message.Contains(secret, StringComparison.Ordinal));
 	}
 
+	/// <summary>What the core hands to the event port has no secrets in it, so that no adapter can pass them on.</summary>
+	[Fact]
+	public async Task NoEventOfTheCoreCarriesASecret()
+	{
+		var server = StartServer();
+		var bot = await BotClient.Create(await PairOwner(server), new
+		{
+			serverAddress = "ts.example.net", nickname = "Music", serverPassword = "server-pw", channelPassword = "channel-pw",
+		});
+
+		using var changed = await bot.Put("settings", new { serverAddress = "ts.example.net", nickname = "Radio" });
+		changed.EnsureSuccessStatusCode();
+
+		Assert.Contains(server.BotEvents.Published, change => change is Core.Bots.BotEvent.SettingsChanged);
+		Assert.All(server.BotEvents.Published, change => Assert.False(HoldsASecret(change), $"{change} holds a secret"));
+	}
+
 	[Fact]
 	public async Task RoleIsCheckedWhenAnEventIsSent()
 	{
@@ -326,6 +343,15 @@ public sealed class EventTests : ServerTest
 		command.CommandText = sql;
 		Assert.Equal(1, command.ExecuteNonQuery());
 	}
+
+	private static bool HoldsASecret(object? value) => value switch
+	{
+		null or string or ValueType => false,
+		Core.Bots.Secret => true,
+		_ => value.GetType().GetProperties()
+			.Where(property => property.GetIndexParameters().Length == 0)
+			.Any(property => HoldsASecret(property.GetValue(value))),
+	};
 
 	/// <summary>Joins a bot over long polling and then stops polling. Returns the ID of the connection.</summary>
 	private static async Task<string> JoinWithoutReading(HttpClient client, Guid botId)
