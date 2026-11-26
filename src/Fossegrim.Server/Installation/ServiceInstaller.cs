@@ -28,7 +28,7 @@ internal sealed class ServiceInstaller(
 	public async Task Install()
 	{
 		var manager = ManagerFor(system.Platform)
-			?? throw new CommandException("install-service supports Linux with systemd.");
+			?? throw new CommandException("install-service supports Linux with systemd and Windows.");
 		if (!system.HasAdminRights)
 			throw new CommandException(manager.AdminRightsHint);
 		var program = system.ProgramFile
@@ -55,6 +55,7 @@ internal sealed class ServiceInstaller(
 
 	private IServiceManager? ManagerFor(OSPlatform platform) =>
 		platform == OSPlatform.Linux ? new SystemdServiceManager(system)
+		: platform == OSPlatform.Windows ? new WindowsServiceManager(system)
 		: null;
 
 	private bool IsSameFile(string first, string second) => string.Equals(first, second,

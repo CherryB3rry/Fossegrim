@@ -22,6 +22,8 @@ public sealed class InstallServiceTests : ServerTest
 
 	private bool userExists;
 
+	private bool serviceInstalled;
+
 	/// <summary>Whether the service starts only after install-service has begun to wait for it.</summary>
 	private bool startsLate;
 
@@ -31,6 +33,7 @@ public sealed class InstallServiceTests : ServerTest
 		{
 			"id -u fossegrim" => userExists ? new CommandResult(0, "973") : new CommandResult(1, "id: 'fossegrim': no such user"),
 			"systemctl is-active --quiet fossegrim.service" => new CommandResult(service is null ? 3 : 0, ""),
+			"sc.exe query Fossegrim" => serviceInstalled ? new CommandResult(0, "") : new CommandResult(1060, "The specified service does not exist"),
 			_ => null,
 		};
 		system.OnCommand = line =>
@@ -40,13 +43,19 @@ public sealed class InstallServiceTests : ServerTest
 			case "systemctl enable --now fossegrim.service":
 				StartService(PublicAddressIn(system.Files["/etc/systemd/system/fossegrim.service"]));
 				break;
+			case "sc.exe start Fossegrim":
+				StartService(PublicAddress);
+				break;
 			case "systemctl stop fossegrim.service":
+			case "powershell.exe -NoProfile -NonInteractive -Command 'Stop-Service -Name Fossegrim -ErrorAction Stop'":
 				service?.Dispose();
 				service = null;
 				break;
 			}
 			if (line.StartsWith("useradd ", StringComparison.Ordinal))
 				userExists = true;
+			if (line.StartsWith("sc.exe create ", StringComparison.Ordinal))
+				serviceInstalled = true;
 		};
 	}
 
@@ -140,6 +149,49 @@ public sealed class InstallServiceTests : ServerTest
 	}
 
 	[Fact]
+	public async Task InstallsAWindowsServiceOfAVirtualAccountWithAutostart()
+	{
+		OnWindows();
+
+		var run = await Install();
+
+		Assert.Equal(0, run.ExitCode);
+		Assert.Equal(
+		[
+			"sc.exe query Fossegrim",
+			$"sc.exe create Fossegrim binPath= '{WindowsServiceCommandLine}' start= auto obj= 'NT SERVICE\\Fossegrim' DisplayName= 'Fossegrim music bot'",
+			"sc.exe description Fossegrim 'Music bot for TeamSpeak'",
+			"sc.exe failure Fossegrim reset= 86400 actions= restart/5000/restart/5000/restart/5000",
+			"sc.exe start Fossegrim",
+		], system.Commands);
+		Assert.Equal([(@"C:\Users\admin\Downloads\fossegrim-server.exe", @"C:\Program Files\Fossegrim\fossegrim-server.exe")],
+			system.Copies);
+		var pairing = await service!.Pair(InMemoryServer.CodeIn(run.Output));
+		Assert.Equal(Contracts.DeviceRole.Owner, pairing.Role);
+	}
+
+	[Fact]
+	public async Task RunningAgainOnWindowsStopsAndReconfiguresTheService()
+	{
+		OnWindows();
+		await Install();
+		var commandsBefore = system.Commands.Count;
+
+		var run = await Install();
+
+		Assert.Equal(0, run.ExitCode);
+		Assert.Equal(
+		[
+			"sc.exe query Fossegrim",
+			"powershell.exe -NoProfile -NonInteractive -Command 'Stop-Service -Name Fossegrim -ErrorAction Stop'",
+			$"sc.exe config Fossegrim binPath= '{WindowsServiceCommandLine}' start= auto obj= 'NT SERVICE\\Fossegrim' DisplayName= 'Fossegrim music bot'",
+			"sc.exe description Fossegrim 'Music bot for TeamSpeak'",
+			"sc.exe failure Fossegrim reset= 86400 actions= restart/5000/restart/5000/restart/5000",
+			"sc.exe start Fossegrim",
+		], system.Commands.Skip(commandsBefore));
+	}
+
+	[Fact]
 	public async Task NeedsAdminRights()
 	{
 		system.HasAdminRights = false;
@@ -225,6 +277,16 @@ public sealed class InstallServiceTests : ServerTest
 
 		Assert.Equal(0, run.ExitCode);
 		Assert.Empty(system.Copies);
+	}
+
+	private string WindowsServiceCommandLine =>
+		$"\"C:\\Program Files\\Fossegrim\\fossegrim-server.exe\" --data-dir {DataDirectory} --listen {Listen} --public-address {PublicAddress}";
+
+	private void OnWindows()
+	{
+		system.Platform = OSPlatform.Windows;
+		system.ProgramFile = @"C:\Users\admin\Downloads\fossegrim-server.exe";
+		system.InstalledProgramFile = @"C:\Program Files\Fossegrim\fossegrim-server.exe";
 	}
 
 	private void StartService(string publicAddress)

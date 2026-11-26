@@ -26,7 +26,7 @@ internal sealed class FakeOperatingSystem : IOperatingSystem
 	/// <summary>Called with the command line of every command after it was recorded.</summary>
 	public Action<string> OnCommand { get; set; } = _ => { };
 
-	/// <summary>Every command line in the order the program ran them.</summary>
+	/// <summary>Every command line in the order the program ran them. Arguments with spaces are in single quotes.</summary>
 	public IReadOnlyList<string> Commands
 	{
 		get
@@ -44,7 +44,7 @@ internal sealed class FakeOperatingSystem : IOperatingSystem
 
 	public CommandResult Run(string program, params string[] arguments)
 	{
-		var line = string.Join(' ', [program, .. arguments]);
+		var line = string.Join(' ', [program, .. arguments.Select(argument => argument.Contains(' ') ? $"'{argument}'" : argument)]);
 		lock (gate)
 			commands.Add(line);
 		OnCommand(line);
