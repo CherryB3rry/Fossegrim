@@ -60,6 +60,7 @@ internal static partial class SystemdUnit
 		text.AppendLine("RestrictRealtime=true");
 		text.AppendLine("RestrictNamespaces=true");
 		text.AppendLine("LockPersonality=true");
+		text.AppendLine("UMask=0077");
 		// Only root may listen on ports below 1024, unless it gives this right.
 		if (port < 1024)
 		{

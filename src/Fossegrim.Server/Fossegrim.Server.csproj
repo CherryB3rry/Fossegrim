@@ -24,6 +24,11 @@
     </ItemGroup>
 
     <ItemGroup>
+        <!-- Example for installing the service by hand. -->
+        <None Include="fossegrim.service" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
+    </ItemGroup>
+
+    <ItemGroup>
         <InternalsVisibleTo Include="Fossegrim.Server.Tests"/>
     </ItemGroup>
 
