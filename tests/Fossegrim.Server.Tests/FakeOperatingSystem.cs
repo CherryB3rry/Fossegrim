@@ -12,13 +12,13 @@ internal sealed class FakeOperatingSystem : IOperatingSystem
 	private readonly Lock gate = new();
 	private readonly List<string> commands = [];
 
-	public OSPlatform Platform { get; init; } = OSPlatform.Linux;
+	public OSPlatform Platform { get; set; } = OSPlatform.Linux;
 
 	public bool HasAdminRights { get; set; }
 
-	public string? ProgramFile { get; init; } = "/home/admin/Downloads/fossegrim-server";
+	public string? ProgramFile { get; set; } = "/home/admin/Downloads/fossegrim-server";
 
-	public string InstalledProgramFile { get; init; } = "/opt/fossegrim/fossegrim-server";
+	public string InstalledProgramFile { get; set; } = "/opt/fossegrim/fossegrim-server";
 
 	/// <summary>The answer to a command, by its command line. Missing commands exit with 0 and print nothing.</summary>
 	public Func<string, CommandResult?> Answer { get; set; } = _ => null;

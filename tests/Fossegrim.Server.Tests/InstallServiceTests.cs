@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using Fossegrim.Server.Installation;
 using Microsoft.Extensions.DependencyInjection;
@@ -136,6 +137,94 @@ public sealed class InstallServiceTests : ServerTest
 		var second = await Install(publicAddress: "new.example.net");
 
 		Assert.Contains("fossegrim://new.example.net:5443/pair?code=", second.Output);
+	}
+
+	[Fact]
+	public async Task NeedsAdminRights()
+	{
+		system.HasAdminRights = false;
+
+		var run = await Install();
+
+		Assert.Equal(1, run.ExitCode);
+		Assert.Contains("sudo", run.Error);
+		Assert.Empty(system.Commands);
+	}
+
+	[Fact]
+	public async Task NeedsTheProgramAsOneFile()
+	{
+		system.ProgramFile = null;
+
+		var run = await Install();
+
+		Assert.Equal(1, run.ExitCode);
+		Assert.Contains("single file", run.Error);
+	}
+
+	[Fact]
+	public async Task RefusesOtherOperatingSystems()
+	{
+		system.Platform = OSPlatform.OSX;
+
+		var run = await Install();
+
+		Assert.Equal(1, run.ExitCode);
+		Assert.Contains("install-service supports", run.Error);
+	}
+
+	[Fact]
+	public async Task RefusesAServiceUserWithAdminRights()
+	{
+		var answer = system.Answer;
+		system.Answer = line => line == "id -u fossegrim" ? new CommandResult(0, "0\n") : answer(line);
+
+		var run = await Install();
+
+		Assert.Equal(1, run.ExitCode);
+		Assert.Contains("admin rights", run.Error);
+		Assert.Equal(["id -u fossegrim"], system.Commands);
+	}
+
+	[Fact]
+	public async Task StopsWhenACommandFails()
+	{
+		var answer = system.Answer;
+		system.Answer = line => line.StartsWith("useradd ", StringComparison.Ordinal)
+			? new CommandResult(9, "useradd: group fossegrim exists")
+			: answer(line);
+
+		var run = await Install();
+
+		Assert.Equal(1, run.ExitCode);
+		Assert.Contains("useradd: group fossegrim exists", run.Error);
+		Assert.DoesNotContain(system.Commands, line => line.StartsWith("systemctl", StringComparison.Ordinal));
+	}
+
+	[Fact]
+	public async Task GivesUpWhenTheServiceDoesNotStart()
+	{
+		system.OnCommand = _ => { };
+		var waiting = Clock.TimerStarts(ServiceInstaller.PollInterval);
+		var install = Install();
+		await waiting;
+
+		Clock.Advance(ServiceInstaller.StartTimeout);
+		var run = await install;
+
+		Assert.Equal(1, run.ExitCode);
+		Assert.Contains("journalctl -u fossegrim.service", run.Error);
+	}
+
+	[Fact]
+	public async Task DoesNotCopyTheProgramOntoItself()
+	{
+		system.ProgramFile = "/opt/fossegrim/fossegrim-server";
+
+		var run = await Install();
+
+		Assert.Equal(0, run.ExitCode);
+		Assert.Empty(system.Copies);
 	}
 
 	private void StartService(string publicAddress)
