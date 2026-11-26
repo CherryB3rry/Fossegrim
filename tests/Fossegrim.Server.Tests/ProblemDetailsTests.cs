@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 
 namespace Fossegrim.Server.Tests;
 
@@ -28,7 +29,8 @@ public sealed class ProblemDetailsTests : ServerTest
 		using var client = server.CreateClient();
 		client.DefaultRequestHeaders.Add("Accept", accept);
 
-		using var response = await client.GetAsync("/api/v1/status", TestContext.Current.CancellationToken);
+		using var response = await client.PostAsJsonAsync(
+			"/api/v1/pairing", new { code = "AAAA-AAAA", deviceName = "Test PC" }, TestContext.Current.CancellationToken);
 
 		Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
 		Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
