@@ -86,6 +86,33 @@ public sealed class BotSettingsTests : ServerTest
 	}
 
 	[Fact]
+	public async Task NewServerAddressDropsThePasswords()
+	{
+		var (server, _, bot) = await StartWithBot();
+		using var withChannelPassword = await bot.Put("settings", new { serverAddress = "ts.example.net", nickname = "Music", channelPassword = "secret-channel-pw" });
+
+		using var response = await bot.Put("settings", new { serverAddress = "other.example.net", nickname = "Music" });
+
+		var settings = await response.Read<BotSettings>();
+		Assert.Equal((SecretState.NotSet, SecretState.NotSet), (settings.ServerPassword, settings.ChannelPassword));
+		var used = await ConnectionSettings(server, bot);
+		Assert.Null(used.ServerPassword);
+		Assert.Null(used.ChannelPassword);
+		Assert.DoesNotContain(SecretFiles(), file => file.Contains("password"));
+	}
+
+	[Fact]
+	public async Task SameServerAddressInOtherCaseKeepsThePasswords()
+	{
+		var (server, _, bot) = await StartWithBot();
+
+		using var response = await bot.Put("settings", new { serverAddress = "TS.Example.net", nickname = "Music" });
+
+		Assert.Equal(SecretState.Set, (await response.Read<BotSettings>()).ServerPassword);
+		Assert.Equal("secret-server-pw", (await ConnectionSettings(server, bot)).ServerPassword?.Reveal());
+	}
+
+	[Fact]
 	public async Task InvalidSettingsChangeNothing()
 	{
 		var (_, owner, bot) = await StartWithBot();
@@ -152,7 +179,7 @@ public sealed class BotSettingsTests : ServerTest
 		var pairing = await first.Pair(first.PrintedCode());
 		using var owner = first.CreateClientWithToken(pairing.Token);
 		var bot = await BotClient.Create(first, owner, Settings);
-		using var changed = await bot.Put("settings", new { serverAddress = "other.example.net", nickname = "Radio", channelPassword = "secret-channel-pw" });
+		using var changed = await bot.Put("settings", new { serverAddress = "ts.example.net", nickname = "Radio", channelPassword = "secret-channel-pw" });
 		using var imported = await bot.Put("identity", new { identity = TeamSpeakIdentity });
 		var before = await owner.Get<BotSettings>($"{bot.Path}/settings");
 		first.Dispose();

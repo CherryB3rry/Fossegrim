@@ -40,11 +40,11 @@ public sealed class BotService(BotManager manager, IVoiceIdentities identities)
 	public Result<BotConfigurationView> Configuration(Guid id, Requester by) =>
 		Find(id, by, RequesterRole.Owner).Then<BotConfigurationView>(bot => bot.Configuration.View);
 
-	/// <summary>Takes effect with the next connection.</summary>
+	/// <summary>Takes effect with the next connection. Another server address drops the passwords that are not given again.</summary>
 	public Task<Result<BotConfigurationView>> Configure(Guid id, BotSettings settings, PasswordChanges passwords, Requester by) =>
 		Find(id, by, RequesterRole.Owner).Then(bot =>
 			Validate(settings, passwords).Then(valid =>
-				bot.Configure(current => new BotConfiguration(valid, current.Secrets.With(passwords)))));
+				bot.Configure(current => current.With(valid, passwords))));
 
 	/// <summary>Replaces the identity of the bot. Takes effect with the next connection.</summary>
 	/// <param name="keyOffset">The key offset of identities that are kept without it.</param>

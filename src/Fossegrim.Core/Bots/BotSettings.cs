@@ -11,6 +11,10 @@ public sealed record BotSettings(string ServerAddress, string Nickname, string? 
 	public const int MaxServerAddressLength = 255;
 	public const int MaxChannelLength = 1024;
 
+	/// <summary>Whether both point to the same TeamSpeak server. Host names do not depend on case.</summary>
+	internal bool IsSameServer(BotSettings other) =>
+		string.Equals(ServerAddress, other.ServerAddress, StringComparison.OrdinalIgnoreCase);
+
 	/// <summary>The settings as they are kept, or why they are refused.</summary>
 	internal Result<BotSettings> Validated()
 	{

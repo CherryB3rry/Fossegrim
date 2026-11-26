@@ -5,6 +5,16 @@ internal sealed record BotConfiguration(BotSettings Settings, BotSecrets Secrets
 {
 	public BotConfigurationView View => new(
 		Settings, Secrets.Identity is not null, Secrets.ServerPassword is not null, Secrets.ChannelPassword is not null);
+
+	/// <summary>
+	/// The configuration with new settings. The passwords belong to one server, so on another server only those
+	/// that are given again are kept.
+	/// </summary>
+	public BotConfiguration With(BotSettings settings, PasswordChanges passwords)
+	{
+		var secrets = settings.IsSameServer(Settings) ? Secrets : Secrets with { ServerPassword = null, ChannelPassword = null };
+		return new BotConfiguration(settings, secrets.With(passwords));
+	}
 }
 
 /// <summary>The configuration of a bot as it may be shown: of each secret only whether it is set.</summary>

@@ -205,7 +205,7 @@ internal sealed class Bot
 
 		case BotMessage.Configured(var changed, var command):
 			if (changed.Settings.Channel != configuration.Settings.Channel
-				|| changed.Settings.ServerAddress != configuration.Settings.ServerAddress)
+				|| !changed.Settings.IsSameServer(configuration.Settings))
 				lastChannel = null;
 			Change(changed);
 			command.Reply.SetResult(changed);

@@ -4,7 +4,8 @@ namespace Fossegrim.Contracts;
 
 /// <summary>
 /// Body of <c>POST /api/v1/bots</c>, and of <c>PUT /api/v1/bots/{id}/settings</c>, which replaces all settings except the
-/// secrets: a password that is <c>null</c> or left out stays as it is, and an empty one is removed.
+/// secrets: a password that is <c>null</c> or left out stays as it is, and an empty one is removed. A new server address
+/// removes both passwords unless they are given again in the same request.
 /// </summary>
 /// <param name="Channel">
 /// Path of channel names such as <c>Lobby/Music</c> (a slash in a name is written as <c>\/</c>), or <c>/5</c> for a channel ID.
