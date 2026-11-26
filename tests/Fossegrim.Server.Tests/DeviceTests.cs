@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using Fossegrim.Contracts;
 using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Logging;
 
 namespace Fossegrim.Server.Tests;
 
@@ -386,6 +387,28 @@ public sealed class DeviceTests : ServerTest
 			Assert.DoesNotContain(secret, message, StringComparison.OrdinalIgnoreCase);
 		var device = JsonDocument.Parse(message).RootElement.GetProperty("devices")[1];
 		Assert.Equal(["id", "name", "role", "pairedAt", "lastSeen"], device.EnumerateObject().Select(property => property.Name));
+	}
+
+	[Fact]
+	public async Task ManagementIsLoggedWithoutCodesOrTokens()
+	{
+		var server = StartServer();
+		using var owner = await PairOwner(server);
+		using var trace = await owner.Put("/api/v1/server/settings", new { logging = new { level = "trace" } });
+		trace.EnsureSuccessStatusCode();
+
+		using var created = await owner.Post("/api/v1/pairing-codes", new { role = "owner" });
+		var code = await created.Read<PairingCodeResponse>();
+		var laptop = await server.Pair(code.Code, "Laptop");
+		using var renamed = await owner.Patch($"/api/v1/devices/{laptop.DeviceId}", new { name = "Work laptop" });
+		using var revoked = await owner.Delete($"/api/v1/devices/{laptop.DeviceId}");
+
+		var information = server.Logs.Entries.Where(entry => entry.Level == LogLevel.Information).Select(entry => entry.Message).ToList();
+		Assert.Contains(information, message => message.Contains("pairing code", StringComparison.Ordinal) && message.Contains("Owner", StringComparison.Ordinal));
+		Assert.Contains(information, message => message.Contains("Work laptop", StringComparison.Ordinal) && message.Contains(laptop.DeviceId.ToString(), StringComparison.Ordinal));
+		Assert.Contains(information, message => message.Contains("revoked", StringComparison.Ordinal) && message.Contains("Work laptop", StringComparison.Ordinal));
+		foreach (var secret in new[] { code.Code, code.Code.Replace("-", "", StringComparison.Ordinal), laptop.Token })
+			Assert.DoesNotContain(server.Logs.Entries, entry => entry.Everything.Contains(secret, StringComparison.OrdinalIgnoreCase));
 	}
 
 	/// <summary>For what the server does on its own after a client has gone.</summary>
