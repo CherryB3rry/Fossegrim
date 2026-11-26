@@ -8,10 +8,14 @@ internal sealed class SqliteBotStore(Database database) : IBotStore
 	{
 		using var connection = database.Open();
 		return connection.ToList(
-			"SELECT id, server_address, nickname, channel FROM bots ORDER BY created_at, rowid",
+			"""
+			SELECT id, server_address, nickname, channel, should_connect, last_channel
+			FROM bots ORDER BY created_at, rowid
+			""",
 			row => new StoredBot(
 				row.GetGuid(0),
-				new BotSettings(row.GetString(1), row.GetString(2), row.IsDBNull(3) ? null : row.GetString(3))));
+				new BotSettings(row.GetString(1), row.GetString(2), row.IsDBNull(3) ? null : row.GetString(3)),
+				new BotRuntime(row.GetBoolean(4), row.IsDBNull(5) ? null : row.GetString(5))));
 	}
 
 	public void Add(StoredBot bot, DateTimeOffset createdAt)
@@ -19,25 +23,40 @@ internal sealed class SqliteBotStore(Database database) : IBotStore
 		using var connection = database.Open();
 		connection.Execute(
 			"""
-			INSERT INTO bots (id, server_address, nickname, channel, created_at)
-			VALUES ($id, $serverAddress, $nickname, $channel, $createdAt)
+			INSERT INTO bots (id, server_address, nickname, channel, should_connect, last_channel, created_at)
+			VALUES ($id, $serverAddress, $nickname, $channel, $shouldConnect, $lastChannel, $createdAt)
 			""",
-			[.. Columns(bot), ("$createdAt", createdAt.ToUnixTimeMilliseconds())]);
+			[Id(bot.Id), .. Columns(bot.Settings), .. Columns(bot.Runtime), ("$createdAt", createdAt.ToUnixTimeMilliseconds())]);
 	}
 
-	public void Save(StoredBot bot)
+	public void SaveSettings(Guid bot, BotSettings settings)
 	{
 		using var connection = database.Open();
 		connection.Execute(
 			"UPDATE bots SET server_address = $serverAddress, nickname = $nickname, channel = $channel WHERE id = $id",
-			Columns(bot));
+			[Id(bot), .. Columns(settings)]);
 	}
 
-	private static (string Name, object Value)[] Columns(StoredBot bot) =>
+	public void SaveRuntime(Guid bot, BotRuntime runtime)
+	{
+		using var connection = database.Open();
+		connection.Execute(
+			"UPDATE bots SET should_connect = $shouldConnect, last_channel = $lastChannel WHERE id = $id",
+			[Id(bot), .. Columns(runtime)]);
+	}
+
+	private static (string Name, object Value) Id(Guid bot) => ("$id", bot.ToString());
+
+	private static (string Name, object Value)[] Columns(BotSettings settings) =>
 	[
-		("$id", bot.Id.ToString()),
-		("$serverAddress", bot.Settings.ServerAddress),
-		("$nickname", bot.Settings.Nickname),
-		("$channel", (object?)bot.Settings.Channel ?? DBNull.Value),
+		("$serverAddress", settings.ServerAddress),
+		("$nickname", settings.Nickname),
+		("$channel", (object?)settings.Channel ?? DBNull.Value),
+	];
+
+	private static (string Name, object Value)[] Columns(BotRuntime runtime) =>
+	[
+		("$shouldConnect", runtime.ShouldConnect ? 1 : 0),
+		("$lastChannel", (object?)runtime.LastChannel ?? DBNull.Value),
 	];
 }

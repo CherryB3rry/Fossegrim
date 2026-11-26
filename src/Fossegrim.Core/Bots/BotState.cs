@@ -5,7 +5,8 @@ namespace Fossegrim.Core.Bots;
 public sealed record BotState(Guid Id, long Version, string Nickname, BotConnection Connection);
 
 /// <param name="Reason">Why the bot is in this state, when that is not obvious.</param>
-public sealed record BotConnection(ConnectionState State, string? Reason = null);
+/// <param name="ChannelProblem">Why the bot is not in the channel of its settings, when it could not join it on connecting.</param>
+public sealed record BotConnection(ConnectionState State, string? Reason = null, string? ChannelProblem = null);
 
 public enum ConnectionState
 {
@@ -13,6 +14,9 @@ public enum ConnectionState
 	Stopped,
 	Connecting,
 	Connected,
+
+	/// <summary>The bot waits a little before it tries to connect again.</summary>
+	Backoff,
 
 	/// <summary>The bot waits for someone to connect it again.</summary>
 	Failed,

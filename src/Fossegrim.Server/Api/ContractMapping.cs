@@ -31,13 +31,14 @@ internal static class ContractMapping
 		secret is null ? Contracts.SecretState.NotSet : Contracts.SecretState.Set;
 
 	private static Contracts.BotConnection ToContract(this Core.Bots.BotConnection connection) =>
-		new(connection.State.ToContract(), connection.Reason);
+		new(connection.State.ToContract(), connection.Reason, connection.ChannelProblem);
 
 	private static Contracts.ConnectionState ToContract(this Core.Bots.ConnectionState state) => state switch
 	{
 		Core.Bots.ConnectionState.Stopped => Contracts.ConnectionState.Stopped,
 		Core.Bots.ConnectionState.Connecting => Contracts.ConnectionState.Connecting,
 		Core.Bots.ConnectionState.Connected => Contracts.ConnectionState.Connected,
+		Core.Bots.ConnectionState.Backoff => Contracts.ConnectionState.Backoff,
 		Core.Bots.ConnectionState.Failed => Contracts.ConnectionState.Failed,
 		_ => throw new ArgumentOutOfRangeException(nameof(state), state, null),
 	};

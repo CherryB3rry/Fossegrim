@@ -21,10 +21,13 @@ internal abstract record BotMessage
 	public sealed record Configured(BotConfiguration Configuration, Configure Command) : BotMessage;
 
 	/// <summary>The attempt to connect was successful.</summary>
-	public sealed record Connected(ConnectionAttempt Attempt) : BotMessage;
+	public sealed record Connected(ConnectionAttempt Attempt, string? ChannelProblem) : BotMessage;
 
-	/// <summary>The connection could not be established or is gone.</summary>
-	public sealed record ConnectionEnded(ConnectionAttempt Attempt, string Reason) : BotMessage;
+	/// <summary>Something happened to the connection that nobody asked for, or it could not be established.</summary>
+	public sealed record ConnectionChanged(ConnectionAttempt Attempt, ConnectionEvent Change) : BotMessage;
+
+	/// <summary>It is time for the next attempt to connect.</summary>
+	public sealed record RetryDue(ConnectionAttempt Attempt) : BotMessage;
 
 	/// <summary>The message could not be handled.</summary>
 	public virtual void Fail(Exception exception) { }

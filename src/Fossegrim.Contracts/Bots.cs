@@ -22,7 +22,11 @@ public sealed record BotSummary(Guid Id, string Nickname, BotConnection Connecti
 public sealed record BotState(Guid Id, long Version, string Nickname, BotConnection Connection);
 
 /// <param name="Reason">Why the bot is in this state, when that is not obvious.</param>
-public sealed record BotConnection(ConnectionState State, string? Reason);
+/// <param name="ChannelProblem">
+/// Why the bot is not in the channel of its settings, when it could not join it on connecting. It stays where the
+/// server put it then, usually in the default channel. <c>null</c> when it joined the channel, or once someone moved it.
+/// </param>
+public sealed record BotConnection(ConnectionState State, string? Reason, string? ChannelProblem = null);
 
 [JsonConverter(typeof(JsonStringEnumConverter<ConnectionState>))]
 public enum ConnectionState
@@ -38,7 +42,11 @@ public enum ConnectionState
 	[JsonStringEnumMemberName("connected")]
 	Connected,
 
-	/// <summary>The connection failed or was lost, and the bot waits for someone to connect it again.</summary>
+	/// <summary>The connection failed or was lost, and the bot waits a little before it tries again.</summary>
+	[JsonStringEnumMemberName("backoff")]
+	Backoff,
+
+	/// <summary>The connection failed or was lost in a way that trying again cannot fix. The bot waits for someone to connect it again.</summary>
 	[JsonStringEnumMemberName("failed")]
 	Failed,
 }

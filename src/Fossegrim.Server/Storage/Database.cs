@@ -50,6 +50,10 @@ internal sealed class Database(DataDirectory directory)
 			created_at INTEGER NOT NULL
 		) STRICT;
 		""",
+		"""
+		ALTER TABLE bots ADD COLUMN should_connect INTEGER NOT NULL DEFAULT 0;
+		ALTER TABLE bots ADD COLUMN last_channel TEXT;
+		""",
 	];
 
 	// No pooling: the server and the pair command use the same file from two processes,

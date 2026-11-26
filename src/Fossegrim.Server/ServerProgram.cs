@@ -110,6 +110,7 @@ internal static class ServerProgram
 		services.AddSingleton<ListenAddress>();
 		services.AddSingleton<ServerCertificate>();
 		services.AddSingleton<IMachineAddress, MachineAddress>();
+		services.AddSingleton<IBotErrorReport, BotErrorLog>();
 		services.AddHostedService<BotHost>();
 		services.AddHostedService<PairingAnnouncement>();
 		services.AddSingleton<PairCommand>();

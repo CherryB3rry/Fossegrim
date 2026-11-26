@@ -8,6 +8,10 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <InternalsVisibleTo Include="Fossegrim.TeamSpeak.Tests"/>
+    </ItemGroup>
+
+    <ItemGroup>
         <ProjectReference Include="../Fossegrim.Core/Fossegrim.Core.csproj"/>
         <ProjectReference Include="../TSLib/TSLib.csproj"/>
     </ItemGroup>

@@ -17,30 +17,36 @@ internal sealed partial class TeamSpeakConnection(ILogger<TeamSpeakConnection> l
 
 	public event Action<ConnectionEvent>? ConnectionChanged;
 
-	public async Task ConnectAsync(ConnectionSettings settings, CancellationToken cancellationToken)
+	public async Task<string?> ConnectAsync(ConnectionSettings settings, CancellationToken cancellationToken)
 	{
 		if (session is not null)
 			throw new InvalidOperationException("The last connection was not closed.");
 
 		var identity = TeamSpeakIdentities.Read(settings.Identity)
-			?? throw new VoiceConnectionException("The identity of the bot is damaged.");
+			?? throw new VoiceConnectionException("The identity of the bot is damaged.", ConnectionFailure.InvalidIdentity);
 		var address = await ResolveAsync(settings.ServerAddress, cancellationToken)
 			?? throw new VoiceConnectionException("The server address could not be found.");
 
-		var opened = new TeamSpeakSession(OnLost);
+		var opened = new TeamSpeakSession(OnChanged);
 		try
 		{
-			await opened.ConnectAsync(
+			var channelProblem = await opened.ConnectAsync(
 				new ConnectionDataFull(
 					address.ToString(),
 					identity,
 					username: settings.Nickname,
 					serverPassword: ToPassword(settings.ServerPassword),
-					defaultChannel: settings.Channel,
+					defaultChannel: settings.LastChannel ?? settings.Channel,
 					defaultChannelPassword: ToPassword(settings.ChannelPassword)),
+				settings.Channel,
+				settings.ChannelPassword?.Reveal(),
+				settings.LastChannel,
 				cancellationToken);
 			session = opened;
 			LogConnected(settings.Nickname, address);
+			if (channelProblem is not null)
+				LogNotInChannel(channelProblem);
+			return channelProblem;
 		}
 		catch
 		{
@@ -59,10 +65,18 @@ internal sealed partial class TeamSpeakConnection(ILogger<TeamSpeakConnection> l
 	}
 
 	// Comes on the thread of the session.
-	private void OnLost(string reason)
+	private void OnChanged(ConnectionEvent change)
 	{
-		LogLost(reason);
-		ConnectionChanged?.Invoke(new ConnectionEvent.Lost(reason));
+		switch (change)
+		{
+		case ConnectionEvent.Lost(var failure, var reason):
+			LogLost(failure, reason);
+			break;
+		case ConnectionEvent.Moved(var channel):
+			LogMoved(channel);
+			break;
+		}
+		ConnectionChanged?.Invoke(change);
 	}
 
 	/// <summary>
@@ -87,8 +101,14 @@ internal sealed partial class TeamSpeakConnection(ILogger<TeamSpeakConnection> l
 	[LoggerMessage(LogLevel.Information, "{Nickname} is connected to {Address}")]
 	private partial void LogConnected(string nickname, IPEndPoint address);
 
-	[LoggerMessage(LogLevel.Warning, "Connection lost: {Reason}")]
-	private partial void LogLost(string reason);
+	[LoggerMessage(LogLevel.Warning, "Not in the channel of the settings: {Problem}")]
+	private partial void LogNotInChannel(string problem);
+
+	[LoggerMessage(LogLevel.Warning, "Connection lost ({Failure}): {Reason}")]
+	private partial void LogLost(ConnectionFailure failure, string reason);
+
+	[LoggerMessage(LogLevel.Information, "Moved to channel {Channel}")]
+	private partial void LogMoved(string channel);
 
 	[LoggerMessage(LogLevel.Warning, "The server address could not be resolved")]
 	private partial void LogResolveFailed(Exception exception);

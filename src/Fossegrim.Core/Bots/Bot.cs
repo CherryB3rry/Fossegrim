@@ -5,6 +5,7 @@ namespace Fossegrim.Core.Bots;
 /// <summary>
 /// One bot as an actor: its loop handles one message at a time, and nothing else changes the state of the bot.
 /// The loop never waits; slow work runs beside it and reports back with a message.
+/// The <see cref="BotManager"/> runs the loop and starts it again when it crashes.
 /// </summary>
 internal sealed class Bot
 {
@@ -12,14 +13,16 @@ internal sealed class Bot
 	private static readonly TimeSpan ReplyTimeout = TimeSpan.FromSeconds(5);
 	private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(30);
 	private static readonly TimeSpan DisconnectTimeout = TimeSpan.FromSeconds(5);
+	private static readonly TimeSpan FirstRetryDelay = TimeSpan.FromSeconds(1);
+	private static readonly TimeSpan LongestRetryDelay = TimeSpan.FromSeconds(60);
+	private static readonly TimeSpan StableConnection = TimeSpan.FromSeconds(60);
 
-	private readonly Action<BotConfiguration> store;
+	private readonly BotStorage storage;
 	private readonly IVoiceConnection voice;
 	private readonly TimeProvider time;
 	private readonly Channel<BotMessage> mailbox = Channel.CreateBounded<BotMessage>(
 		new BoundedChannelOptions(MailboxCapacity) { SingleReader = true });
 	private readonly CancellationTokenSource stopping = new();
-	private readonly Task loop;
 
 	// Written by the loop only. Everyone may read the current ones, because the objects never change.
 	private volatile BotState state;
@@ -28,8 +31,25 @@ internal sealed class Bot
 	// The last change of the configuration that was started, and the configuration it leads to. The next change waits for it.
 	private Task<BotConfiguration> configuring;
 
-	// The attempt the state is about; null when the bot is not connected and does not try to.
+	// The attempt the state is about, or the next one while the bot waits to try again.
+	// Null when the bot is not connected and does not try to.
 	private ConnectionAttempt? attempt;
+
+	// How long the bot waits before it tries again the next time.
+	private TimeSpan retryDelay = FirstRetryDelay;
+
+	// When the current connection was established, as a timestamp of the clock.
+	private long? connectedAt;
+
+	// Whether the bot is supposed to be connected, also after a restart of the server.
+	private bool shouldConnect;
+
+	// Where someone moved the bot to. The bot goes back there when it connects again by itself.
+	private string? lastChannel;
+
+	// What was last given to be stored of the two above, and the storing of it. The next one waits for it.
+	private BotRuntime storedRuntime;
+	private Task storingRuntime = Task.CompletedTask;
 
 	// The last thing that was started on the voice connection. It never fails, and the next thing waits for it.
 	private Task voiceWork = Task.CompletedTask;
@@ -37,18 +57,19 @@ internal sealed class Bot
 	// The attempt whose connection the voice connection currently raises events about.
 	private volatile ConnectionAttempt? openAttempt;
 
-	/// <param name="store">Stores a changed configuration. May take its time.</param>
-	public Bot(Guid id, BotConfiguration configuration, Action<BotConfiguration> store, IVoiceConnection voice, TimeProvider time)
+	/// <param name="runtime">What the bot was doing when the server stopped last.</param>
+	public Bot(Guid id, BotConfiguration configuration, BotRuntime runtime, BotStorage storage, IVoiceConnection voice,
+		TimeProvider time)
 	{
 		Id = id;
 		this.configuration = configuration;
-		this.store = store;
+		this.storage = storage;
 		this.voice = voice;
 		this.time = time;
 		configuring = Task.FromResult(configuration);
+		(shouldConnect, lastChannel) = storedRuntime = runtime;
 		state = new BotState(id, 1, configuration.Settings.Nickname, new BotConnection(ConnectionState.Stopped));
 		voice.ConnectionChanged += OnConnectionChanged;
-		loop = Task.Run(RunAsync);
 	}
 
 	public Guid Id { get; }
@@ -65,12 +86,11 @@ internal sealed class Bot
 	public Task<Result<BotConfiguration>> Configure(Func<BotConfiguration, BotConfiguration> change) =>
 		Ask(new BotMessage.Configure(change));
 
-	/// <summary>Leaves the server and ends the loop. The bot is of no use afterwards.</summary>
-	public async Task StopAsync()
+	/// <summary>Makes the loop leave the server and end. The bot is of no use afterwards.</summary>
+	public Task Stop()
 	{
 		mailbox.Writer.TryComplete();
-		await stopping.CancelAsync();
-		await loop;
+		return stopping.CancelAsync();
 	}
 
 	private async Task<Result<T>> Ask<T>(BotMessage.Command<T> command)
@@ -100,22 +120,48 @@ internal sealed class Bot
 		}
 	}
 
-	private async Task RunAsync()
+	/// <summary>
+	/// Handles messages until the bot is stopped. Throws when a message could not be handled; then it may be run again,
+	/// which goes on where the crash left the bot, as far as that is safe.
+	/// </summary>
+	/// <param name="failure">Why the bot fails instead of going on.</param>
+	public async Task RunAsync(string? failure)
 	{
+		// What a crash left of the connection.
+		if (attempt is not null)
+		{
+			attempt.Cancel();
+			attempt = null;
+			voiceWork = DisconnectAsync(voiceWork);
+		}
+		if (failure is not null)
+		{
+			shouldConnect = false;
+			EndConnection(new BotConnection(ConnectionState.Failed, failure));
+		}
+		else if (shouldConnect)
+			StartConnection();
+		StoreRuntime();
 		try
 		{
 			await foreach (var message in mailbox.Reader.ReadAllAsync(stopping.Token))
+			{
 				HandleSafely(message);
+				StoreRuntime();
+			}
 		}
 		catch (OperationCanceledException) when (stopping.IsCancellationRequested)
 		{
 			// Asked to stop.
 		}
+		// The bot is still supposed to be connected when the server starts again.
 		EndConnection(new BotConnection(ConnectionState.Stopped));
 		await voiceWork;
 		await configuring;
+		await storingRuntime;
 	}
 
+	/// <summary>Lets a caller that waits know of a crash.</summary>
 	private void HandleSafely(BotMessage message)
 	{
 		try
@@ -125,6 +171,7 @@ internal sealed class Bot
 		catch (Exception e)
 		{
 			message.Fail(e);
+			throw;
 		}
 	}
 
@@ -133,12 +180,18 @@ internal sealed class Bot
 		switch (message)
 		{
 		case BotMessage.Connect connect:
+			shouldConnect = true;
 			if (attempt is null)
+			{
+				retryDelay = FirstRetryDelay;
+				lastChannel = null;
 				StartConnection();
+			}
 			connect.Reply.SetResult(state);
 			break;
 
 		case BotMessage.Disconnect disconnect:
+			shouldConnect = false;
 			EndConnection(new BotConnection(ConnectionState.Stopped));
 			disconnect.Reply.SetResult(state);
 			break;
@@ -148,26 +201,84 @@ internal sealed class Bot
 			break;
 
 		case BotMessage.Configured(var changed, var command):
+			if (changed.Settings.Channel != configuration.Settings.Channel
+				|| changed.Settings.ServerAddress != configuration.Settings.ServerAddress)
+				lastChannel = null;
 			configuration = changed;
 			Change(state with { Nickname = changed.Settings.Nickname });
 			command.Reply.SetResult(changed);
 			break;
 
-		case BotMessage.Connected(var connected) when connected == attempt:
-			Change(state with { Connection = new BotConnection(ConnectionState.Connected) });
+		case BotMessage.Connected(var connected, var channelProblem) when connected == attempt:
+			connectedAt = time.GetTimestamp();
+			Change(state with { Connection = new BotConnection(ConnectionState.Connected, ChannelProblem: channelProblem) });
 			break;
 
-		case BotMessage.ConnectionEnded(var ended, var reason) when ended == attempt:
-			EndConnection(new BotConnection(ConnectionState.Failed, reason));
+		case BotMessage.ConnectionChanged(var changed, var change) when changed == attempt:
+			Handle(change);
+			break;
+
+		case BotMessage.RetryDue(var due) when due == attempt:
+			StartConnection(due);
 			break;
 		}
 	}
 
-	private void StartConnection()
+	private void Handle(ConnectionEvent change)
 	{
-		attempt = new ConnectionAttempt();
+		switch (change)
+		{
+		case ConnectionEvent.Lost(ConnectionFailure.Transient, var reason):
+			Retry(reason);
+			break;
+
+		case ConnectionEvent.Lost(_, var reason):
+			// Trying again cannot help.
+			shouldConnect = false;
+			EndConnection(new BotConnection(ConnectionState.Failed, reason));
+			break;
+
+		case ConnectionEvent.Moved(var channel):
+			lastChannel = channel;
+			Change(state with { Connection = state.Connection with { ChannelProblem = null } });
+			break;
+
+		default:
+			throw new ArgumentOutOfRangeException(nameof(change), change, "The voice connection reported something unknown.");
+		}
+	}
+
+	private void StartConnection(ConnectionAttempt? next = null)
+	{
+		attempt = next ?? new ConnectionAttempt();
 		Change(state with { Connection = new BotConnection(ConnectionState.Connecting) });
-		voiceWork = ConnectAsync(voiceWork, attempt, configuration);
+		voiceWork = ConnectAsync(voiceWork, attempt, configuration, lastChannel);
+	}
+
+	/// <summary>Closes what is left of the connection and tries again after a while.</summary>
+	private void Retry(string reason)
+	{
+		if (connectedAt is { } since && time.GetElapsedTime(since) >= StableConnection)
+			retryDelay = FirstRetryDelay;
+		EndConnection(new BotConnection(ConnectionState.Backoff, reason));
+		var next = attempt = new ConnectionAttempt();
+		// Started before anyone can see the new state, so that a clock that is moved on afterwards reaches it.
+		var delay = Task.Delay(retryDelay, time, next.Cancelled);
+		_ = RetryAsync(delay, next);
+		retryDelay = retryDelay * 2 < LongestRetryDelay ? retryDelay * 2 : LongestRetryDelay;
+	}
+
+	private async Task RetryAsync(Task delay, ConnectionAttempt next)
+	{
+		try
+		{
+			await delay;
+			await Post(new BotMessage.RetryDue(next));
+		}
+		catch (OperationCanceledException)
+		{
+			// The bot does not try any more.
+		}
 	}
 
 	/// <summary>Makes sure that nothing is left of the connection, whatever state it was in.</summary>
@@ -175,8 +286,9 @@ internal sealed class Bot
 	{
 		attempt?.Cancel();
 		attempt = null;
-		Change(state with { Connection = next });
+		connectedAt = null;
 		voiceWork = DisconnectAsync(voiceWork);
+		Change(state with { Connection = next });
 	}
 
 	/// <summary>The only place where the state changes.</summary>
@@ -192,7 +304,7 @@ internal sealed class Bot
 		try
 		{
 			var after = command.Change(before);
-			await Task.Run(() => store(after));
+			await Task.Run(() => storage.Configuration(after));
 			await Post(new BotMessage.Configured(after, command));
 			return after;
 		}
@@ -203,7 +315,22 @@ internal sealed class Bot
 		}
 	}
 
-	private async Task ConnectAsync(Task previous, ConnectionAttempt current, BotConfiguration target)
+	private void StoreRuntime()
+	{
+		var current = new BotRuntime(shouldConnect, lastChannel);
+		if (current == storedRuntime)
+			return;
+		storedRuntime = current;
+		storingRuntime = StoreRuntimeAsync(storingRuntime, current);
+	}
+
+	private async Task StoreRuntimeAsync(Task previous, BotRuntime runtime)
+	{
+		await previous;
+		await Task.Run(() => storage.Runtime(runtime));
+	}
+
+	private async Task ConnectAsync(Task previous, ConnectionAttempt current, BotConfiguration target, string? lastChannel)
 	{
 		await previous;
 		using var timeout = new CancellationTokenSource(ConnectTimeout, time);
@@ -212,27 +339,30 @@ internal sealed class Bot
 		{
 			var (settings, secrets) = target;
 			if (secrets.Identity is not { } identity)
-				throw new VoiceConnectionException("The bot has no identity.");
+				throw new VoiceConnectionException("The bot has no identity.", ConnectionFailure.InvalidIdentity);
 			openAttempt = current;
-			await voice.ConnectAsync(
+			var channelProblem = await voice.ConnectAsync(
 				new ConnectionSettings(settings.ServerAddress, settings.Nickname, settings.Channel,
-					identity, secrets.ServerPassword, secrets.ChannelPassword),
+					identity, secrets.ServerPassword, secrets.ChannelPassword, lastChannel),
 				cancellation.Token);
-			await Post(new BotMessage.Connected(current));
+			await Post(new BotMessage.Connected(current, channelProblem));
 		}
 		catch (VoiceConnectionException e)
 		{
-			await Post(new BotMessage.ConnectionEnded(current, e.Message));
+			await PostLost(current, e.Failure, e.Message);
 		}
 		catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
 		{
-			await Post(new BotMessage.ConnectionEnded(current, "The server did not answer in time."));
+			await PostLost(current, ConnectionFailure.Transient, "The server did not answer in time.");
 		}
 		catch (Exception e)
 		{
-			await Post(new BotMessage.ConnectionEnded(current, $"Unexpected error ({e.GetType().Name})."));
+			await PostLost(current, ConnectionFailure.Transient, $"Unexpected error ({e.GetType().Name}).");
 		}
 	}
+
+	private Task PostLost(ConnectionAttempt attempt, ConnectionFailure failure, string reason) =>
+		Post(new BotMessage.ConnectionChanged(attempt, new ConnectionEvent.Lost(failure, reason)));
 
 	private async Task DisconnectAsync(Task previous)
 	{
@@ -250,7 +380,7 @@ internal sealed class Bot
 
 	private void OnConnectionChanged(ConnectionEvent change)
 	{
-		if (openAttempt is { } current && change is ConnectionEvent.Lost(var reason))
-			_ = Post(new BotMessage.ConnectionEnded(current, reason));
+		if (openAttempt is { } current)
+			_ = Post(new BotMessage.ConnectionChanged(current, change));
 	}
 }

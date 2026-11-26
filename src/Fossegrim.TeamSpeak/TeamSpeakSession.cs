@@ -13,54 +13,88 @@ internal sealed class TeamSpeakSession
 	private readonly DedicatedTaskScheduler scheduler = new(Id.Null);
 	private readonly TsFullClient client;
 	private readonly TaskCompletionSource entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
-	private readonly TaskCompletionSource<string> ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
-	private readonly Action<string> lost;
+	private readonly TaskCompletionSource channelsKnown = new(TaskCreationOptions.RunContinuationsAsynchronously);
+	private readonly TaskCompletionSource<ConnectionEvent.Lost> ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
+	private readonly Action<ConnectionEvent> changed;
 
 	private readonly Lock gate = new();
 
 	// From being connected until being closed. Guarded by the gate.
-	private bool reportsLoss;
+	private bool reportsChanges;
 
-	/// <param name="lost">Called with the reason when an established connection ends by itself.</param>
-	public TeamSpeakSession(Action<string> lost)
+	// What the server said when it made the bot leave. Used on the thread of the session only.
+	private TeamSpeakFailures.Departure? departure;
+
+	/// <param name="changed">Called when an established connection ends by itself, or when someone moves the bot.</param>
+	public TeamSpeakSession(Action<ConnectionEvent> changed)
 	{
-		this.lost = lost;
+		this.changed = changed;
 		client = new TsFullClient(scheduler);
-		client.OnDisconnected += (_, e) => OnEnded(ReasonFor(e));
+		// Comes before the client handles its own leaving and raises OnDisconnected.
+		client.OnClientLeftView += (_, views) =>
+		{
+			foreach (var view in views.Where(view => view.ClientId == client.ClientId))
+				departure = new TeamSpeakFailures.Departure(view.InvokerName, view.ReasonMessage);
+		};
+		client.OnDisconnected += (_, e) => OnEnded(TeamSpeakFailures.Ended(e, departure));
 		// The server announces the own client last, when it is in its channel.
 		client.OnEachClientEnterView += (_, e) =>
 		{
 			if (e.ClientId == client.ClientId)
 				entered.TrySetResult();
 		};
+		// The list of channels may come later than that.
+		client.OnChannelListFinished += (_, _) => channelsKnown.TrySetResult();
+		client.OnEachClientMoved += (_, e) =>
+		{
+			if (e.ClientId == client.ClientId)
+				OnChanged(new ConnectionEvent.Moved(ChannelPath.Of(e.TargetChannelId.Value)));
+		};
 	}
 
+	/// <param name="channel">The channel to join when the bot is not in the one it connected to.</param>
+	/// <param name="returnTo">The channel the data connect to, if it is not <paramref name="channel"/>.</param>
+	/// <returns>Why the bot is neither in <paramref name="returnTo"/> nor in <paramref name="channel"/>.</returns>
 	/// <exception cref="VoiceConnectionException">The server refused the connection or is gone.</exception>
-	public async Task ConnectAsync(ConnectionDataFull data, CancellationToken cancellationToken)
+	public async Task<string?> ConnectAsync(ConnectionDataFull data, string? channel, string? channelPassword,
+		string? returnTo, CancellationToken cancellationToken)
 	{
 		_ = scheduler.InvokeAsync(() => StartAsync(data));
-		await Task.WhenAny(entered.Task, ended.Task).WaitAsync(cancellationToken);
-		lock (gate)
+		await Task.WhenAny(Task.WhenAll(entered.Task, channelsKnown.Task), ended.Task).WaitAsync(cancellationToken);
+		if (!ended.Task.IsCompleted)
 		{
-			if (!ended.Task.IsCompleted)
+			var channelProblem = await scheduler.InvokeAsync(() => JoinAsync(channel, channelPassword, returnTo))
+				.WaitAsync(cancellationToken);
+			lock (gate)
 			{
-				reportsLoss = true;
-				return;
+				if (!ended.Task.IsCompleted)
+				{
+					reportsChanges = true;
+					return channelProblem;
+				}
 			}
 		}
-		throw new VoiceConnectionException(await ended.Task);
+		var lost = await ended.Task;
+		throw new VoiceConnectionException(lost.Reason, lost.Failure);
 	}
 
-	/// <summary>Leaves the server and frees everything. Cancelling means not to wait for the server.</summary>
+	/// <summary>Leaves the server and frees everything. Cancelling means not to wait for the server. Never throws.</summary>
 	public async Task CloseAsync(CancellationToken cancellationToken)
 	{
 		lock (gate)
-			reportsLoss = false;
+			reportsChanges = false;
 		await scheduler.InvokeAsync(() => client.Disconnect())
 			.WaitAsync(cancellationToken)
 			.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
 		client.Dispose();
-		scheduler.Dispose();
+		try
+		{
+			scheduler.Dispose();
+		}
+		catch (ObjectDisposedException)
+		{
+			// Seen now and then after the server refused the connection: the thread of the scheduler had ended already.
+		}
 	}
 
 	/// <summary>
@@ -72,35 +106,53 @@ internal sealed class TeamSpeakSession
 		try
 		{
 			if (!(await client.Connect(data)).GetOk(out var error))
-				OnEnded(TextOf(error));
+				OnEnded(TeamSpeakFailures.Refused(error));
 		}
 		catch (Exception e)
 		{
-			OnEnded($"Unexpected error ({e.GetType().Name}).");
+			OnEnded(new ConnectionEvent.Lost(ConnectionFailure.Transient, $"Unexpected error ({e.GetType().Name})."));
 		}
 	}
 
-	private void OnEnded(string reason)
+	/// <summary>
+	/// The server puts a client that cannot join the channel it connects to into the default channel, without an error.
+	/// Moving it there tells why.
+	/// </summary>
+	private async Task<string?> JoinAsync(string? channel, string? channelPassword, string? returnTo)
+	{
+		var channels = client.Book.Channels.Values
+			.Select(found => new ChannelPath.Channel(found.Id.Value, found.Parent.Value, found.Name))
+			.ToList();
+		var current = client.Book.OwnChannel?.Id.Value;
+		if (returnTo is not null && ChannelPath.Find(channels, returnTo) is { } returned && returned == current)
+			return null;
+		if (channel is null)
+			return null;
+		if (ChannelPath.Find(channels, channel) is not { } wanted)
+			return "The channel does not exist.";
+		if (wanted == current)
+			return null;
+		var moved = await client.ClientMove(client.ClientId, new ChannelId(wanted), channelPassword);
+		return moved.GetOk(out var error) ? null : $"The channel cannot be joined: {TeamSpeakFailures.TextOf(error)}.";
+	}
+
+	private void OnEnded(ConnectionEvent.Lost lost)
 	{
 		lock (gate)
 		{
-			if (!ended.TrySetResult(reason) || !reportsLoss)
+			if (!ended.TrySetResult(lost) || !reportsChanges)
 				return;
 		}
-		lost(reason);
+		changed(lost);
 	}
 
-	private static string ReasonFor(DisconnectEventArgs e) => e switch
+	private void OnChanged(ConnectionEvent change)
 	{
-		{ Error: { } error } => TextOf(error),
-		{ ExitReason: Reason.Timeout } => "The server does not answer.",
-		{ ExitReason: Reason.SocketError } => "The server cannot be reached.",
-		{ ExitReason: Reason.KickedFromServer } => "The bot was kicked from the server.",
-		{ ExitReason: Reason.Banned } => "The bot was banned from the server.",
-		{ ExitReason: Reason.ServerStopped or Reason.ServerShutdown } => "The server was stopped.",
-		_ => "The server closed the connection.",
-	};
-
-	private static string TextOf(CommandError error) =>
-		string.IsNullOrEmpty(error.ExtraMessage) ? error.Message : $"{error.Message} ({error.ExtraMessage})";
+		lock (gate)
+		{
+			if (!reportsChanges)
+				return;
+		}
+		changed(change);
+	}
 }

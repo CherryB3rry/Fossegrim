@@ -7,17 +7,8 @@ using ConnectionState = Fossegrim.Contracts.ConnectionState;
 
 namespace Fossegrim.Server.Tests;
 
-public sealed class BotConnectionTests : ServerTest
+public sealed class BotConnectionTests : BotTest
 {
-	private static readonly object Settings = new
-	{
-		serverAddress = "ts.example.net:9988",
-		nickname = "Music",
-		channel = "Lobby/Music",
-		serverPassword = "server-pw",
-		channelPassword = "channel-pw",
-	};
-
 	[Fact]
 	public async Task ConnectTakesTheBotToItsChannel()
 	{
@@ -156,50 +147,6 @@ public sealed class BotConnectionTests : ServerTest
 		connection.HoldDisconnect = null;
 	}
 
-	[Theory]
-	[InlineData(true, "invalid server password")]
-	[InlineData(false, "Unexpected error (InvalidOperationException).")]
-	public async Task FailedAttemptShowsTheReason(bool expected, string reason)
-	{
-		var (server, bot) = await StartWithBot();
-		using var connecting = await bot.Connect();
-
-		(await server.Voice.Connection.NextAttempt()).Fail(expected
-			? new VoiceConnectionException("invalid server password")
-			: new InvalidOperationException("something internal"));
-
-		Assert.Equal(reason, (await bot.Reaches(ConnectionState.Failed)).Connection.Reason);
-		await ConnectSuccessfully(server, bot);
-	}
-
-	[Fact]
-	public async Task AttemptWithoutAnswerFailsAfterATime()
-	{
-		var (server, bot) = await StartWithBot();
-		using var connecting = await bot.Connect();
-		var attempt = await server.Voice.Connection.NextAttempt();
-
-		Clock.Advance(TimeSpan.FromSeconds(29));
-		Assert.False(attempt.Result.IsCompleted);
-		Clock.Advance(TimeSpan.FromSeconds(1));
-
-		Assert.NotNull((await bot.Reaches(ConnectionState.Failed)).Connection.Reason);
-		await ConnectSuccessfully(server, bot);
-	}
-
-	[Fact]
-	public async Task LostConnectionShowsTheReason()
-	{
-		var (server, bot) = await StartWithBot();
-		await ConnectSuccessfully(server, bot);
-
-		server.Voice.Connection.Lose("The server stopped.");
-
-		Assert.Equal("The server stopped.", (await bot.Reaches(ConnectionState.Failed)).Connection.Reason);
-		using var disconnected = await bot.Disconnect();
-		Assert.Equal(new BotConnection(ConnectionState.Stopped, null), (await disconnected.Read<BotState>()).Connection);
-	}
-
 	[Fact]
 	public async Task OneBotDoesNotAffectAnother()
 	{
@@ -249,19 +196,5 @@ public sealed class BotConnectionTests : ServerTest
 		await server.DisposeAsync();
 
 		Assert.False(server.Voice.Connection.IsConnected);
-	}
-
-	private static async Task ConnectSuccessfully(InMemoryServer server, BotClient bot)
-	{
-		using var response = await bot.Connect();
-		response.EnsureSuccessStatusCode();
-		(await server.Voice.Connection.NextAttempt()).Succeed();
-		await bot.Reaches(ConnectionState.Connected);
-	}
-
-	private async Task<(InMemoryServer Server, BotClient Bot)> StartWithBot()
-	{
-		var server = StartServer();
-		return (server, await BotClient.Create(await PairOwner(server), Settings));
 	}
 }

@@ -2,14 +2,19 @@ using System.Collections.Immutable;
 
 namespace Fossegrim.Core.Bots;
 
-/// <summary>Creates the bots and holds them until the server stops.</summary>
+/// <summary>Creates the bots, runs them until the server stops, and starts a bot again when it crashes.</summary>
 public sealed class BotManager(
 	IBotStore store,
 	IBotSecretStore secretStore,
 	IVoiceConnectionFactory voiceConnections,
+	IBotErrorReport errors,
 	TimeProvider time)
 {
+	private const int CrashLimit = 5;
+	private static readonly TimeSpan CrashWindow = TimeSpan.FromMinutes(5);
+
 	private ImmutableList<Bot> bots = [];
+	private ImmutableList<Task> loops = [];
 
 	/// <summary>Oldest first.</summary>
 	internal IReadOnlyList<Bot> All => bots;
@@ -17,13 +22,16 @@ public sealed class BotManager(
 	/// <summary>Brings back the bots of earlier runs. Called once, before anything else.</summary>
 	public void Start()
 	{
-		foreach (var (id, settings) in store.LoadAll())
-			Add(id, new BotConfiguration(settings, secretStore.Load(id)));
+		foreach (var (id, settings, runtime) in store.LoadAll())
+			Add(id, new BotConfiguration(settings, secretStore.Load(id)), runtime);
 	}
 
 	/// <summary>Takes all bots off their servers.</summary>
-	public Task StopAsync(CancellationToken cancellationToken) =>
-		Task.WhenAll(bots.Select(bot => bot.StopAsync())).WaitAsync(cancellationToken);
+	public async Task StopAsync(CancellationToken cancellationToken)
+	{
+		await Task.WhenAll(bots.Select(bot => bot.Stop()));
+		await Task.WhenAll(loops).WaitAsync(cancellationToken);
+	}
 
 	internal Bot? Find(Guid id) => bots.Find(bot => bot.Id == id);
 
@@ -31,20 +39,70 @@ public sealed class BotManager(
 	{
 		var id = Guid.NewGuid();
 		secretStore.Save(id, configuration.Secrets);
-		store.Add(new StoredBot(id, configuration.Settings), time.GetUtcNow());
-		return Add(id, configuration);
+		store.Add(new StoredBot(id, configuration.Settings, BotRuntime.Stopped), time.GetUtcNow());
+		return Add(id, configuration, BotRuntime.Stopped);
 	}
 
-	private Bot Add(Guid id, BotConfiguration configuration)
+	private Bot Add(Guid id, BotConfiguration configuration, BotRuntime runtime)
 	{
-		var bot = new Bot(id, configuration, changed => Save(id, changed), voiceConnections.Create(), time);
+		var bot = new Bot(
+			id,
+			configuration,
+			runtime,
+			new BotStorage(changed => Save(id, changed), current => SaveRuntime(id, current)),
+			voiceConnections.Create(),
+			time);
 		ImmutableInterlocked.Update(ref bots, all => all.Add(bot));
+		var loop = Task.Run(() => Supervise(bot));
+		ImmutableInterlocked.Update(ref loops, all => all.Add(loop));
 		return bot;
+	}
+
+	/// <summary>Runs the bot and starts it again after a crash. A bot that crashes too often fails instead.</summary>
+	private async Task Supervise(Bot bot)
+	{
+		var crashes = new Queue<DateTimeOffset>();
+		string? failure = null;
+		while (true)
+		{
+			try
+			{
+				await bot.RunAsync(failure);
+				return;
+			}
+			catch (Exception e)
+			{
+				errors.Crashed(bot.Id, e);
+				var now = time.GetUtcNow();
+				crashes.Enqueue(now);
+				while (now - crashes.Peek() >= CrashWindow)
+					crashes.Dequeue();
+				failure = null;
+				if (crashes.Count >= CrashLimit)
+				{
+					// Once someone connects the failed bot again, it may crash as often as a new one.
+					crashes.Clear();
+					failure = $"The bot crashed {CrashLimit} times in {CrashWindow.TotalMinutes:0} minutes.";
+				}
+			}
+		}
 	}
 
 	private void Save(Guid id, BotConfiguration configuration)
 	{
 		secretStore.Save(id, configuration.Secrets);
-		store.Save(new StoredBot(id, configuration.Settings));
+		store.SaveSettings(id, configuration.Settings);
+	}
+
+	private void SaveRuntime(Guid id, BotRuntime runtime)
+	{
+		try
+		{
+			store.SaveRuntime(id, runtime);
+		}
+		catch (Exception e)
+		{
+			errors.RuntimeNotStored(id, e);
+		}
 	}
 }

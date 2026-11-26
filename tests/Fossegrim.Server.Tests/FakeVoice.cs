@@ -26,6 +26,8 @@ internal sealed class FakeVoice : IVoiceConnectionFactory
 /// <summary>The test decides what happens to every attempt to connect.</summary>
 internal sealed class FakeVoiceConnection : IVoiceConnection
 {
+	private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
+
 	private readonly Channel<FakeConnectAttempt> attempts = Channel.CreateUnbounded<FakeConnectAttempt>();
 	private readonly TaskCompletionSource disconnectHeld = new(TaskCreationOptions.RunContinuationsAsynchronously);
 	private readonly Channel<bool> departures = Channel.CreateUnbounded<bool>();
@@ -47,24 +49,33 @@ internal sealed class FakeVoiceConnection : IVoiceConnection
 	public ManualResetEventSlim? BlockConnect { get; set; }
 
 	/// <summary>The next attempt to connect, as soon as there is one.</summary>
-	public ValueTask<FakeConnectAttempt> NextAttempt() => attempts.Reader.ReadAsync(TestContext.Current.CancellationToken);
+	public async Task<FakeConnectAttempt> NextAttempt() =>
+		await attempts.Reader.ReadAsync(TestContext.Current.CancellationToken).AsTask().WaitAsync(Patience);
 
 	/// <summary>Completes when the bot has left the server after it was told to.</summary>
-	public async Task Left() => await departures.Reader.ReadAsync(TestContext.Current.CancellationToken);
+	public async Task Left() =>
+		await departures.Reader.ReadAsync(TestContext.Current.CancellationToken).AsTask().WaitAsync(Patience);
 
-	public void Lose(string reason)
+	public void Lose(string reason, ConnectionFailure failure = ConnectionFailure.Transient)
 	{
 		IsConnected = false;
-		ConnectionChanged?.Invoke(new ConnectionEvent.Lost(reason));
+		ConnectionChanged?.Invoke(new ConnectionEvent.Lost(failure, reason));
 	}
 
-	public async Task ConnectAsync(ConnectionSettings settings, CancellationToken cancellationToken)
+	/// <summary>Raises an event that no bot can handle, which makes the bot crash.</summary>
+	public void Crash() => ConnectionChanged?.Invoke(null!);
+
+	/// <summary>Someone moves the bot to another channel.</summary>
+	public void Move(string channel) => ConnectionChanged?.Invoke(new ConnectionEvent.Moved(channel));
+
+	public async Task<string?> ConnectAsync(ConnectionSettings settings, CancellationToken cancellationToken)
 	{
 		var attempt = new FakeConnectAttempt(settings, cancellationToken);
 		attempts.Writer.TryWrite(attempt);
 		BlockConnect?.Wait(CancellationToken.None);
-		await attempt.Result;
+		var channelProblem = await attempt.Result;
 		IsConnected = true;
+		return channelProblem;
 	}
 
 	public async Task DisconnectAsync(CancellationToken cancellationToken)
@@ -82,13 +93,14 @@ internal sealed class FakeVoiceConnection : IVoiceConnection
 
 internal sealed class FakeConnectAttempt(ConnectionSettings settings, CancellationToken cancellation)
 {
-	private readonly TaskCompletionSource result = new(TaskCreationOptions.RunContinuationsAsynchronously);
+	private readonly TaskCompletionSource<string?> result = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
 	public ConnectionSettings Settings => settings;
 
-	public Task Result => result.Task.WaitAsync(cancellation);
+	public Task<string?> Result => result.Task.WaitAsync(cancellation);
 
-	public void Succeed() => result.TrySetResult();
+	/// <param name="channelProblem">Why the bot is not in the channel of the settings.</param>
+	public void Succeed(string? channelProblem = null) => result.TrySetResult(channelProblem);
 
 	public void Fail(Exception exception) => result.TrySetException(exception);
 }

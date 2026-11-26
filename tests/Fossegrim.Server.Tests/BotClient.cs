@@ -19,6 +19,10 @@ internal sealed class BotClient(HttpClient client, Guid id)
 	/// <summary>The same bot, seen by another client.</summary>
 	public BotClient As(HttpClient other) => new(other, id);
 
+	/// <summary>The same bot with the same token, on another server that uses the same data directory.</summary>
+	public BotClient On(InMemoryServer server) =>
+		new(server.CreateClientWithToken(client.DefaultRequestHeaders.Authorization!.Parameter!), id);
+
 	public Task<BotState> State() => client.Get<BotState>($"{Path}/state");
 
 	public Task<HttpResponseMessage> Connect() => client.Post($"{Path}/connect");
@@ -28,16 +32,20 @@ internal sealed class BotClient(HttpClient client, Guid id)
 	public Task<HttpResponseMessage> Put(string path, object body) => client.Put($"{Path}/{path}", body);
 
 	/// <summary>Waits until the bot has reacted to something that happened outside of the API.</summary>
-	public async Task<BotState> Reaches(ConnectionState expected)
+	public Task<BotState> Reaches(ConnectionState expected) =>
+		Has(state => state.Connection.State == expected, $"in state {expected}");
+
+	/// <inheritdoc cref="Reaches"/>
+	public async Task<BotState> Has(Func<BotState, bool> condition, string description = "as expected")
 	{
 		using var patience = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
 		patience.CancelAfter(Patience);
 		while (true)
 		{
 			var state = await State();
-			if (state.Connection.State == expected)
+			if (condition(state))
 				return state;
-			Assert.False(patience.IsCancellationRequested, $"The bot is {state.Connection} instead of {expected}");
+			Assert.False(patience.IsCancellationRequested, $"The bot is {state.Connection} instead of {description}");
 			await Task.Delay(5, TestContext.Current.CancellationToken);
 		}
 	}

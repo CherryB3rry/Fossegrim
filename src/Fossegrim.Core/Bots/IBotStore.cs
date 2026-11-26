@@ -8,7 +8,17 @@ public interface IBotStore
 
 	void Add(StoredBot bot, DateTimeOffset createdAt);
 
-	void Save(StoredBot bot);
+	void SaveSettings(Guid bot, BotSettings settings);
+
+	void SaveRuntime(Guid bot, BotRuntime runtime);
 }
 
-public sealed record StoredBot(Guid Id, BotSettings Settings);
+public sealed record StoredBot(Guid Id, BotSettings Settings, BotRuntime Runtime);
+
+/// <summary>What a bot was doing, so that it can go on with it after a restart of the server.</summary>
+/// <param name="ShouldConnect">Whether the bot is supposed to be connected.</param>
+/// <param name="LastChannel">The channel someone moved the bot to, see <see cref="ConnectionSettings.LastChannel"/>.</param>
+public sealed record BotRuntime(bool ShouldConnect, string? LastChannel)
+{
+	public static BotRuntime Stopped { get; } = new(false, null);
+}
