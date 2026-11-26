@@ -23,6 +23,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\..\src\Fossegrim.Server\Fossegrim.Server.csproj"/>
+        <ProjectReference Include="..\TSLib.Testing\TSLib.Testing.csproj"/>
     </ItemGroup>
 
 </Project>

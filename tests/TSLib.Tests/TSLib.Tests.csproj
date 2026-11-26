@@ -21,6 +21,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\..\src\TSLib\TSLib.csproj"/>
+        <ProjectReference Include="..\TSLib.Testing\TSLib.Testing.csproj"/>
     </ItemGroup>
 
 </Project>

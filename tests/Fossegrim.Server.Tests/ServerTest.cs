@@ -14,9 +14,9 @@ public abstract class ServerTest : IDisposable
 
 	private protected FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 11, 25, 12, 0, 0, TimeSpan.Zero));
 
-	private protected InMemoryServer StartServer(string? listen = null, string? publicAddress = null)
+	private protected InMemoryServer StartServer(string? listen = null, string? publicAddress = null, bool realVoice = false)
 	{
-		var server = new InMemoryServer(DataDirectory, Clock) { Listen = listen, PublicAddress = publicAddress };
+		var server = new InMemoryServer(DataDirectory, Clock) { Listen = listen, PublicAddress = publicAddress, RealVoice = realVoice };
 		servers.Add(server);
 		server.StartServer();
 		return server;

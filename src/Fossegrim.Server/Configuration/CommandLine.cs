@@ -81,7 +81,7 @@ internal sealed record CommandLine(ServerCommand Command, DeviceRole PairRole, s
 	}
 
 	/// <summary>
-	/// A setting in a section of .NET's configuration, for example <c>--Logging:LogLevel:Default=Debug</c>,
+	/// A setting in a section of .NET's configuration, for example <c>--Logging:Console:FormatterName=systemd</c>,
 	/// or one that the in-memory host of the tests passes to the program.
 	/// </summary>
 	private static bool IsDotNetSetting(string name) =>

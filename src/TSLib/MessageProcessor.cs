@@ -11,6 +11,7 @@ using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using TSLib.Commands;
 using TSLib.Helper;
 using TSLib.Messages;
 
@@ -40,7 +41,7 @@ internal abstract class BaseMessageProcessor(Func<string, NotificationType> find
 		if (hasEqual || (ntfyType = findTypeOfNotification(notifyname)) == NotificationType.Unknown)
 		{
 			if (!hasEqual)
-				Log.LogDebug("Maybe unknown notification: {0}", notifyname);
+				Log.LogDebug("Maybe unknown notification: {0}", CommandLogText.NameOf(notifyname));
 			cmdLineBuffer = message;
 			return null;
 		}
@@ -53,7 +54,7 @@ internal abstract class BaseMessageProcessor(Func<string, NotificationType> find
 			var notification = Deserializer.GenerateNotification(lineDataPart, ntfyType);
 			if (notification is null)
 			{
-				Log.LogWarning("Got unparsable message. ({0})", msgSpan.NewUtf8String());
+				Log.LogWarning("Got unparsable message. ({0})", CommandLogText.Of(msgSpan));
 				return null;
 			}
 

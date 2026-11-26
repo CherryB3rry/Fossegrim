@@ -10,7 +10,9 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
+using TSLib.Testing;
 
 namespace Fossegrim.Server.Tests;
 
@@ -28,6 +30,12 @@ internal sealed partial class InMemoryServer(string dataDirectory, FakeTimeProvi
 	public string? Listen { get; init; }
 
 	public string? PublicAddress { get; init; }
+
+	/// <summary>Whether the bots connect through the real TeamSpeak adapter instead of <see cref="Voice"/>.</summary>
+	public bool RealVoice { get; init; }
+
+	/// <summary>Everything the server logged, with every value each entry carries.</summary>
+	public RecordingLoggerProvider Logs { get; } = new();
 
 	/// <summary>Everything the server printed to the console.</summary>
 	public string Output => output.ToString();
@@ -101,7 +109,9 @@ internal sealed partial class InMemoryServer(string dataDirectory, FakeTimeProvi
 		builder.ConfigureTestServices(services =>
 		{
 			services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock));
-			services.Replace(ServiceDescriptor.Singleton<IVoiceConnectionFactory>(Voice));
+			if (!RealVoice)
+				services.Replace(ServiceDescriptor.Singleton<IVoiceConnectionFactory>(Voice));
+			services.AddSingleton<ILoggerProvider>(Logs);
 			services.Replace(ServiceDescriptor.Singleton(new ConsoleOutput(output)));
 			services.Replace(ServiceDescriptor.Singleton<IMachineAddress>(new FakeMachineAddress()));
 		});

@@ -108,10 +108,7 @@ internal struct Packet<TDir>
 		return $"Type: {PacketType}\tFlags: [ " +
 			$"{(FragmentedFlag ? "F" : "_")} {(NewProtocolFlag ? "N" : "_")} " +
 			$"{(CompressedFlag ? "C" : "_")} {(UnencryptedFlag ? "U" : "_")} ]\t" +
-			$"Id: {PacketId}\n" +
-			$"  MAC: { (Raw is null ? string.Empty : DebugUtil.DebugToHex(Raw.AsSpan(0, 8))) }\t" +
-			$"  Header: { DebugUtil.DebugToHex(Header) }\n" +
-			$"  Data: { DebugUtil.DebugToHex(Data) }";
+			$"Id: {PacketId}\tSize: {Data?.Length ?? 0}";
 	}
 
 	public void BuildHeader() => BuildHeader(Header);

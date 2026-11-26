@@ -8,13 +8,16 @@ internal sealed class SqliteServerSettingsStore(Database database) : IServerSett
 	{
 		using var connection = database.Open();
 		return connection.SingleOrDefault(
-			"SELECT network_access FROM server_settings",
-			row => new ServerSettings(row.GetBoolean(0)))!;
+			"SELECT network_access, log_level FROM server_settings",
+			row => new ServerSettings(row.GetBoolean(0), Enum.Parse<Core.Settings.ServerLogLevel>(row.GetString(1))))!;
 	}
 
 	public void Save(ServerSettings settings)
 	{
 		using var connection = database.Open();
-		connection.Execute("UPDATE server_settings SET network_access = $networkAccess", ("$networkAccess", settings.NetworkAccess));
+		connection.Execute(
+			"UPDATE server_settings SET network_access = $networkAccess, log_level = $logLevel",
+			("$networkAccess", settings.NetworkAccess),
+			("$logLevel", settings.LogLevel.ToString()));
 	}
 }

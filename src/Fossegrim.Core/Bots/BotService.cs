@@ -6,6 +6,13 @@ public sealed class BotService(BotManager manager, IVoiceIdentities identities)
 	public Result<IReadOnlyList<BotState>> List(Requester by) =>
 		Allows(by, RequesterRole.Operator) ? manager.All.Select(bot => bot.State).ToList() : Refusal.Forbidden;
 
+	/// <summary>Anyone may know it, since it says nothing about any of the bots.</summary>
+	public BotCount Count()
+	{
+		var states = manager.All.Select(bot => bot.State.Connection.State).ToList();
+		return new BotCount(states.Count, states.Count(state => state == ConnectionState.Connected));
+	}
+
 	/// <summary>Creates a bot with a new identity. It is not connected yet.</summary>
 	public Result<BotState> Create(BotSettings settings, PasswordChanges passwords, Requester by)
 	{

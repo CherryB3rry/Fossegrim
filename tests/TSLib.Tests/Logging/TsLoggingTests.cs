@@ -2,13 +2,15 @@ using Microsoft.Extensions.Logging;
 using TSLib.Helper;
 using TSLib.Messages;
 using TSLib.Scheduler;
+using TSLib.Testing;
 
 namespace TSLib.Tests.Logging;
 
 using LogLevel = Microsoft.Extensions.Logging.LogLevel;
 
-// TsLogging.LoggerFactory is process-wide. Tests in one class run one after another,
-// so keep every test that installs a factory in this class.
+// TsLogging.LoggerFactory is process-wide. Tests in one collection run one after another,
+// so keep every test that installs a factory in this collection.
+[Collection(nameof(TsLogging))]
 public sealed class TsLoggingTests : IDisposable
 {
 	private readonly RecordingLoggerProvider recorder = new();

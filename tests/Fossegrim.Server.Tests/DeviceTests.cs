@@ -122,7 +122,7 @@ public sealed class DeviceTests : ServerTest
 		var pairedAt = Clock.GetUtcNow();
 		first.Dispose();
 		// The schema of the version that did not keep "last seen" yet.
-		Sql("ALTER TABLE devices DROP COLUMN last_seen; PRAGMA user_version = 3;");
+		Sql("ALTER TABLE devices DROP COLUMN last_seen; PRAGMA user_version = 4;");
 		Clock.Advance(TimeSpan.FromMinutes(1));
 
 		var server = StartServer();

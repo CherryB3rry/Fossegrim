@@ -25,6 +25,28 @@ internal static class ContractMapping
 	public static Contracts.PairedDevice ToContract(this Core.Devices.Device device) =>
 		new(device.Id, device.Name, device.Role.ToContract(), device.CreatedAt, device.LastSeen);
 
+	public static Contracts.ServerLogLevel ToContract(this Core.Settings.ServerLogLevel level) => level switch
+	{
+		Core.Settings.ServerLogLevel.Trace => Contracts.ServerLogLevel.Trace,
+		Core.Settings.ServerLogLevel.Debug => Contracts.ServerLogLevel.Debug,
+		Core.Settings.ServerLogLevel.Information => Contracts.ServerLogLevel.Information,
+		Core.Settings.ServerLogLevel.Warning => Contracts.ServerLogLevel.Warning,
+		Core.Settings.ServerLogLevel.Error => Contracts.ServerLogLevel.Error,
+		Core.Settings.ServerLogLevel.Critical => Contracts.ServerLogLevel.Critical,
+		_ => throw new ArgumentOutOfRangeException(nameof(level), level, null),
+	};
+
+	public static Core.Settings.ServerLogLevel ToCore(this Contracts.ServerLogLevel level) => level switch
+	{
+		Contracts.ServerLogLevel.Trace => Core.Settings.ServerLogLevel.Trace,
+		Contracts.ServerLogLevel.Debug => Core.Settings.ServerLogLevel.Debug,
+		Contracts.ServerLogLevel.Information => Core.Settings.ServerLogLevel.Information,
+		Contracts.ServerLogLevel.Warning => Core.Settings.ServerLogLevel.Warning,
+		Contracts.ServerLogLevel.Error => Core.Settings.ServerLogLevel.Error,
+		Contracts.ServerLogLevel.Critical => Core.Settings.ServerLogLevel.Critical,
+		_ => throw new ArgumentOutOfRangeException(nameof(level), level, null),
+	};
+
 	public static Contracts.BotSummary ToSummary(this Core.Bots.BotState state) =>
 		new(state.Id, state.Nickname, state.Connection.ToContract());
 

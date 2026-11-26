@@ -70,21 +70,24 @@ public static class TsDnsResolver
 		return endPoint;
 	}
 
+	/// <summary>An address copied from a TeamSpeak link can carry a password in its query.</summary>
+	private static string WithoutQuery(string address) => address.Split('?', 2)[0];
+
 	public static async Task<IPEndPoint?> TryResolveUncached(string address, ushort defaultPort = TsVoiceDefaultPort)
 	{
 		if (string.IsNullOrEmpty(address)) throw new ArgumentNullException(nameof(address));
 		IPEndPoint? endPoint;
 
-		Log.LogDebug("Trying to look up '{0}'", address);
+		Log.LogDebug("Trying to look up '{0}'", WithoutQuery(address));
 
 		// if this address does not look like a domain it might be a nickname
 		if (!address.Contains('.') && !address.Contains(':') && address != "localhost")
 		{
-			Log.LogDebug("Resolving '{0}' as nickname", address);
+			Log.LogDebug("Resolving '{0}' as nickname", WithoutQuery(address));
 			var resolvedNickname = await ResolveNickname(address).ConfigureAwait(false);
 			if (resolvedNickname != null)
 			{
-				Log.LogDebug("Resolved nickname '{0}' as '{1}'", address, resolvedNickname);
+				Log.LogDebug("Resolved nickname '{0}' as '{1}'", WithoutQuery(address), WithoutQuery(resolvedNickname));
 				address = resolvedNickname;
 			}
 		}
