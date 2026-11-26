@@ -21,7 +21,7 @@ public sealed class ConnectionResilienceTests : BotTest
 		var waiting = await bot.Reaches(ConnectionState.Backoff);
 		Assert.Equal("The server stopped.", waiting.Connection.Reason);
 		await connection.Left();
-		await NoAttemptAfter(connection, TimeSpan.FromSeconds(1) - TimeSpan.FromMilliseconds(1));
+		await NoAttemptAfter(bot, connection, TimeSpan.FromSeconds(1) - TimeSpan.FromMilliseconds(1));
 		Clock.Advance(TimeSpan.FromMilliseconds(1));
 		(await connection.NextAttempt()).Succeed();
 		Assert.Null((await bot.Reaches(ConnectionState.Connected)).Connection.Reason);
@@ -71,7 +71,7 @@ public sealed class ConnectionResilienceTests : BotTest
 		{
 			(await connection.NextAttempt()).Fail(new VoiceConnectionException("The server cannot be reached."));
 			await bot.Reaches(ConnectionState.Backoff);
-			await NoAttemptAfter(connection, TimeSpan.FromSeconds(seconds) - TimeSpan.FromMilliseconds(1));
+			await NoAttemptAfter(bot, connection, TimeSpan.FromSeconds(seconds) - TimeSpan.FromMilliseconds(1));
 			Clock.Advance(TimeSpan.FromMilliseconds(1));
 		}
 		(await connection.NextAttempt()).Succeed();
@@ -96,7 +96,7 @@ public sealed class ConnectionResilienceTests : BotTest
 		{
 			connection.Lose("The server does not answer.");
 			await bot.Reaches(ConnectionState.Backoff);
-			await NoAttemptAfter(connection, delay - TimeSpan.FromMilliseconds(1));
+			await NoAttemptAfter(bot, connection, delay - TimeSpan.FromMilliseconds(1));
 			Clock.Advance(TimeSpan.FromMilliseconds(1));
 			(await connection.NextAttempt()).Succeed();
 			await bot.Reaches(ConnectionState.Connected);
@@ -116,7 +116,7 @@ public sealed class ConnectionResilienceTests : BotTest
 		(await server.Voice.Connection.NextAttempt()).Fail(new VoiceConnectionException(reason, failure));
 
 		Assert.Equal(new BotConnection(ConnectionState.Failed, reason), (await bot.Reaches(ConnectionState.Failed)).Connection);
-		await NoAttemptAfter(server.Voice.Connection, TimeSpan.FromMinutes(5));
+		await NoAttemptAfter(bot, server.Voice.Connection, TimeSpan.FromMinutes(5));
 	}
 
 	[Theory]
@@ -130,7 +130,7 @@ public sealed class ConnectionResilienceTests : BotTest
 		server.Voice.Connection.Lose(reason, failure);
 
 		Assert.Equal(reason, (await bot.Reaches(ConnectionState.Failed)).Connection.Reason);
-		await NoAttemptAfter(server.Voice.Connection, TimeSpan.FromMinutes(5));
+		await NoAttemptAfter(bot, server.Voice.Connection, TimeSpan.FromMinutes(5));
 		await ConnectSuccessfully(server, bot);
 	}
 
@@ -162,7 +162,7 @@ public sealed class ConnectionResilienceTests : BotTest
 		using var response = await bot.Disconnect();
 
 		Assert.Equal(new BotConnection(ConnectionState.Stopped, null), (await response.Read<BotState>()).Connection);
-		await NoAttemptAfter(connection, TimeSpan.FromMinutes(5));
+		await NoAttemptAfter(bot, connection, TimeSpan.FromMinutes(5));
 		Assert.False(connection.IsConnected);
 		Assert.Equal(ConnectionState.Stopped, (await bot.State()).Connection.State);
 	}
@@ -179,7 +179,7 @@ public sealed class ConnectionResilienceTests : BotTest
 		using var response = await bot.Connect();
 
 		Assert.Equal(ConnectionState.Backoff, (await response.Read<BotState>()).Connection.State);
-		await NoAttemptAfter(connection, TimeSpan.FromMilliseconds(999));
+		await NoAttemptAfter(bot, connection, TimeSpan.FromMilliseconds(999));
 		Clock.Advance(TimeSpan.FromMilliseconds(1));
 		(await connection.NextAttempt()).Succeed();
 		await bot.Reaches(ConnectionState.Connected);
@@ -231,7 +231,7 @@ public sealed class ConnectionResilienceTests : BotTest
 
 		connection.Move("/7");
 
-		await NoAttemptAfter(connection, TimeSpan.FromMinutes(5));
+		await NoAttemptAfter(bot, connection, TimeSpan.FromMinutes(5));
 		Assert.Equal(new BotConnection(ConnectionState.Connected, null), (await bot.State()).Connection);
 		Assert.True(connection.IsConnected);
 
@@ -329,15 +329,18 @@ public sealed class ConnectionResilienceTests : BotTest
 		var second = StartServer();
 
 		Assert.Equal(ConnectionState.Stopped, (await bot.On(second).State()).Connection.State);
-		await NoAttemptAfter(second.Voice.Connection, TimeSpan.FromMinutes(5));
+		await NoAttemptAfter(bot.On(second), second.Voice.Connection, TimeSpan.FromMinutes(5));
 	}
 
 	/// <summary>Moves the clock and checks that the bot did not start another attempt meanwhile.</summary>
-	private async Task NoAttemptAfter(FakeVoiceConnection connection, TimeSpan time)
+	private async Task NoAttemptAfter(BotClient bot, FakeVoiceConnection connection, TimeSpan time)
 	{
 		Clock.Advance(time);
-		// An attempt would start beside the test.
-		await Task.Delay(20, TestContext.Current.CancellationToken);
+		// The clock has told the bot what is due before it returns. The bot answers a change of its settings only once it
+		// has handled what came before; an attempt it started then shows in its state.
+		using var unchanged = await bot.Put("settings", Settings);
+		unchanged.EnsureSuccessStatusCode();
+		Assert.NotEqual(ConnectionState.Connecting, (await bot.State()).Connection.State);
 		Assert.False(connection.HasNextAttempt);
 	}
 }

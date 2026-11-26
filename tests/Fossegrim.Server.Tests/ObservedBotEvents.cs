@@ -6,8 +6,12 @@ namespace Fossegrim.Server.Tests;
 /// <summary>Sees every event of the bots on its way from the core to the hub.</summary>
 internal sealed class ObservedBotEvents : IBotEventSink
 {
+	private readonly Lock gate = new();
 	private IBotEventSink? next;
+
+	// Both guarded by the gate.
 	private ImmutableList<BotEvent> published = [];
+	private TaskCompletionSource nextPublished = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
 	private readonly TaskCompletionSource held = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -20,6 +24,22 @@ internal sealed class ObservedBotEvents : IBotEventSink
 	/// <summary>Everything the bots published so far, in order.</summary>
 	public IReadOnlyList<BotEvent> Published => published;
 
+	/// <summary>Completes once the bot has published a change that leads past this version.</summary>
+	public async Task Changed(Guid bot, long version)
+	{
+		while (true)
+		{
+			Task later;
+			lock (gate)
+			{
+				if (published.Any(change => change.BotId == bot && change.Version > version))
+					return;
+				later = nextPublished.Task;
+			}
+			await later;
+		}
+	}
+
 	/// <summary>Passes the events on to the sink of the server.</summary>
 	public IBotEventSink Before(IBotEventSink sink)
 	{
@@ -29,7 +49,14 @@ internal sealed class ObservedBotEvents : IBotEventSink
 
 	public void Publish(BotEvent change)
 	{
-		ImmutableInterlocked.Update(ref published, all => all.Add(change));
+		TaskCompletionSource announced;
+		lock (gate)
+		{
+			published = published.Add(change);
+			announced = nextPublished;
+			nextPublished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+		}
+		announced.SetResult();
 		if (Hold is { IsSet: false } hold)
 		{
 			held.TrySetResult();

@@ -24,7 +24,7 @@ public sealed class EventTests : ServerTest
 	{
 		var server = StartServer();
 		var (owner, token) = await PairOwnerWithToken(server);
-		var bot = await BotClient.Create(owner, Settings);
+		var bot = await BotClient.Create(server, owner, Settings);
 		await using var events = await EventClient.Connect(server, token, transport);
 		await events.Join(bot.Id);
 
@@ -48,8 +48,8 @@ public sealed class EventTests : ServerTest
 	{
 		var server = StartServer();
 		var (owner, token) = await PairOwnerWithToken(server);
-		var first = await BotClient.Create(owner, Settings);
-		var second = await BotClient.Create(owner, Settings);
+		var first = await BotClient.Create(server, owner, Settings);
+		var second = await BotClient.Create(server, owner, Settings);
 		await using var events = await EventClient.Connect(server, token);
 		await events.Join(first.Id);
 
@@ -64,8 +64,8 @@ public sealed class EventTests : ServerTest
 	{
 		var server = StartServer();
 		var (owner, token) = await PairOwnerWithToken(server);
-		var first = await BotClient.Create(owner, Settings);
-		var second = await BotClient.Create(owner, Settings);
+		var first = await BotClient.Create(server, owner, Settings);
+		var second = await BotClient.Create(server, owner, Settings);
 		await using var events = await EventClient.Connect(server, token);
 		await events.Join(first.Id);
 		await events.Join(second.Id);
@@ -83,7 +83,7 @@ public sealed class EventTests : ServerTest
 		var server = StartServer();
 		var (owner, ownerToken) = await PairOwnerWithToken(server);
 		var (_, operatorToken) = await PairOperatorWithToken(server);
-		var bot = await BotClient.Create(owner, Settings);
+		var bot = await BotClient.Create(server, owner, Settings);
 		await using var first = await EventClient.Connect(server, ownerToken);
 		await using var second = await EventClient.Connect(server, ownerToken);
 		await using var asOperator = await EventClient.Connect(server, operatorToken);
@@ -101,7 +101,7 @@ public sealed class EventTests : ServerTest
 	{
 		var server = StartServer();
 		var (owner, token) = await PairOwnerWithToken(server);
-		var bot = await BotClient.Create(owner, Settings);
+		var bot = await BotClient.Create(server, owner, Settings);
 		await using var events = await EventClient.Connect(server, token);
 		await events.Join(bot.Id);
 
@@ -122,7 +122,7 @@ public sealed class EventTests : ServerTest
 	{
 		var server = StartServer();
 		var (owner, token) = await PairOwnerWithToken(server);
-		var bot = await BotClient.Create(owner, Settings);
+		var bot = await BotClient.Create(server, owner, Settings);
 		await using var events = await EventClient.Connect(server, token);
 		await events.Join(bot.Id);
 		var before = (await bot.State()).Version;
@@ -138,7 +138,7 @@ public sealed class EventTests : ServerTest
 		var server = StartServer();
 		var (owner, ownerToken) = await PairOwnerWithToken(server);
 		var (_, operatorToken) = await PairOperatorWithToken(server);
-		var bot = await BotClient.Create(owner, Settings);
+		var bot = await BotClient.Create(server, owner, Settings);
 		await using var asOwner = await EventClient.Connect(server, ownerToken);
 		await using var asOperator = await EventClient.Connect(server, operatorToken);
 		await asOwner.Join(bot.Id);
@@ -160,7 +160,7 @@ public sealed class EventTests : ServerTest
 	{
 		var server = StartServer();
 		var (owner, token) = await PairOwnerWithToken(server);
-		var bot = await BotClient.Create(owner, new
+		var bot = await BotClient.Create(server, owner, new
 		{
 			serverAddress = "ts.example.net", nickname = "Music", serverPassword = "server-pw", channelPassword = "channel-pw",
 		});
@@ -185,7 +185,7 @@ public sealed class EventTests : ServerTest
 	public async Task NoEventOfTheCoreCarriesASecret()
 	{
 		var server = StartServer();
-		var bot = await BotClient.Create(await PairOwner(server), new
+		var bot = await BotClient.Create(server, await PairOwner(server), new
 		{
 			serverAddress = "ts.example.net", nickname = "Music", serverPassword = "server-pw", channelPassword = "channel-pw",
 		});
@@ -203,7 +203,7 @@ public sealed class EventTests : ServerTest
 		var server = StartServer();
 		var (owner, _) = await PairOwnerWithToken(server);
 		var device = await server.Pair(server.PrintedCode());
-		var bot = await BotClient.Create(owner, Settings);
+		var bot = await BotClient.Create(server, owner, Settings);
 		await using var events = await EventClient.Connect(server, device.Token);
 		await events.Join(bot.Id);
 
@@ -219,7 +219,7 @@ public sealed class EventTests : ServerTest
 		var server = StartServer();
 		var (owner, _) = await PairOwnerWithToken(server);
 		var device = await server.Pair(await PairCommandCode());
-		var bot = await BotClient.Create(owner, Settings);
+		var bot = await BotClient.Create(server, owner, Settings);
 		await using var events = await EventClient.Connect(server, device.Token);
 		await events.Join(bot.Id);
 
@@ -236,7 +236,7 @@ public sealed class EventTests : ServerTest
 		var server = StartServer();
 		var (owner, _) = await PairOwnerWithToken(server);
 		var device = await server.Pair(await PairCommandCode());
-		var bot = await BotClient.Create(owner, Settings);
+		var bot = await BotClient.Create(server, owner, Settings);
 		await using var events = await EventClient.Connect(server, device.Token);
 
 		ChangeDevice($"DELETE FROM devices WHERE id = '{device.DeviceId}'");
@@ -250,7 +250,7 @@ public sealed class EventTests : ServerTest
 	{
 		var server = StartServer();
 		var (owner, token) = await PairOwnerWithToken(server);
-		var bot = await BotClient.Create(owner, Settings);
+		var bot = await BotClient.Create(server, owner, Settings);
 		await using var reading = await EventClient.Connect(server, token);
 		await reading.Join(bot.Id);
 		using var stalled = server.CreateClientWithToken(token);
@@ -261,12 +261,13 @@ public sealed class EventTests : ServerTest
 		{
 			using var connecting = await bot.Connect();
 			using var stopped = await bot.Disconnect();
+			// The client that reads keeps up, however slowly the server sends.
+			var version = (await stopped.Read<BotState>()).Version;
+			while ((await reading.Next<BotStateChanged>()).Version < version)
+			{
+			}
 		}
 
-		var last = (await bot.State()).Version;
-		while ((await reading.Next<BotStateChanged>()).Version < last)
-		{
-		}
 		Assert.True(await IsDropped(stalled, stalledId));
 	}
 

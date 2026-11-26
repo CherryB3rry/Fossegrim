@@ -32,7 +32,7 @@ public sealed class TeamSpeakLoggingTests : ServerTest
 		var server = StartServer(realVoice: true);
 		using var owner = await PairOwner(server);
 		using var _ = await Put(owner, "/api/v1/server/settings", """{"logging":{"level":"debug"}}""");
-		var bot = await BotClient.Create(owner, new { serverAddress = teamSpeak.Address, nickname = "Music" });
+		var bot = await BotClient.Create(server, owner, new { serverAddress = teamSpeak.Address, nickname = "Music" });
 
 		await ConnectAndDisconnect(bot);
 		server.Dispose();
@@ -63,7 +63,7 @@ public sealed class TeamSpeakLoggingTests : ServerTest
 		await Send(server, HttpMethod.Get, $"/api/v1/bots?access_token={owner.Token}", null);
 
 		// Bot settings, passwords and identities, also in requests that are refused.
-		var bot = await BotClient.Create(ownerClient, new
+		var bot = await BotClient.Create(server, ownerClient, new
 		{
 			serverAddress = teamSpeak.Address,
 			nickname = "Music",

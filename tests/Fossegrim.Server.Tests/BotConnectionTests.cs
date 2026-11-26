@@ -173,8 +173,8 @@ public sealed class BotConnectionTests : BotTest
 	{
 		var server = StartServer();
 		using var owner = await PairOwner(server);
-		var first = await BotClient.Create(owner, Settings);
-		var second = await BotClient.Create(owner, Settings);
+		var first = await BotClient.Create(server, owner, Settings);
+		var second = await BotClient.Create(server, owner, Settings);
 
 		using var connecting = await second.Connect();
 

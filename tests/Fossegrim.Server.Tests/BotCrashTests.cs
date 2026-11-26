@@ -24,8 +24,8 @@ public sealed class BotCrashTests : BotTest
 	{
 		var server = StartServer();
 		using var owner = await PairOwner(server);
-		var crashing = await BotClient.Create(owner, Settings);
-		var other = await BotClient.Create(owner, Settings);
+		var crashing = await BotClient.Create(server, owner, Settings);
+		var other = await BotClient.Create(server, owner, Settings);
 		var connection = server.Voice.Connections[0];
 		await ConnectSuccessfully(server.Voice.Connections[1], other);
 		await ConnectSuccessfully(connection, crashing);

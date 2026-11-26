@@ -23,8 +23,8 @@ public sealed class StatusTests : ServerTest
 	{
 		var server = StartServer();
 		using var owner = await PairOwner(server);
-		var first = await BotClient.Create(owner, Settings);
-		await BotClient.Create(owner, Settings);
+		var first = await BotClient.Create(server, owner, Settings);
+		await BotClient.Create(server, owner, Settings);
 
 		using var _ = await first.Connect();
 		(await server.Voice.Connections[0].NextAttempt()).Succeed();

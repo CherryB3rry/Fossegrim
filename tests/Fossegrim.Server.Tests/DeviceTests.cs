@@ -369,7 +369,7 @@ public sealed class DeviceTests : ServerTest
 		var laptop = await server.Pair(await PairCommandCode(), "Laptop");
 		await asOwner.Next<DevicesChanged>();
 		// The bot event goes through the same queue, after the device change if that had been sent.
-		var bot = await BotClient.Create(owner, new { serverAddress = "ts.example.net", nickname = "Music" });
+		var bot = await BotClient.Create(server, owner, new { serverAddress = "ts.example.net", nickname = "Music" });
 		await asOperator.Join(bot.Id);
 		using var connecting = await bot.Connect();
 

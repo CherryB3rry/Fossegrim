@@ -151,7 +151,7 @@ public sealed class BotSettingsTests : ServerTest
 		var first = StartServer();
 		var pairing = await first.Pair(first.PrintedCode());
 		using var owner = first.CreateClientWithToken(pairing.Token);
-		var bot = await BotClient.Create(owner, Settings);
+		var bot = await BotClient.Create(first, owner, Settings);
 		using var changed = await bot.Put("settings", new { serverAddress = "other.example.net", nickname = "Radio", channelPassword = "secret-channel-pw" });
 		using var imported = await bot.Put("identity", new { identity = TeamSpeakIdentity });
 		var before = await owner.Get<BotSettings>($"{bot.Path}/settings");
@@ -174,7 +174,7 @@ public sealed class BotSettingsTests : ServerTest
 		var first = (await ConnectionSettings(server, bot)).Identity.Reveal();
 		using var disconnected = await bot.Disconnect();
 		var again = (await ConnectionSettings(server, bot)).Identity.Reveal();
-		var other = await BotClient.Create(owner, Settings);
+		var other = await BotClient.Create(server, owner, Settings);
 		using var connecting = await other.Connect();
 		var second = (await server.Voice.Connections[1].NextAttempt()).Settings.Identity.Reveal();
 
@@ -259,7 +259,7 @@ public sealed class BotSettingsTests : ServerTest
 		using var owner = await PairOwner(server);
 		using var @operator = await PairOperator(server);
 		using var created = await owner.Post("/api/v1/bots", Settings);
-		var bot = await BotClient.Create(owner, Settings);
+		var bot = await BotClient.Create(server, owner, Settings);
 		using var changed = await bot.Put("settings", new { serverAddress = "ts.example.net", nickname = "Music", serverPassword = "secret-server-pw", channelPassword = "secret-channel-pw" });
 		using var imported = await bot.Put("identity", new { identity = TeamSpeakIdentity });
 		using var refused = await bot.Put("identity", new { identity = "secret-identity" });
@@ -329,7 +329,7 @@ public sealed class BotSettingsTests : ServerTest
 	{
 		var server = StartServer();
 		var owner = await PairOwner(server);
-		return (server, owner, await BotClient.Create(owner, Settings));
+		return (server, owner, await BotClient.Create(server, owner, Settings));
 	}
 
 	private static async Task<Core.Bots.ConnectionSettings> ConnectionSettings(InMemoryServer server, BotClient bot)

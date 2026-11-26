@@ -3,7 +3,8 @@ using Fossegrim.Contracts;
 namespace Fossegrim.Server.Tests;
 
 /// <summary>One bot as a client of the API sees it.</summary>
-internal sealed class BotClient(HttpClient client, Guid id)
+/// <param name="events">What the bot publishes on the server the client talks to; <c>null</c> for a server in another process.</param>
+internal sealed class BotClient(HttpClient client, Guid id, ObservedBotEvents? events)
 {
 	private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
 
@@ -11,19 +12,19 @@ internal sealed class BotClient(HttpClient client, Guid id)
 
 	public string Path => $"/api/v1/bots/{id}";
 
-	/// <summary>Creates a bot and returns it.</summary>
-	public static async Task<BotClient> Create(HttpClient owner, object settings)
-	{
-		using var response = await owner.Post("/api/v1/bots", settings);
-		return new BotClient(owner, (await response.Read<BotState>()).Id);
-	}
+	/// <summary>Creates a bot on the server of the client and returns it.</summary>
+	public static Task<BotClient> Create(InMemoryServer server, HttpClient owner, object settings) =>
+		Create(owner, settings, server.BotEvents);
 
-	/// <summary>The same bot, seen by another client.</summary>
-	public BotClient As(HttpClient other) => new(other, id);
+	/// <summary>Creates a bot on a server in another process and returns it.</summary>
+	public static Task<BotClient> Create(HttpClient owner, object settings) => Create(owner, settings, null);
+
+	/// <summary>The same bot, seen by another client of the same server.</summary>
+	public BotClient As(HttpClient other) => new(other, id, events);
 
 	/// <summary>The same bot with the same token, on another server that uses the same data directory.</summary>
 	public BotClient On(InMemoryServer server) =>
-		new(server.CreateClientWithToken(client.DefaultRequestHeaders.Authorization!.Parameter!), id);
+		new(server.CreateClientWithToken(client.DefaultRequestHeaders.Authorization!.Parameter!), id, server.BotEvents);
 
 	public Task<BotState> State() => client.Get<BotState>($"{Path}/state");
 
@@ -47,8 +48,25 @@ internal sealed class BotClient(HttpClient client, Guid id)
 			var state = await State();
 			if (condition(state))
 				return state;
-			Assert.False(patience.IsCancellationRequested, $"The bot is {state.Connection} instead of {description}");
-			await Task.Delay(5, TestContext.Current.CancellationToken);
+			try
+			{
+				await NextChange(state, patience.Token);
+			}
+			catch (OperationCanceledException) when (patience.IsCancellationRequested)
+			{
+				Assert.Fail($"The bot is {state.Connection} instead of {description}");
+			}
 		}
 	}
+
+	private static async Task<BotClient> Create(HttpClient owner, object settings, ObservedBotEvents? events)
+	{
+		using var response = await owner.Post("/api/v1/bots", settings);
+		return new BotClient(owner, (await response.Read<BotState>()).Id, events);
+	}
+
+	private Task NextChange(BotState seen, CancellationToken cancellationToken) => events is null
+		// A server in another process can only be asked again.
+		? Task.Delay(5, cancellationToken)
+		: events.Changed(id, seen.Version).WaitAsync(cancellationToken);
 }
