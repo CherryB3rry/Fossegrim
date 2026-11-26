@@ -50,6 +50,13 @@ internal static partial class ServerProgram
 				}
 				return 0;
 
+			case ServerCommand.InstallService:
+				await using (var app = CreateApp(commandLine.ConfigurationArguments, output, replaceServices))
+				{
+					await app.Services.GetRequiredService<ServiceInstaller>().Install();
+				}
+				return 0;
+
 			default:
 				await using (var app = CreateApp(commandLine.ConfigurationArguments, output, replaceServices))
 				{
@@ -106,6 +113,9 @@ internal static partial class ServerProgram
 			ContentRootPath = AppContext.BaseDirectory,
 		});
 		AddLogging(builder);
+		// Both do nothing unless the service manager has started the server.
+		builder.Services.AddSystemd();
+		builder.Services.AddWindowsService(service => service.ServiceName = WindowsServiceManager.ServiceName);
 		var options = ServerOptions.Read(builder.Configuration);
 		ListenOnlyWhereTold(builder.WebHost);
 
@@ -125,6 +135,7 @@ internal static partial class ServerProgram
 		services.AddHostedService<PairingAnnouncement>();
 		services.AddSingleton<PairCommand>();
 		services.AddSingleton<IOperatingSystem, HostOperatingSystem>();
+		services.AddSingleton<ServiceInstaller>();
 		replaceServices?.Invoke(services);
 
 		var app = builder.Build();

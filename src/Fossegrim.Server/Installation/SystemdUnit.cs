@@ -1,0 +1,99 @@
+using Fossegrim.Server.Configuration;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace Fossegrim.Server.Installation;
+
+/// <summary>The systemd unit of the service, sandboxed so that the server can change nothing but its data.</summary>
+internal static partial class SystemdUnit
+{
+	public const string Name = "fossegrim.service";
+	public const string Path = "/etc/systemd/system/" + Name;
+	public const string User = "fossegrim";
+
+	/// <summary>The directory for which systemd creates and owns the data directory itself.</summary>
+	private const string StateDirectoryParent = "/var/lib";
+
+	public static string Text(ServiceDefinition service)
+	{
+		var port = service.Listen?.Port ?? ServerOptions.DefaultPort;
+		var dataDirectory = service.DataDirectory;
+		string[] commandLine = [service.ProgramFile, .. service.Arguments];
+
+		var text = new StringBuilder();
+		text.AppendLine("# Written by fossegrim-server install-service, which replaces this file when it runs again.");
+		text.AppendLine($"# Other machines reach Fossegrim on TCP port {port}. The firewall has to allow it.");
+		text.AppendLine();
+		text.AppendLine("[Unit]");
+		text.AppendLine("Description=Fossegrim music bot");
+		text.AppendLine("After=network-online.target");
+		text.AppendLine("Wants=network-online.target");
+		text.AppendLine();
+		text.AppendLine("[Service]");
+		text.AppendLine("Type=notify");
+		text.AppendLine($"ExecStart={string.Join(' ', commandLine.Select(Quote))}");
+		text.AppendLine($"User={User}");
+		text.AppendLine($"Group={User}");
+		if (StateDirectory(dataDirectory) is { } stateDirectory)
+		{
+			text.AppendLine($"StateDirectory={stateDirectory}");
+			text.AppendLine("StateDirectoryMode=0700");
+		}
+		else
+		{
+			text.AppendLine($"ReadWritePaths={Quote(dataDirectory)}");
+		}
+		text.AppendLine("Restart=on-failure");
+		text.AppendLine("RestartSec=5");
+		text.AppendLine("NoNewPrivileges=true");
+		text.AppendLine("ProtectSystem=strict");
+		text.AppendLine("ProtectHome=true");
+		text.AppendLine("PrivateTmp=true");
+		text.AppendLine("PrivateDevices=true");
+		text.AppendLine("ProtectKernelTunables=true");
+		text.AppendLine("ProtectKernelModules=true");
+		text.AppendLine("ProtectKernelLogs=true");
+		text.AppendLine("ProtectControlGroups=true");
+		text.AppendLine("ProtectClock=true");
+		text.AppendLine("ProtectHostname=true");
+		text.AppendLine("RestrictSUIDSGID=true");
+		text.AppendLine("RestrictRealtime=true");
+		text.AppendLine("RestrictNamespaces=true");
+		text.AppendLine("LockPersonality=true");
+		// Only root may listen on ports below 1024, unless it gives this right.
+		if (port < 1024)
+		{
+			text.AppendLine("CapabilityBoundingSet=CAP_NET_BIND_SERVICE");
+			text.AppendLine("AmbientCapabilities=CAP_NET_BIND_SERVICE");
+		}
+		else
+		{
+			text.AppendLine("CapabilityBoundingSet=");
+		}
+		text.AppendLine();
+		text.AppendLine("[Install]");
+		text.AppendLine("WantedBy=multi-user.target");
+		return text.ToString();
+	}
+
+	/// <summary>Whether systemd creates the data directory itself: only directly in /var/lib.</summary>
+	public static bool CreatesDataDirectory(string dataDirectory) => StateDirectory(dataDirectory) is not null;
+
+	private static string? StateDirectory(string dataDirectory) =>
+		System.IO.Path.GetDirectoryName(dataDirectory.TrimEnd('/')) == StateDirectoryParent
+			? System.IO.Path.GetFileName(dataDirectory.TrimEnd('/'))
+			: null;
+
+	/// <summary>One word of a command line or of a list in a unit, which systemd reads back as it was.</summary>
+	private static string Quote(string word)
+	{
+		// systemd replaces specifiers like %h and variables like $HOME.
+		var escaped = word.Replace("%", "%%", StringComparison.Ordinal).Replace("$", "$$", StringComparison.Ordinal);
+		if (PlainWord().IsMatch(word))
+			return escaped;
+		return $"\"{escaped.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal)}\"";
+	}
+
+	[GeneratedRegex(@"^[A-Za-z0-9/._:\-\[\]@+=,%$]+$")]
+	private static partial Regex PlainWord();
+}

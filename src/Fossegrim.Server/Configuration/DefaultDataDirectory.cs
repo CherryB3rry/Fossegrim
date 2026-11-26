@@ -22,6 +22,12 @@ internal static class DefaultDataDirectory
 		Folder(Environment.SpecialFolder.LocalApplicationData),
 		Folder(Environment.SpecialFolder.CommonApplicationData)));
 
+	/// <summary>For a service of the operating system that this process runs on.</summary>
+	public static string? ForService() =>
+		OperatingSystem.IsWindows() ? Path.Combine(Folder(Environment.SpecialFolder.CommonApplicationData), "Fossegrim")
+		: OperatingSystem.IsLinux() ? "/var/lib/fossegrim"
+		: null;
+
 	public static string? For(HostSystem system)
 	{
 		if (system.Platform == OSPlatform.Linux && system.StateDirectory is { Length: > 0 } stateDirectory)

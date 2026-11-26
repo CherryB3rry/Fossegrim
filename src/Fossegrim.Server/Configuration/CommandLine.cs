@@ -7,6 +7,7 @@ internal enum ServerCommand
 {
 	Run,
 	Pair,
+	InstallService,
 	Help,
 }
 
@@ -20,6 +21,8 @@ internal sealed record CommandLine(ServerCommand Command, DeviceRole PairRole, s
 		Usage:
 		  fossegrim-server [options]                 Start the server
 		  fossegrim-server pair [--owner] [options]  Print a pairing link for a new Operator (or Owner) device
+		  fossegrim-server install-service [options] Install the server as a service that starts with the system,
+		                                             start it and print a pairing link. Needs admin rights once
 
 		Options:
 		  --data-dir <path>       Directory for everything the server keeps
@@ -29,18 +32,22 @@ internal sealed record CommandLine(ServerCommand Command, DeviceRole PairRole, s
 		                          under another address than its own
 		  --help                  Show this text
 
+		Other machines reach the server on the TCP port of --listen (5443 unless set otherwise).
+		The firewall has to allow it.
+
 		Settings of .NET's configuration can be given as --Section:Key=value.
 		""";
 
 	public static bool TryParse(string[] args, [NotNullWhen(true)] out CommandLine? result, [NotNullWhen(false)] out string? error)
 	{
 		var isPair = args is ["pair", ..];
+		var isInstall = args is ["install-service", ..];
 		var pairRole = DeviceRole.Operator;
 		var isHelp = false;
 		var configuration = new List<string>();
 		result = null;
 
-		var remaining = new Queue<string>(isPair ? args[1..] : args);
+		var remaining = new Queue<string>(isPair || isInstall ? args[1..] : args);
 		while (remaining.TryDequeue(out var argument))
 		{
 			var (name, value) = argument.Split('=', 2) is [var left, var right] ? (left, right) : (argument, null);
@@ -74,7 +81,14 @@ internal sealed record CommandLine(ServerCommand Command, DeviceRole PairRole, s
 			}
 		}
 
-		var command = isHelp ? ServerCommand.Help : isPair ? ServerCommand.Pair : ServerCommand.Run;
+		if (isInstall && !configuration.Any(setting => setting.StartsWith($"--{ServerOptions.DataDirectoryKey}=", StringComparison.Ordinal))
+			&& DefaultDataDirectory.ForService() is { } serviceDirectory)
+			configuration.Add($"--{ServerOptions.DataDirectoryKey}={serviceDirectory}");
+
+		var command = isHelp ? ServerCommand.Help
+			: isPair ? ServerCommand.Pair
+			: isInstall ? ServerCommand.InstallService
+			: ServerCommand.Run;
 		result = new CommandLine(command, pairRole, [.. configuration]);
 		error = null;
 		return true;

@@ -13,6 +13,13 @@ internal sealed class ServerAddressStore(Database database)
 			row => new ServerAddress(row.GetString(0), row.GetInt32(1), row.IsDBNull(2) ? null : row.GetString(2)));
 	}
 
+	/// <summary>Until the server is started again, so that nobody gets a link to where it was reachable before.</summary>
+	public void Forget()
+	{
+		using var connection = database.Open();
+		connection.Execute("UPDATE server_state SET link_host = NULL, link_port = NULL, certificate_fingerprint = NULL");
+	}
+
 	public void Save(ServerAddress address)
 	{
 		using var connection = database.Open();
