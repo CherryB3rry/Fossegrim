@@ -192,6 +192,33 @@ public sealed class InstallServiceTests : ServerTest
 	}
 
 	[Fact]
+	public async Task QuotesTheDataDirectoryForSystemd()
+	{
+		var directory = Path.Combine(DataDirectory, "my data 100%");
+		ServiceDoesNotStart();
+
+		await Install(directory);
+
+		var unit = system.Files["/etc/systemd/system/fossegrim.service"];
+		Assert.Contains($"ExecStart=/opt/fossegrim/fossegrim-server --data-dir \"{directory.Replace("%", "%%")}\" --listen", unit);
+		Assert.Contains($"ReadWritePaths=\"{directory.Replace("%", "%%")}\"", unit);
+	}
+
+	[Fact]
+	public async Task QuotesTheDataDirectoryForWindows()
+	{
+		OnWindows();
+		var directory = Path.Combine(DataDirectory, "my \"data\"");
+		ServiceDoesNotStart();
+
+		await Install(directory);
+
+		Assert.Contains(system.Commands, line => line.Contains(
+			$"binPath= '\"C:\\Program Files\\Fossegrim\\fossegrim-server.exe\" --data-dir \"{directory.Replace("\"", "\\\"")}\" --listen",
+			StringComparison.Ordinal));
+	}
+
+	[Fact]
 	public async Task NeedsAdminRights()
 	{
 		system.HasAdminRights = false;
@@ -282,6 +309,15 @@ public sealed class InstallServiceTests : ServerTest
 	private string WindowsServiceCommandLine =>
 		$"\"C:\\Program Files\\Fossegrim\\fossegrim-server.exe\" --data-dir {DataDirectory} --listen {Listen} --public-address {PublicAddress}";
 
+	/// <summary>The command that starts the service fails, so that install-service does not wait for it.</summary>
+	private void ServiceDoesNotStart()
+	{
+		var answer = system.Answer;
+		system.Answer = line => line is "systemctl enable --now fossegrim.service" or "sc.exe start Fossegrim"
+			? new CommandResult(1, "Job failed")
+			: answer(line);
+	}
+
 	private void OnWindows()
 	{
 		system.Platform = OSPlatform.Windows;
@@ -308,8 +344,8 @@ public sealed class InstallServiceTests : ServerTest
 	private static string PublicAddressIn(string unit) =>
 		Regex.Match(unit, @"--public-address (\S+)").Groups[1].Value;
 
-	private Task<CommandRun> Install(string publicAddress = PublicAddress) => CommandRun.Start(
-		["install-service", "--data-dir", DataDirectory, "--listen", Listen, "--public-address", publicAddress],
+	private Task<CommandRun> Install(string? dataDirectory = null, string publicAddress = PublicAddress) => CommandRun.Start(
+		["install-service", "--data-dir", dataDirectory ?? DataDirectory, "--listen", Listen, "--public-address", publicAddress],
 		Clock,
 		services => services.Replace(ServiceDescriptor.Singleton<IOperatingSystem>(system)));
 }
