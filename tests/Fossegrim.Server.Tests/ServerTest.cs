@@ -1,5 +1,3 @@
-using Microsoft.Extensions.Time.Testing;
-
 namespace Fossegrim.Server.Tests;
 
 /// <summary>Base of tests on the main seam. Starts servers that share one fresh data directory and clock.</summary>
@@ -12,7 +10,7 @@ public abstract class ServerTest : IDisposable
 
 	protected string DataDirectory { get; }
 
-	private protected FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 11, 25, 12, 0, 0, TimeSpan.Zero));
+	private protected TestClock Clock { get; } = new(new DateTimeOffset(2026, 11, 25, 12, 0, 0, TimeSpan.Zero));
 
 	private protected InMemoryServer StartServer(string? listen = null, string? publicAddress = null, bool realVoice = false)
 	{

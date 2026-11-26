@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Threading.Channels;
 
 namespace Fossegrim.Core.Bots;
@@ -345,7 +346,7 @@ internal sealed class Bot
 
 	private async Task ConnectAsync(Task previous, ConnectionAttempt current, BotConfiguration target, string? lastChannel)
 	{
-		await previous;
+		await LeaveTheLoop(previous);
 		using var timeout = new CancellationTokenSource(ConnectTimeout, time);
 		using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token, current.Cancelled);
 		try
@@ -379,7 +380,7 @@ internal sealed class Bot
 
 	private async Task DisconnectAsync(Task previous)
 	{
-		await previous;
+		await LeaveTheLoop(previous);
 		using var timeout = new CancellationTokenSource(DisconnectTimeout, time);
 		try
 		{
@@ -390,6 +391,13 @@ internal sealed class Bot
 			// There is nothing more to do about a connection that does not close.
 		}
 	}
+
+	/// <summary>
+	/// Waits for the work before, and goes on beside the loop even when that is done already, so that the loop goes on at
+	/// once whatever the voice connection does.
+	/// </summary>
+	private static ConfiguredTaskAwaitable LeaveTheLoop(Task previous) =>
+		previous.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
 
 	private void OnConnectionChanged(ConnectionEvent change)
 	{

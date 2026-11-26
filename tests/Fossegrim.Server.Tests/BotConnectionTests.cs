@@ -147,6 +147,27 @@ public sealed class BotConnectionTests : BotTest
 		connection.HoldDisconnect = null;
 	}
 
+	/// <summary>A real connection never blocks its caller, but the bot does not rely on that.</summary>
+	[Fact]
+	public async Task ConnectionThatBlocksDoesNotHoldUpTheBot()
+	{
+		var (server, bot) = await StartWithBot();
+		using var block = server.Voice.Connection.BlockConnect = new ManualResetEventSlim();
+		try
+		{
+			using var connecting = await bot.Connect().WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+			await server.Voice.Connection.NextAttempt();
+			using var stopped = await bot.Disconnect().WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+			Assert.Equal(HttpStatusCode.Accepted, connecting.StatusCode);
+			Assert.Equal(ConnectionState.Stopped, (await stopped.Read<BotState>()).Connection.State);
+		}
+		finally
+		{
+			block.Set();
+		}
+	}
+
 	[Fact]
 	public async Task OneBotDoesNotAffectAnother()
 	{
