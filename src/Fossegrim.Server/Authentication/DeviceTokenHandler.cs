@@ -23,7 +23,7 @@ internal sealed class DeviceTokenHandler(
 			|| header.Parameter is not { Length: > 0 } token)
 			return Task.FromResult(AuthenticateResult.NoResult());
 
-		if (devices.FindByTokenHash(DeviceToken.Hash(token)) is not { } device)
+		if (devices.Authenticate(DeviceToken.Hash(token)) is not { } device)
 			return Task.FromResult(AuthenticateResult.Fail("Unknown device token"));
 
 		var identity = new ClaimsIdentity(

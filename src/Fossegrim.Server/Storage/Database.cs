@@ -51,6 +51,13 @@ internal sealed class Database(DataDirectory directory)
 		) STRICT;
 		""",
 		"""
+		ALTER TABLE server_settings ADD COLUMN log_level TEXT NOT NULL DEFAULT 'Information';
+		""",
+		"""
+		ALTER TABLE devices ADD COLUMN last_seen INTEGER NOT NULL DEFAULT 0;
+		UPDATE devices SET last_seen = created_at;
+		""",
+		"""
 		ALTER TABLE bots ADD COLUMN should_connect INTEGER NOT NULL DEFAULT 0;
 		ALTER TABLE bots ADD COLUMN last_channel TEXT;
 		""",

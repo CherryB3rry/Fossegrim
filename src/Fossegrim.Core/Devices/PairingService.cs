@@ -1,7 +1,7 @@
 namespace Fossegrim.Core.Devices;
 
 /// <summary>Use cases for pairing: hand out one-time codes and exchange them for device tokens.</summary>
-public sealed class PairingService(IDeviceStore store, TimeProvider time)
+public sealed class PairingService(IDeviceStore store, DeviceService devices, TimeProvider time)
 {
 	private const int FailuresUntilPause = 5;
 	private static readonly TimeSpan FailureWindow = TimeSpan.FromMinutes(1);
@@ -25,13 +25,20 @@ public sealed class PairingService(IDeviceStore store, TimeProvider time)
 	}
 
 	/// <summary>Creates a code and returns it in the form people type it in.</summary>
-	public string CreateCode(DeviceRole role)
+	public string CreateCode(DeviceRole role) => Issue(role).Text;
+
+	/// <summary>A code that a paired device hands to another device. Only Owners may.</summary>
+	public Result<IssuedPairingCode> CreateCode(DeviceRole role, Requester by) =>
+		by.Role >= RequesterRole.Owner ? Issue(role) : Refusal.Forbidden;
+
+	private IssuedPairingCode Issue(DeviceRole role)
 	{
 		var now = time.GetUtcNow();
 		var text = PairingCode.CreateText();
+		var expiresAt = now + PairingCode.Lifetime;
 		store.RemoveExpiredCodes(now);
-		store.AddCode(new PairingCode(PairingCode.HashOf(text), role, now + PairingCode.Lifetime, Failures: 0));
-		return text;
+		store.AddCode(new PairingCode(PairingCode.HashOf(text), role, expiresAt, Failures: 0));
+		return new IssuedPairingCode(text, role, expiresAt);
 	}
 
 	/// <summary>Exchanges a code for a paired device, which is from then on identified by the hash of its token.</summary>
@@ -52,10 +59,11 @@ public sealed class PairingService(IDeviceStore store, TimeProvider time)
 
 			// The first device ever is the Owner, whatever code it used: without an Owner nobody could set up the server.
 			var role = store.AnyDeviceEverPaired ? known.Role : DeviceRole.Owner;
-			var device = new Device(Guid.NewGuid(), deviceName.Trim(), role, now);
-			return store.TryCompletePairing(codeHash, device, tokenHash)
-				? new PairingResult.Paired(device)
-				: Fail();
+			var device = new Device(Guid.NewGuid(), deviceName.Trim(), role, now, LastSeen: now);
+			if (!store.TryCompletePairing(codeHash, device, tokenHash))
+				return Fail();
+			devices.Added();
+			return new PairingResult.Paired(device);
 		}
 	}
 
@@ -74,6 +82,9 @@ public sealed class PairingService(IDeviceStore store, TimeProvider time)
 		return new PairingResult.InvalidCode();
 	}
 }
+
+/// <summary>A new pairing code in the form people type it in. Only this once is it known in clear text.</summary>
+public sealed record IssuedPairingCode(string Text, DeviceRole Role, DateTimeOffset ExpiresAt);
 
 public abstract record PairingResult
 {

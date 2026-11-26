@@ -46,4 +46,12 @@ public enum Refusal
 	InvalidChannel,
 	InvalidPassword,
 	InvalidIdentity,
+	DeviceNotFound,
+	InvalidDeviceName,
+
+	/// <summary>An Owner cannot be made an Operator; it can only be revoked.</summary>
+	OwnerCannotBeDemoted,
+
+	/// <summary>Without its last Owner, the server could no longer be managed from a device.</summary>
+	LastOwner,
 }

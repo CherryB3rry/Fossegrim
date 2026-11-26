@@ -167,7 +167,8 @@ public sealed partial class TsFullClient : TsBaseFunctions, IAudioActiveProducer
 		if (ctx != context)
 			Log.LogDebug("Stray disconnect from old packethandler");
 
-		Log.LogDebug("ChangeState {0} -> {1} (error:{2})", status, setStatus, error?.ErrorFormat() ?? "none");
+		// Only the ID: the message of an error comes from the server and may repeat what it was sent.
+		Log.LogDebug("ChangeState {0} -> {1} (error:{2})", status, setStatus, error?.Id.ToString() ?? "none");
 
 		switch ((status, setStatus))
 		{
@@ -217,7 +218,7 @@ public sealed partial class TsFullClient : TsBaseFunctions, IAudioActiveProducer
 		case PacketType.CommandLow:
 			var data = packet.Data;
 			if (Log.IsDebugEnabled())
-				Log.LogDebug("[I] {0}", Tools.Utf8Encoder.GetString(packet.Data));
+				Log.LogDebug("[I] {0}", CommandLogText.Of(packet.Data));
 			_ = scheduler.Invoke(() =>
 			{
 				if (ctx != context)
@@ -463,7 +464,8 @@ public sealed partial class TsFullClient : TsBaseFunctions, IAudioActiveProducer
 		}
 
 		var message = com.ToString();
-		Log.LogDebug("[O] {0}", message);
+		if (Log.IsDebugEnabled())
+			Log.LogDebug("[O] {0}", CommandLogText.Of(message));
 		byte[] data = Tools.Utf8Encoder.GetBytes(message);
 		var sendResult = context.PacketHandler.AddOutgoingPacket(data, PacketType.Command);
 		if (!sendResult)

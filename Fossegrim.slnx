@@ -16,6 +16,7 @@
     <Project Path="tests/Fossegrim.Server.Tests/Fossegrim.Server.Tests.csproj" />
     <Project Path="tests/Fossegrim.TeamSpeak.Tests/Fossegrim.TeamSpeak.Tests.csproj" />
     <Project Path="tests/TS3AudioBot.Tests/TS3AudioBot.Tests.csproj" />
+    <Project Path="tests/TSLib.Testing/TSLib.Testing.csproj" />
     <Project Path="tests/TSLib.Tests/TSLib.Tests.csproj" />
   </Folder>
   <Project Path="TS3AudioBot/TS3AudioBot.csproj" />

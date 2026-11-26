@@ -1,0 +1,297 @@
+using System.Buffers.Binary;
+using System.Collections.Immutable;
+using System.Net;
+using System.Net.Sockets;
+using System.Security.Cryptography;
+using System.Text;
+using TSLib.Commands;
+using TSLib.Full;
+
+namespace TSLib.Testing;
+
+/// <summary>
+/// A TeamSpeak server on a loopback port that is just good enough for one client: it does the handshake with the old
+/// key exchange, answers every command with success and can hand out one file. Lost packets are not sent again.
+/// </summary>
+public sealed class FakeTeamSpeakServer : IAsyncDisposable
+{
+	/// <summary>The client ID the server gives the client.</summary>
+	public const ushort ClientId = 2;
+
+	private const int MaxContent = 480;
+
+	private static readonly IdentityData Identity = IdentityData.GenerateNewIdentity(0);
+
+	private readonly UdpClient udp = new(new IPEndPoint(IPAddress.Loopback, 0));
+	private readonly TcpListener fileTransfer = new(IPAddress.Loopback, 0);
+	private readonly TsCrypt crypt = new(Identity);
+	private readonly CancellationTokenSource stopping = new();
+	private readonly Lock gate = new();
+	private readonly HashSet<(PacketType, ushort)> received = [];
+	private readonly ushort[] packetIds = new ushort[TsCrypt.PacketTypeKinds];
+	private readonly Task receiving;
+	private readonly Task transferring;
+
+	private ImmutableList<string> commands = [];
+	private IPEndPoint? client;
+	private bool keysExchanged;
+	private List<byte>? fragments;
+	private bool fragmentsCompressed;
+	private string nickname = "";
+
+	private FakeTeamSpeakServer()
+	{
+		fileTransfer.Start();
+		receiving = ReceiveAsync();
+		transferring = TransferAsync();
+	}
+
+	public static FakeTeamSpeakServer Start() => new();
+
+	/// <summary>Where the client connects to.</summary>
+	public string Address => udp.Client.LocalEndPoint!.ToString()!;
+
+	/// <summary>The key the server hands out for a download.</summary>
+	public string TransferKey { get; set; } = "transfer-key";
+
+	/// <summary>What a download gets.</summary>
+	public byte[] File { get; set; } = "file"u8.ToArray();
+
+	/// <summary>Every command the client sent, as text, including the one in the handshake.</summary>
+	public IReadOnlyList<string> Commands => commands;
+
+	/// <summary>Waits for a command the client sent and returns it.</summary>
+	public async Task<string> Received(string name, CancellationToken cancellationToken)
+	{
+		using var patience = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+		patience.CancelAfter(TimeSpan.FromSeconds(10));
+		while (true)
+		{
+			if (commands.Find(command => NameOf(command) == name) is { } found)
+				return found;
+			await Task.Delay(10, patience.Token);
+		}
+	}
+
+	/// <summary>Sends a command or notification to the client.</summary>
+	public void Send(string command)
+	{
+		lock (gate)
+			SendCommand(command);
+	}
+
+	public async ValueTask DisposeAsync()
+	{
+		await stopping.CancelAsync();
+		udp.Dispose();
+		fileTransfer.Stop();
+		await Task.WhenAll(receiving, transferring).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+		stopping.Dispose();
+	}
+
+	private async Task ReceiveAsync()
+	{
+		while (!stopping.IsCancellationRequested)
+		{
+			var datagram = await udp.ReceiveAsync(stopping.Token);
+			lock (gate)
+			{
+				client = datagram.RemoteEndPoint;
+				Handle(datagram.Buffer);
+			}
+		}
+	}
+
+	private void Handle(byte[] datagram)
+	{
+		if (Packet<C2S>.FromRaw(datagram) is not { } packet || !crypt.Decrypt(ref packet))
+			return;
+
+		switch (packet.PacketType)
+		{
+		case PacketType.Init1:
+			HandleInit(packet.Data);
+			break;
+
+		case PacketType.Command:
+		case PacketType.CommandLow:
+			Send(PacketType.Command == packet.PacketType ? PacketType.Ack : PacketType.AckLow, IdOf(packet.PacketId));
+			if (received.Add((packet.PacketType, packet.PacketId)))
+				Collect(packet);
+			break;
+
+		case PacketType.Ping:
+			Send(PacketType.Pong, IdOf(packet.PacketId), PacketFlags.Unencrypted);
+			break;
+		}
+	}
+
+	private void HandleInit(byte[] data)
+	{
+		switch (data[4])
+		{
+		case 0:
+			var cookie = new byte[21];
+			cookie[0] = 1;
+			Random.Shared.NextBytes(cookie.AsSpan(1));
+			Send(PacketType.Init1, cookie, PacketFlags.Unencrypted);
+			break;
+
+		case 2:
+			// A puzzle that is solved at once: x = 1, n = 3, level 1.
+			var puzzle = new byte[1 + 64 + 64 + 4 + 100];
+			puzzle[0] = 3;
+			puzzle[64] = 1;
+			puzzle[128] = 3;
+			BinaryPrimitives.WriteInt32BigEndian(puzzle.AsSpan(129), 1);
+			Send(PacketType.Init1, puzzle, PacketFlags.Unencrypted);
+			break;
+
+		case 4 when !keysExchanged:
+			var initiv = Encoding.UTF8.GetString(data.AsSpan(4 + 1 + 232 + 64));
+			commands = commands.Add(initiv);
+			var parameters = Parameters(initiv);
+			var beta = Convert.ToBase64String(RandomNumberGenerator.GetBytes(10));
+			SendCommand(TsCommand.BuildToString("initivexpand",
+				new CommandParameter("alpha", parameters["alpha"]),
+				new CommandParameter("beta", beta),
+				new CommandParameter("omega", Identity.PublicKeyString)));
+			crypt.CryptoInit(parameters["alpha"], beta, parameters["omega"]).Unwrap();
+			keysExchanged = true;
+			break;
+		}
+	}
+
+	private void Collect(Packet<C2S> packet)
+	{
+		if (fragments is not null)
+		{
+			fragments.AddRange(packet.Data);
+			if (!packet.FragmentedFlag)
+				return;
+			var whole = fragments.ToArray();
+			fragments = null;
+			Answer(Decompress(whole, fragmentsCompressed));
+		}
+		else if (packet.FragmentedFlag)
+		{
+			fragments = [.. packet.Data];
+			fragmentsCompressed = packet.CompressedFlag;
+		}
+		else
+		{
+			Answer(Decompress(packet.Data, packet.CompressedFlag));
+		}
+	}
+
+	private static string Decompress(byte[] data, bool compressed) =>
+		Encoding.UTF8.GetString(compressed ? QuickerLz.Decompress(data, PacketHandlerConst.MaxDecompressedSize) : data);
+
+	private void Answer(string command)
+	{
+		commands = commands.Add(command);
+		var parameters = Parameters(command);
+		switch (NameOf(command))
+		{
+		case "clientinit":
+			nickname = parameters["client_nickname"];
+			// A real server sends some of these back as well.
+			SendCommand(TsCommand.BuildToString("initserver",
+				new CommandParameter("virtualserver_name", "Fake"),
+				new CommandParameter("virtualserver_platform", "Linux"),
+				new CommandParameter("virtualserver_version", "3.13.7 [Build: 1655727713]"),
+				new CommandParameter("acn", nickname),
+				new CommandParameter("aclid", ClientId),
+				new CommandParameter("pv", 7),
+				new CommandParameter("client_server_password", parameters["client_server_password"]),
+				new CommandParameter("client_default_channel_password", parameters["client_default_channel_password"]),
+				new CommandParameter("client_default_token", parameters["client_default_token"])));
+			SendCommand(TsCommand.BuildToString("channellist",
+				new CommandParameter("cid", 1),
+				new CommandParameter("cpid", 0),
+				new CommandParameter("channel_name", "Default Channel"),
+				new CommandParameter("channel_order", 0)));
+			SendCommand(TsCommand.BuildToString("channellistfinished"));
+			SendCommand(TsCommand.BuildToString("notifycliententerview",
+				new CommandParameter("reasonid", 0),
+				new CommandParameter("ctid", 1),
+				new CommandParameter("clid", ClientId),
+				new CommandParameter("client_nickname", nickname),
+				new CommandParameter("client_unique_identifier", parameters["hwid"])));
+			break;
+
+		case "permissionlist":
+			SendCommand(TsCommand.BuildToString("notifypermissionlist", new CommandParameter("group_id_end", 0)));
+			break;
+
+		case "clientdisconnect":
+			SendCommand(TsCommand.BuildToString("notifyclientleftview",
+				new CommandParameter("reasonid", 8),
+				new CommandParameter("reasonmsg", parameters["reasonmsg"]),
+				new CommandParameter("ctid", 0),
+				new CommandParameter("cfid", 1),
+				new CommandParameter("clid", ClientId)));
+			break;
+
+		case "ftinitdownload":
+			SendCommand(TsCommand.BuildToString("notifystartdownload",
+				new CommandParameter("clientftfid", parameters["clientftfid"]),
+				new CommandParameter("serverftfid", 7),
+				new CommandParameter("ftkey", TransferKey),
+				new CommandParameter("port", ((IPEndPoint)fileTransfer.LocalEndpoint).Port),
+				new CommandParameter("size", File.Length),
+				new CommandParameter("proto", 1)));
+			break;
+		}
+
+		if (parameters.TryGetValue("return_code", out var returnCode))
+			SendCommand($"error id=0 msg=ok return_code={returnCode}");
+	}
+
+	private async Task TransferAsync()
+	{
+		while (!stopping.IsCancellationRequested)
+		{
+			using var connection = await fileTransfer.AcceptTcpClientAsync(stopping.Token);
+			await using var stream = connection.GetStream();
+			var key = new byte[Encoding.ASCII.GetByteCount(TransferKey)];
+			await stream.ReadExactlyAsync(key, stopping.Token);
+			if (Encoding.ASCII.GetString(key) == TransferKey)
+				await stream.WriteAsync(File, stopping.Token);
+		}
+	}
+
+	private void SendCommand(string command)
+	{
+		var data = Encoding.UTF8.GetBytes(command);
+		if (data.Length > MaxContent)
+			throw new InvalidOperationException("The fake server cannot split commands.");
+		Send(PacketType.Command, data, PacketFlags.Newprotocol);
+	}
+
+	private void Send(PacketType type, byte[] data, PacketFlags flags = PacketFlags.None)
+	{
+		if (client is null)
+			return;
+		var id = type == PacketType.Init1 ? (ushort)101 : packetIds[(int)type]++;
+		var packet = new Packet<S2C>(data, type, id, 0);
+		packet.PacketFlags |= flags;
+		crypt.Encrypt(ref packet);
+		udp.Send(packet.Raw, packet.Raw.Length, client);
+	}
+
+	private static byte[] IdOf(ushort packetId)
+	{
+		var data = new byte[2];
+		BinaryPrimitives.WriteUInt16BigEndian(data, packetId);
+		return data;
+	}
+
+	private static string NameOf(string command) => command.Split(' ', 2)[0];
+
+	private static Dictionary<string, string> Parameters(string command) => command
+		.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+		.Skip(1)
+		.Select(part => part.Split('=', 2))
+		.ToDictionary(pair => pair[0], pair => pair.Length > 1 ? TsString.Unescape(pair[1]) : "");
+}

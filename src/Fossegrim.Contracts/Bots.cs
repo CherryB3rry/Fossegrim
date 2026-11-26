@@ -18,7 +18,9 @@ public sealed record CreateBotRequest(
 public sealed record BotSummary(Guid Id, string Nickname, BotConnection Connection);
 
 /// <summary>Answer of <c>GET /api/v1/bots/{id}/state</c>.</summary>
-/// <param name="Version">Grows with every change of the state while the server runs.</param>
+/// <param name="Version">
+/// Grows with every change of the bot, including its settings, while the server runs. Events carry it as well.
+/// </param>
 public sealed record BotState(Guid Id, long Version, string Nickname, BotConnection Connection);
 
 /// <param name="Reason">Why the bot is in this state, when that is not obvious.</param>

@@ -10,6 +10,12 @@ internal static class HttpExtensions
 	public static Task<HttpResponseMessage> Put(this HttpClient client, string path, object body) =>
 		client.PutAsJsonAsync(path, body, TestContext.Current.CancellationToken);
 
+	public static Task<HttpResponseMessage> Patch(this HttpClient client, string path, object body) =>
+		client.PatchAsJsonAsync(path, body, TestContext.Current.CancellationToken);
+
+	public static Task<HttpResponseMessage> Delete(this HttpClient client, string path) =>
+		client.DeleteAsync(path, TestContext.Current.CancellationToken);
+
 	public static async Task<T> Get<T>(this HttpClient client, string path)
 	{
 		using var response = await client.GetAsync(path, TestContext.Current.CancellationToken);

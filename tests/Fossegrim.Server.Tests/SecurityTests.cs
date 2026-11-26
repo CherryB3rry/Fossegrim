@@ -28,7 +28,7 @@ public sealed class SecurityTests : ServerTest
 		var token = await AssertNoCors(server.CreateClient(), pairing);
 		Assert.True(token.IsSuccessStatusCode);
 
-		foreach (var path in new[] { "/api/v1/status", "/api/v1/bots" })
+		foreach (var path in new[] { "/api/v1/status", "/api/v1/bots", "/hubs/events" })
 		{
 			using var request = new HttpRequestMessage(HttpMethod.Get, path);
 			await AssertNoCors(server.CreateClient(), request);
@@ -76,6 +76,14 @@ public sealed class SecurityTests : ServerTest
 		var references = typeof(PairingService).Assembly.GetReferencedAssemblies().Select(reference => reference.Name);
 
 		Assert.DoesNotContain("System.Diagnostics.Process", references);
+	}
+
+	[Fact]
+	public void CoreDoesNotKnowHowEventsAreSent()
+	{
+		var references = typeof(PairingService).Assembly.GetReferencedAssemblies().Select(reference => reference.Name);
+
+		Assert.DoesNotContain(references, name => name!.StartsWith("Microsoft.AspNetCore", StringComparison.Ordinal));
 	}
 
 	private static string RepositoryRoot()

@@ -14,9 +14,9 @@ public abstract class ServerTest : IDisposable
 
 	private protected FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 11, 25, 12, 0, 0, TimeSpan.Zero));
 
-	private protected InMemoryServer StartServer(string? listen = null, string? publicAddress = null)
+	private protected InMemoryServer StartServer(string? listen = null, string? publicAddress = null, bool realVoice = false)
 	{
-		var server = new InMemoryServer(DataDirectory, Clock) { Listen = listen, PublicAddress = publicAddress };
+		var server = new InMemoryServer(DataDirectory, Clock) { Listen = listen, PublicAddress = publicAddress, RealVoice = realVoice };
 		servers.Add(server);
 		server.StartServer();
 		return server;
@@ -28,17 +28,28 @@ public abstract class ServerTest : IDisposable
 	/// <summary>A client with the token of a newly paired device. The first device ever would be an Owner.</summary>
 	private protected Task<HttpClient> PairOperator(InMemoryServer server) => Pair(server);
 
-	private async Task<HttpClient> Pair(InMemoryServer server, params string[] options)
+	/// <inheritdoc cref="PairOwner"/>
+	private protected Task<(HttpClient Client, string Token)> PairOwnerWithToken(InMemoryServer server) =>
+		PairWithToken(server, "--owner");
+
+	/// <inheritdoc cref="PairOperator"/>
+	private protected Task<(HttpClient Client, string Token)> PairOperatorWithToken(InMemoryServer server) =>
+		PairWithToken(server);
+
+	private async Task<HttpClient> Pair(InMemoryServer server, params string[] options) =>
+		(await PairWithToken(server, options)).Client;
+
+	private async Task<(HttpClient Client, string Token)> PairWithToken(InMemoryServer server, params string[] options)
 	{
 		var run = await CommandRun.Start(["pair", "--data-dir", DataDirectory, .. options], Clock);
 		var pairing = await server.Pair(InMemoryServer.CodeIn(run.Output));
-		return server.CreateClientWithToken(pairing.Token);
+		return (server.CreateClientWithToken(pairing.Token), pairing.Token);
 	}
 
 	/// <summary>The code that <c>fossegrim-server pair</c> prints for this test's data directory.</summary>
-	protected async Task<string> PairCommandCode()
+	protected async Task<string> PairCommandCode(params string[] options)
 	{
-		var run = await CommandRun.Start(["pair", "--data-dir", DataDirectory], Clock);
+		var run = await CommandRun.Start(["pair", "--data-dir", DataDirectory, .. options], Clock);
 		return InMemoryServer.CodeIn(run.Output);
 	}
 

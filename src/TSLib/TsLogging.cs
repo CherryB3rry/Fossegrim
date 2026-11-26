@@ -54,10 +54,23 @@ public static class TsLogging
 				var current = Volatile.Read(ref binding);
 				if (current is null || !ReferenceEquals(current.Factory, factory))
 				{
-					current = new Binding(factory, factory.CreateLogger(category));
+					current = new Binding(factory, Create(factory));
 					Volatile.Write(ref binding, current);
 				}
 				return current.Logger;
+			}
+		}
+
+		/// <summary>A factory that is replaced can be disposed of before every thread has seen the new one.</summary>
+		private ILogger Create(ILoggerFactory factory)
+		{
+			try
+			{
+				return factory.CreateLogger(category);
+			}
+			catch (ObjectDisposedException)
+			{
+				return NullLogger.Instance;
 			}
 		}
 

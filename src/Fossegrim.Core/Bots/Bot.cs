@@ -19,6 +19,7 @@ internal sealed class Bot
 
 	private readonly BotStorage storage;
 	private readonly IVoiceConnection voice;
+	private readonly IBotEventSink events;
 	private readonly TimeProvider time;
 	private readonly Channel<BotMessage> mailbox = Channel.CreateBounded<BotMessage>(
 		new BoundedChannelOptions(MailboxCapacity) { SingleReader = true });
@@ -59,12 +60,13 @@ internal sealed class Bot
 
 	/// <param name="runtime">What the bot was doing when the server stopped last.</param>
 	public Bot(Guid id, BotConfiguration configuration, BotRuntime runtime, BotStorage storage, IVoiceConnection voice,
-		TimeProvider time)
+		IBotEventSink events, TimeProvider time)
 	{
 		Id = id;
 		this.configuration = configuration;
 		this.storage = storage;
 		this.voice = voice;
+		this.events = events;
 		this.time = time;
 		configuring = Task.FromResult(configuration);
 		(shouldConnect, lastChannel) = storedRuntime = runtime;
@@ -204,8 +206,7 @@ internal sealed class Bot
 			if (changed.Settings.Channel != configuration.Settings.Channel
 				|| changed.Settings.ServerAddress != configuration.Settings.ServerAddress)
 				lastChannel = null;
-			configuration = changed;
-			Change(state with { Nickname = changed.Settings.Nickname });
+			Change(changed);
 			command.Reply.SetResult(changed);
 			break;
 
@@ -260,10 +261,11 @@ internal sealed class Bot
 	{
 		if (connectedAt is { } since && time.GetElapsedTime(since) >= StableConnection)
 			retryDelay = FirstRetryDelay;
-		EndConnection(new BotConnection(ConnectionState.Backoff, reason));
-		var next = attempt = new ConnectionAttempt();
+		var next = new ConnectionAttempt();
 		// Started before anyone can see the new state, so that a clock that is moved on afterwards reaches it.
 		var delay = Task.Delay(retryDelay, time, next.Cancelled);
+		EndConnection(new BotConnection(ConnectionState.Backoff, reason));
+		attempt = next;
 		_ = RetryAsync(delay, next);
 		retryDelay = retryDelay * 2 < LongestRetryDelay ? retryDelay * 2 : LongestRetryDelay;
 	}
@@ -294,8 +296,19 @@ internal sealed class Bot
 	/// <summary>The only place where the state changes.</summary>
 	private void Change(BotState next)
 	{
-		if (next != state)
-			state = next with { Version = state.Version + 1 };
+		if (next == state)
+			return;
+		state = next with { Version = state.Version + 1 };
+		events.Publish(new BotEvent.StateChanged(state));
+	}
+
+	/// <summary>The only place where the configuration changes. It counts as a change of the state version too.</summary>
+	private void Change(BotConfiguration next)
+	{
+		configuration = next;
+		state = state with { Version = state.Version + 1 };
+		events.Publish(new BotEvent.SettingsChanged(Id, state.Version, next));
+		Change(state with { Nickname = next.Settings.Nickname });
 	}
 
 	private async Task<BotConfiguration> ConfigureAsync(Task<BotConfiguration> previous, BotMessage.Configure command)

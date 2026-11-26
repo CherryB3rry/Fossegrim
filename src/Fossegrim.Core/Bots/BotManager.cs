@@ -7,6 +7,7 @@ public sealed class BotManager(
 	IBotStore store,
 	IBotSecretStore secretStore,
 	IVoiceConnectionFactory voiceConnections,
+	IBotEventSink events,
 	IBotErrorReport errors,
 	TimeProvider time)
 {
@@ -51,6 +52,7 @@ public sealed class BotManager(
 			runtime,
 			new BotStorage(changed => Save(id, changed), current => SaveRuntime(id, current)),
 			voiceConnections.Create(),
+			events,
 			time);
 		ImmutableInterlocked.Update(ref bots, all => all.Add(bot));
 		var loop = Task.Run(() => Supervise(bot));

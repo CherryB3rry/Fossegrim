@@ -1,5 +1,7 @@
 using Fossegrim.Core;
 using Fossegrim.Core.Bots;
+using Fossegrim.Core.Devices;
+using Microsoft.AspNetCore.SignalR;
 
 namespace Fossegrim.Server.Api;
 
@@ -12,9 +14,23 @@ internal static class ResultMapping
 		_ => throw new ArgumentOutOfRangeException(nameof(result), result, null),
 	};
 
+	/// <summary>For hub methods: the value, or an error that the calling client receives.</summary>
+	public static T ValueOrHubError<T>(this Result<T> result) => result switch
+	{
+		Result<T>.Ok(var value) => value,
+		Result<T>.Refused(var reason) => throw new HubException(Describe(reason).Detail),
+		_ => throw new ArgumentOutOfRangeException(nameof(result), result, null),
+	};
+
 	private static IResult Problem(Refusal reason)
 	{
-		var (status, detail) = reason switch
+		var (status, detail) = Describe(reason);
+		return TypedResults.Problem(statusCode: status, detail: detail);
+	}
+
+	private static (int Status, string Detail) Describe(Refusal reason)
+	{
+		return reason switch
 		{
 			Refusal.Forbidden => (StatusCodes.Status403Forbidden,
 				"The role of this device does not allow this."),
@@ -34,8 +50,15 @@ internal static class ResultMapping
 				$"A password must have at most {PasswordChanges.MaxLength} characters."),
 			Refusal.InvalidIdentity => (StatusCodes.Status400BadRequest,
 				"This is not a valid TeamSpeak identity."),
+			Refusal.DeviceNotFound => (StatusCodes.Status404NotFound,
+				"There is no such device."),
+			Refusal.InvalidDeviceName => (StatusCodes.Status400BadRequest,
+				$"The device name must have 1 to {Device.MaxNameLength} characters and no control characters."),
+			Refusal.OwnerCannotBeDemoted => (StatusCodes.Status409Conflict,
+				"An Owner cannot be made an Operator. Revoke the device and pair it again with an Operator code."),
+			Refusal.LastOwner => (StatusCodes.Status409Conflict,
+				"The last Owner cannot be revoked. Make another device Owner first."),
 			_ => throw new ArgumentOutOfRangeException(nameof(reason), reason, null),
 		};
-		return TypedResults.Problem(statusCode: status, detail: detail);
 	}
 }

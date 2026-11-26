@@ -8,8 +8,13 @@ internal static class PairingLinkOutput
 {
 	public static void WritePairingLink(this ConsoleOutput console, ServerAddress address, DeviceRole role, string code)
 	{
-		var fingerprint = address.Fingerprint is { } value ? $"&fp=sha256:{value}" : "";
 		console.WriteLine($"Pair a new {role} device with this link. It works once and expires in {PairingCode.Lifetime.TotalMinutes} minutes.");
-		console.WriteLine($"  fossegrim://{address.Host}:{address.Port}/pair?code={code}{fingerprint}");
+		console.WriteLine($"  {PairingLink(address, code)}");
+	}
+
+	public static string PairingLink(ServerAddress address, string code)
+	{
+		var fingerprint = address.Fingerprint is { } value ? $"&fp=sha256:{value}" : "";
+		return $"fossegrim://{address.Host}:{address.Port}/pair?code={code}{fingerprint}";
 	}
 }
