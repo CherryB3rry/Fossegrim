@@ -71,6 +71,7 @@
 
     <ItemGroup>
         <InternalsVisibleTo Include="TSLib.Tests"/>
+        <InternalsVisibleTo Include="TSLib.Testing"/>
     </ItemGroup>
 
     <ItemGroup>

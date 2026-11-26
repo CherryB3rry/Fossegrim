@@ -46,7 +46,8 @@ class M2BGenerator
 					{
 						src.AppendFormatLine("var obj = Get{0}({1});", bookTo.Name, idStr);
 						src.AppendLine("if (obj == null) {");
-						src.AppendFormatLine("Log.LogWarning(\"Internal Book protocol error. 'Apply{0}' has no local object ({{msg}})\", msg);", msg.Name);
+						// Not the message itself: a logger that writes structured data could show all its fields.
+						src.AppendFormatLine("Log.LogWarning(\"Internal Book protocol error. 'Apply{0}' has no local object\");", msg.Name);
 						src.AppendLine("return;");
 						src.PopCloseBrace();
 					}

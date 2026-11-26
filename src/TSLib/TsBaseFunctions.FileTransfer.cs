@@ -104,7 +104,7 @@ partial class TsBaseFunctions
 			if (remoteAddress is null)
 			{
 				token.Status = TransferStatus.Failed;
-				Log.LogTrace("Client is not connected. Transfer failed {@token}", token);
+				Log.LogTrace("Client is not connected. Transfer {0} failed", token.ClientTransferId);
 				return CommandError.ConnectionClosed;
 			}
 			if (token.Status != TransferStatus.Waiting)

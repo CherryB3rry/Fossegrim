@@ -10,6 +10,7 @@
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
+using TSLib.Commands;
 using TSLib.Helper;
 
 namespace TSLib.Messages;
@@ -147,7 +148,8 @@ public class Deserializer
 		}
 		catch (Exception ex)
 		{
-			Log.LogError(ex, "Deserialization format error. Data: class:{0} field:{1} value:{2} msg:{3}", qm.GetType().Name, key.NewUtf8String(), value.NewUtf8String(), line.NewUtf8String());
+			// Neither the value nor the exception, whose message may contain the value.
+			Log.LogError("Deserialization format error. Data: class:{0} field:{1} error:{2}", qm.GetType().Name, CommandLogText.NameOf(key.NewUtf8String()), ex.GetType().Name);
 			return false;
 		}
 	}
