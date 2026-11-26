@@ -1,0 +1,114 @@
+// TS3AudioBot - An advanced Musicbot for Teamspeak 3
+// Copyright (C) 2017  TS3AudioBot contributors
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the Open Software License v. 3.0
+//
+// You should have received a copy of the Open Software License along with this
+// program. If not, see <https://opensource.org/licenses/OSL-3.0>.
+
+using System.Globalization;
+using Fossegrim.Core.Media;
+using Fossegrim.Media.Processes;
+
+namespace Fossegrim.Media;
+
+/// <summary>
+/// Decodes a stream with ffmpeg into 48 kHz 16-bit stereo PCM. ffmpeg may only open web addresses, so that a stream
+/// address can never make it read local files or use other protocols.
+/// </summary>
+public sealed class FfmpegAudioSourceFactory(IProcessRunner runner, MediaTools tools, TimeProvider time) : IAudioSourceFactory
+{
+	/// <summary>How long ffmpeg may take to deliver the first audio.</summary>
+	public static readonly TimeSpan StartTimeout = TimeSpan.FromSeconds(30);
+
+	private const int MaxErrorBytes = 16 * 1024;
+	private const int FirstReadSize = 3840;
+
+	private static readonly string[] PreLinkConf =
+		["-hide_banner", "-nostats", "-nostdin", "-loglevel", "error", "-threads", "1", "-protocol_whitelist", "https,tls,tcp,http"];
+	private static readonly string[] PostLinkConf = ["-vn", "-ac", "2", "-ar", "48000", "-f", "s16le", "-acodec", "pcm_s16le", "pipe:1"];
+
+	public async Task<IAudioSource> OpenAsync(StreamInfo stream, TimeSpan start, CancellationToken cancellationToken)
+	{
+		var url = stream.Url;
+		if (url.Scheme != Uri.UriSchemeHttps && url.Scheme != Uri.UriSchemeHttp)
+			throw new MediaException("The stream is not a web address.");
+
+		string[] seek = start > TimeSpan.Zero
+			? ["-ss", start.ToString(@"hh\:mm\:ss\.fff", CultureInfo.InvariantCulture)]
+			: [];
+		using var timeout = new CancellationTokenSource(StartTimeout, time);
+		using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token, cancellationToken);
+		var process = runner.Start(new ProcessRequest(tools.Ffmpeg, [.. PreLinkConf, .. seek, "-i", url.AbsoluteUri, .. PostLinkConf]), MaxErrorBytes);
+		try
+		{
+			// Waits here rather than on the audio thread, which would only send silence meanwhile.
+			var first = new byte[FirstReadSize];
+			var read = await process.Output.ReadAsync(first, cancellation.Token);
+			if (read == 0)
+				throw new MediaException(await FailureAsync(process, "ffmpeg could not read the stream"));
+			return new FfmpegAudioSource(process, first.AsMemory(0, read));
+		}
+		catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+		{
+			process.Dispose();
+			throw new MediaException($"ffmpeg delivered no audio within {StartTimeout.TotalSeconds:0} seconds.");
+		}
+		catch
+		{
+			process.Dispose();
+			throw;
+		}
+	}
+
+	/// <summary>What ffmpeg said when it ended without audio.</summary>
+	private async Task<string> FailureAsync(IRunningProcess process, string what)
+	{
+		var exited = await Task.WhenAny(process.Exited, Task.Delay(TimeSpan.FromSeconds(1), time)) == process.Exited;
+		var error = process.Error.Trim();
+		return exited && error.Length > 0 ? $"{what}: {error}" : $"{what}.";
+	}
+}
+
+/// <summary>The output of one ffmpeg process. Disposing it kills ffmpeg.</summary>
+internal sealed class FfmpegAudioSource(IRunningProcess process, ReadOnlyMemory<byte> first) : IAudioSource
+{
+	// What was read already while opening, and is handed out first.
+	private ReadOnlyMemory<byte> pending = first;
+	private bool ended;
+
+	public int Read(Span<byte> pcm)
+	{
+		if (!pending.IsEmpty)
+		{
+			var count = Math.Min(pcm.Length, pending.Length);
+			pending.Span[..count].CopyTo(pcm);
+			pending = pending[count..];
+			return count;
+		}
+		if (ended)
+			return 0;
+
+		int read;
+		try
+		{
+			read = process.Output.Read(pcm);
+		}
+		catch (Exception e) when (e is IOException or ObjectDisposedException)
+		{
+			read = 0;
+		}
+		if (read > 0)
+			return read;
+
+		ended = true;
+		// ffmpeg closes its output just before it exits.
+		if (process.Exited.Wait(TimeSpan.FromSeconds(1)) && process.Exited.Result == 0)
+			return 0;
+		var error = process.Error.Trim();
+		throw new MediaException(error.Length > 0 ? $"The stream broke off: {error}" : "The stream broke off.");
+	}
+
+	public void Dispose() => process.Dispose();
+}

@@ -1,0 +1,34 @@
+namespace Fossegrim.Core.Media;
+
+/// <summary>
+/// Port: the audio pipeline of one bot. It reads the current source on its own thread and sends what it reads;
+/// the bot only says which source plays. No member blocks its caller.
+/// </summary>
+public interface IAudioPlayback
+{
+	/// <summary>Raised on any thread, about a source given to <see cref="Play"/>, never after it was replaced or stopped.</summary>
+	event Action<PlaybackEvent> Changed;
+
+	/// <summary>Plays the source instead of the one before, which is disposed. The source belongs to the playback from now on.</summary>
+	void Play(IAudioSource source);
+
+	/// <summary>Disposes the current source, if there is one, and sends nothing more.</summary>
+	void Stop();
+}
+
+public abstract record PlaybackEvent(IAudioSource Source)
+{
+	/// <summary>The first audio of the source was sent.</summary>
+	public sealed record Started(IAudioSource Source) : PlaybackEvent(Source);
+
+	/// <summary>The source has nothing more to play. It is disposed already.</summary>
+	public sealed record Ended(IAudioSource Source, TrackEndReason Reason) : PlaybackEvent(Source);
+}
+
+public enum TrackEndReason
+{
+	Finished,
+
+	/// <summary>The stream broke off before its end.</summary>
+	Error,
+}

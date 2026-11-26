@@ -1,0 +1,90 @@
+// TS3AudioBot - An advanced Musicbot for Teamspeak 3
+// Copyright (C) 2017  TS3AudioBot contributors
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the Open Software License v. 3.0
+//
+// You should have received a copy of the Open Software License along with this
+// program. If not, see <https://opensource.org/licenses/OSL-3.0>.
+
+using System.Text.Json;
+using Fossegrim.Core.Media;
+using Fossegrim.Media.Processes;
+
+namespace Fossegrim.Media;
+
+/// <summary>
+/// Runs yt-dlp and reads what it answers. yt-dlp never reads a configuration file, and the link always comes after
+/// <c>--</c>, so that it is never taken for an option.
+/// </summary>
+internal sealed class YoutubeDl(IProcessRunner runner, MediaTools tools)
+{
+	public static readonly ProcessLimits TrackLimits = new(TimeSpan.FromSeconds(30), 16 * 1024 * 1024, 64 * 1024);
+
+	private static readonly string[] Options = ["--ignore-config", "--no-warnings", "--no-playlist"];
+	private static readonly string[] AudioFormat = ["--format", "bestaudio/best"];
+
+	/// <summary>What yt-dlp knows about one video.</summary>
+	public Task<JsonYtdlDump> GetSingleVideo(string link, CancellationToken cancellationToken) =>
+		Run([.. Options, "--dump-single-json", "--", link], cancellationToken);
+
+	/// <summary>Like <see cref="GetSingleVideo"/>, with the address of the best audio stream in <see cref="JsonYtdlDump.url"/>.</summary>
+	public Task<JsonYtdlDump> GetAudioStream(string link, CancellationToken cancellationToken) =>
+		Run([.. Options, .. AudioFormat, "--dump-single-json", "--", link], cancellationToken);
+
+	private async Task<JsonYtdlDump> Run(string[] arguments, CancellationToken cancellationToken)
+	{
+		var result = await runner.RunAsync(new ProcessRequest(tools.YtDlp, arguments), TrackLimits, cancellationToken);
+		if (result.ExitCode != 0)
+			throw new MediaException(ErrorOf(result.Error));
+		return ParseResponse<JsonYtdlDump>(result.Output);
+	}
+
+	public static T ParseResponse<T>(string? json) where T : notnull
+	{
+		if (string.IsNullOrWhiteSpace(json))
+			throw new MediaException("yt-dlp gave no answer.");
+
+		T? res;
+		try
+		{
+			res = JsonSerializer.Deserialize<T>(json);
+		}
+		catch (JsonException ex)
+		{
+			throw new MediaException("yt-dlp gave an answer that cannot be read.", ex);
+		}
+		return res ?? throw new MediaException("yt-dlp gave no answer.");
+	}
+
+	/// <summary>The last error yt-dlp printed, without its prefix: "ERROR: [youtube] id: This video is unavailable".</summary>
+	private static string ErrorOf(string error)
+	{
+		var line = error.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+			.LastOrDefault(line => line.StartsWith("ERROR:", StringComparison.Ordinal));
+		if (line is null)
+			return "yt-dlp could not find the video.";
+		var message = line["ERROR:".Length..].Trim();
+		if (message.StartsWith('[') && message.IndexOf("]", StringComparison.Ordinal) is var end and > 0)
+		{
+			message = message[(end + 1)..].Trim();
+			var colon = message.IndexOf(": ", StringComparison.Ordinal);
+			if (colon >= 0)
+				message = message[(colon + 2)..];
+		}
+		return message.Length == 0 ? "yt-dlp could not find the video." : message;
+	}
+}
+
+#pragma warning disable IDE1006
+internal sealed class JsonYtdlDump
+{
+	public string? title { get; set; }
+	public string? track { get; set; }
+	public float? duration { get; set; }
+	public string? id { get; set; }
+	public string? webpage_url { get; set; }
+	/// <summary>The address of the stream of the chosen format.</summary>
+	public string? url { get; set; }
+}
+#pragma warning restore IDE1006
