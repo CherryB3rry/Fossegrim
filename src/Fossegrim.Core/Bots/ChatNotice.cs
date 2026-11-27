@@ -20,6 +20,17 @@ public abstract record ChatNotice
 	/// <param name="Reason">What the media source said.</param>
 	public sealed record NotFound(string Link, string Reason) : ChatNotice;
 
+	/// <summary>What plays now, or that nothing does.</summary>
+	public sealed record Current(PlayerView Player) : ChatNotice;
+
+	/// <summary>The start of the queue.</summary>
+	/// <param name="Next">The items that play next, in this order.</param>
+	/// <param name="Total">How many items the whole queue has.</param>
+	public sealed record Queue(IReadOnlyList<QueueItem> Next, int Total) : ChatNotice;
+
+	/// <summary>The chat commands.</summary>
+	public sealed record Help : ChatNotice;
+
 	/// <summary>The player was paused as asked.</summary>
 	public sealed record Paused : ChatNotice;
 

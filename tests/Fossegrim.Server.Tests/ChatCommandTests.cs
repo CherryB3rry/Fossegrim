@@ -143,4 +143,93 @@ public sealed class ChatCommandTests : PlayerTest
 		Assert.Equal(new SentChat(Alice, "There is no such item in the queue. !queue shows the numbers."), await connection.NextChat());
 		Assert.Single(await bot.Queue());
 	}
+
+	[Fact]
+	public async Task QueueShowsTheNextTenItemsPrivately()
+	{
+		var (server, bot) = await StartWithBot();
+		var connection = server.Voice.Connection;
+		for (var i = 1; i <= 12; i++)
+			await Queued(server, bot, $"https://youtu.be/track{i:00}", $"Track {i}");
+
+		connection.Say("!queue");
+
+		var answer = await connection.NextChat();
+		Assert.Equal(Alice, answer.Target);
+		Assert.Equal(
+			string.Join('\n', [
+				"Queue (12):",
+				.. Enumerable.Range(1, 10).Select(i => $"{i}. Track {i} (3:33), requested by Test PC"),
+				"… and 2 more.",
+			]),
+			answer.Text);
+	}
+
+	[Fact]
+	public async Task QueueOfLongTitlesFitsIntoOneMessage()
+	{
+		var (server, bot) = await StartWithBot();
+		var connection = server.Voice.Connection;
+		for (var i = 1; i <= 10; i++)
+			await Queued(server, bot, $"https://youtu.be/track{i:00}", $"Track {i} " + new string('x', 200));
+
+		connection.Say("!queue");
+
+		var text = (await connection.NextChat()).Text;
+		Assert.InRange(text.Length, 900, 1024);
+		Assert.All(Enumerable.Range(1, 10), i => Assert.Contains($"\n{i}. Track {i} x", text));
+	}
+
+	[Fact]
+	public async Task EmptyQueueIsSaidPrivately()
+	{
+		var (server, _) = await StartWithBot();
+		var connection = server.Voice.Connection;
+
+		connection.Say("!queue");
+
+		Assert.Equal(new SentChat(Alice, "The queue is empty."), await connection.NextChat());
+	}
+
+	[Fact]
+	public async Task NowPlayingIsAnsweredWhereItWasAsked()
+	{
+		var (server, bot) = await StartWithBot();
+		var connection = server.Voice.Connection;
+		await Playing(server, bot);
+
+		connection.Say("!np");
+		connection.Say("!NP", isPrivate: true);
+
+		const string Text = $"Now playing: Me at the zoo (0:19), requested by Test PC: {Zoo}";
+		Assert.Equal(new SentChat(Channel, Text), await connection.NextChat());
+		Assert.Equal(new SentChat(Alice, Text), await connection.NextChat());
+	}
+
+	[Fact]
+	public async Task NowPlayingTellsWhenNothingPlays()
+	{
+		var (server, _) = await StartWithBot();
+		var connection = server.Voice.Connection;
+
+		connection.Say("!np");
+
+		Assert.Equal(new SentChat(Channel, "Nothing is playing."), await connection.NextChat());
+	}
+
+	[Fact]
+	public async Task HelpListsTheCommandsPrivately()
+	{
+		var (server, _) = await StartWithBot();
+		var connection = server.Voice.Connection;
+
+		connection.Say("!help");
+
+		var answer = await connection.NextChat();
+		Assert.Equal(Alice, answer.Target);
+		Assert.All(
+			["!play", "!queue", "!np", "!skip", "!remove", "!pause", "!resume", "!stop", "!volume", "!help"],
+			command => Assert.Contains(command, answer.Text));
+		Assert.InRange(answer.Text.Length, 1, 1024);
+	}
 }

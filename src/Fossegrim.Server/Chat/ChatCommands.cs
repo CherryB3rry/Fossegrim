@@ -10,6 +10,9 @@ namespace Fossegrim.Server.Chat;
 /// </summary>
 internal sealed partial class ChatCommands(BotService bots, ILogger<ChatCommands> logger) : IHostedService
 {
+	/// <summary>How many items <c>!queue</c> shows.</summary>
+	private const int QueueShown = 10;
+
 	public Task StartAsync(CancellationToken cancellationToken)
 	{
 		bots.ChatMessageReceived += OnMessage;
@@ -30,6 +33,10 @@ internal sealed partial class ChatCommands(BotService bots, ILogger<ChatCommands
 		Task<Reply?>? handling = name switch
 		{
 			"play" => Play(command, argument),
+			"queue" => Show(command, playback => new Reply(command.Origin.Private,
+				new ChatNotice.Queue([.. playback.Queue.Take(QueueShown)], playback.Queue.Count))),
+			"np" => Show(command, playback => new Reply(command.Origin.Answer, new ChatNotice.Current(playback.Player))),
+			"help" => Task.FromResult<Reply?>(new Reply(command.Origin.Private, new ChatNotice.Help())),
 			"pause" => Done(command, bots.Pause(bot, command.By), new ChatNotice.Paused()),
 			"resume" => Done(command, bots.Play(bot, command.By), new ChatNotice.Resumed()),
 			"skip" => Skip(command),
@@ -47,6 +54,15 @@ internal sealed partial class ChatCommands(BotService bots, ILogger<ChatCommands
 		await bots.Enqueue(command.Bot, query, command.By, command.Origin) is Result<Guid>.Refused(var reason)
 			? command.Refused(reason)
 			: null;
+
+	/// <summary>Answers from what plays and what follows.</summary>
+	private Task<Reply?> Show(Command command, Func<PlaybackView, Reply> answer) =>
+		Task.FromResult<Reply?>(bots.Playback(command.Bot, command.By) switch
+		{
+			Result<PlaybackView>.Ok(var playback) => answer(playback),
+			Result<PlaybackView>.Refused(var reason) => command.Refused(reason),
+			_ => null,
+		});
 
 	/// <summary>Numbered as <c>!queue</c> shows the queue, from 1 for the item that plays next.</summary>
 	private Task<Reply?> Remove(Command command, string argument) => bots.Playback(command.Bot, command.By) switch
