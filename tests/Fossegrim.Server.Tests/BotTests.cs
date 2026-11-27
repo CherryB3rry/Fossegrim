@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Fossegrim.Contracts;
 
 namespace Fossegrim.Server.Tests;
@@ -22,6 +23,21 @@ public sealed class BotTests : ServerTest
 		var state = await owner.Get<BotState>($"/api/v1/bots/{created.Id}/state");
 		Assert.Equivalent(created, state, strict: true);
 		Assert.Equal(ConnectionState.Stopped, state.Connection.State);
+	}
+
+	[Fact]
+	public async Task ListTellsOnlyWhichBotsThereAreAndHowTheyAreConnected()
+	{
+		var server = StartServer();
+		using var owner = await PairOwner(server);
+		using (await owner.Post("/api/v1/bots", NewBot))
+		{
+		}
+
+		using var list = JsonDocument.Parse(await owner.GetStringAsync("/api/v1/bots", TestContext.Current.CancellationToken));
+
+		var bot = Assert.Single(list.RootElement.EnumerateArray());
+		Assert.Equal(["connection", "id", "nickname"], bot.EnumerateObject().Select(property => property.Name).Order());
 	}
 
 	[Fact]
