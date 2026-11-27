@@ -270,6 +270,19 @@ public sealed class YoutubeSourceTests
 		Assert.Equal(1, reports);
 	}
 
+	[Fact]
+	public async Task CallThatSucceedsIsReported()
+	{
+		var tools = new MediaTools("/opt/yt-dlp", "/opt/ffmpeg");
+		var reports = 0;
+		tools.YtDlpWorked += () => reports++;
+		runner.AnswerWith("track.json");
+
+		await new YoutubeSource(runner, tools).ResolveAsync(Zoo, 1, TestContext.Current.CancellationToken);
+
+		Assert.Equal(1, reports);
+	}
+
 	[Theory]
 	[InlineData("unavailable.stderr.txt")]
 	// What yt-dlp adds to every error it did not expect, also to its own bugs.

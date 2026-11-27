@@ -22,7 +22,7 @@ public enum ToolState
 
 	/// <summary>
 	/// Deno is older than yt-dlp needs, or yt-dlp failed in a way that means it is too old for YouTube. yt-dlp stays so
-	/// until another version of it is found.
+	/// until another version of it is found or a call of it succeeds.
 	/// </summary>
 	TooOld,
 }

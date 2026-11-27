@@ -21,12 +21,17 @@ public sealed class MediaTools
 	/// <summary>yt-dlp failed with an error that means it is too old for YouTube.</summary>
 	public event Action? YtDlpTooOld;
 
+	/// <summary>A call of yt-dlp succeeded.</summary>
+	public event Action? YtDlpWorked;
+
 	/// <summary>What every call of yt-dlp starts with: the JavaScript runtime it shall use, if there is one.</summary>
 	internal IReadOnlyList<string> YtDlpOptions => current.Deno is { } deno ? ["--js-runtimes", $"deno:{deno}"] : [];
 
 	internal void Use(string ytDlp, string ffmpeg, string? deno) => current = new Paths(ytDlp, ffmpeg, deno);
 
 	internal void ReportYtDlpTooOld() => YtDlpTooOld?.Invoke();
+
+	internal void ReportYtDlpWorked() => YtDlpWorked?.Invoke();
 
 	private sealed record Paths(string YtDlp, string Ffmpeg, string? Deno);
 }

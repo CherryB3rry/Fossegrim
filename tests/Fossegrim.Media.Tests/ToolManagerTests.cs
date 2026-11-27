@@ -354,6 +354,25 @@ public sealed class ToolManagerTests : IAsyncDisposable
 	}
 
 	[Fact]
+	public async Task YtDlpIsNoLongerTooOldOnceItWorksAgain()
+	{
+		runner.Install(searchPath.Add("yt-dlp"), "2025.09.26\n");
+		manager.ApplySettings(ToolSettings.Default with { YtDlp = YtDlpSource.System });
+		await Check();
+		var reports = new List<bool>();
+		manager.YtDlpTooOld += reports.Add;
+		tools.ReportYtDlpTooOld();
+
+		tools.ReportYtDlpWorked();
+
+		Assert.Equal(new ToolStatus(ToolState.Found, "2025.09.26"), manager.Status.YtDlp);
+		await Check();
+		Assert.Equal(new ToolStatus(ToolState.Found, "2025.09.26"), manager.Status.YtDlp);
+		tools.ReportYtDlpTooOld();
+		Assert.Equal([false, false], reports);
+	}
+
+	[Fact]
 	public async Task SystemYtDlpThatIsTooOldIsReportedWithoutAnUpdate()
 	{
 		runner.Install(searchPath.Add("yt-dlp"), "2025.09.26\n");

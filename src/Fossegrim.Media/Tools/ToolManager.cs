@@ -46,6 +46,7 @@ public sealed partial class ToolManager : IMediaToolSwitch, IAsyncDisposable
 		this.time = time;
 		this.logger = logger;
 		tools.YtDlpTooOld += OnYtDlpTooOld;
+		tools.YtDlpWorked += OnYtDlpWorked;
 	}
 
 	public ToolsStatus Status
@@ -58,8 +59,8 @@ public sealed partial class ToolManager : IMediaToolSwitch, IAsyncDisposable
 	}
 
 	/// <summary>
-	/// yt-dlp has just turned out to be too old for YouTube. Raised once until another version is found; tells whether
-	/// the server tries to update it now.
+	/// yt-dlp has just turned out to be too old for YouTube. Raised once until another version is found or a call of it
+	/// succeeds; tells whether the server tries to update it now.
 	/// </summary>
 	public event Action<bool>? YtDlpTooOld;
 
@@ -114,6 +115,7 @@ public sealed partial class ToolManager : IMediaToolSwitch, IAsyncDisposable
 	public async ValueTask DisposeAsync()
 	{
 		tools.YtDlpTooOld -= OnYtDlpTooOld;
+		tools.YtDlpWorked -= OnYtDlpWorked;
 		await StopAsync();
 	}
 
@@ -180,7 +182,21 @@ public sealed partial class ToolManager : IMediaToolSwitch, IAsyncDisposable
 			Wake();
 	}
 
-	/// <summary>yt-dlp stays too old as long as its version is the same.</summary>
+	/// <summary>yt-dlp that was too old is fine again once a call of it has succeeded.</summary>
+	private void OnYtDlpWorked()
+	{
+		string? version;
+		lock (gate)
+		{
+			if (status.YtDlp.State is not ToolState.TooOld)
+				return;
+			status = status with { YtDlp = status.YtDlp with { State = ToolState.Found } };
+			version = status.YtDlp.Version;
+		}
+		LogWorksAgain(version);
+	}
+
+	/// <summary>yt-dlp stays too old as long as its version is the same and no call of it succeeds.</summary>
 	private void Report(ToolStatus ytDlp, ToolStatus ffmpeg, ToolStatus deno)
 	{
 		ToolsStatus before;
@@ -331,6 +347,9 @@ public sealed partial class ToolManager : IMediaToolSwitch, IAsyncDisposable
 
 	[LoggerMessage(LogLevel.Warning, "The version of {Program} cannot be read, so it is not used")]
 	private partial void LogDenoVersionUnknown(string program);
+
+	[LoggerMessage(LogLevel.Information, "yt-dlp {Version} works with YouTube again")]
+	private partial void LogWorksAgain(string? version);
 
 	[LoggerMessage(LogLevel.Warning, "yt-dlp {Version} is too old for YouTube")]
 	private partial void LogTooOld(string? version);

@@ -53,7 +53,9 @@ internal sealed class YoutubeDl(IProcessRunner runner, MediaTools tools)
 		var result = await runner.RunAsync(new ProcessRequest(tools.YtDlp, [.. tools.YtDlpOptions, .. arguments]), limits, cancellationToken);
 		if (result.ExitCode != 0)
 			throw Failure(result.Error);
-		return ParseResponse<JsonYtdlDump>(result.Output);
+		var response = ParseResponse<JsonYtdlDump>(result.Output);
+		tools.ReportYtDlpWorked();
+		return response;
 	}
 
 	public static T ParseResponse<T>(string? json) where T : notnull

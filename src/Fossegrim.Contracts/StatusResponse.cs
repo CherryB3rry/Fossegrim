@@ -54,7 +54,7 @@ public enum ToolState
 
 	/// <summary>
 	/// Deno is older than yt-dlp needs, or yt-dlp failed in a way that means it is too old for YouTube. The server's own
-	/// yt-dlp is then updated at once, if updates are on.
+	/// yt-dlp is then updated at once, if updates are on. yt-dlp is found again once a call of it succeeds.
 	/// </summary>
 	[JsonStringEnumMemberName("tooOld")]
 	TooOld,
