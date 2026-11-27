@@ -35,6 +35,7 @@ internal sealed class EventClient : IAsyncDisposable
 		Receive<NowPlayingChanged>(nameof(IEventClient.NowPlayingChanged));
 		Receive<BotSettingsChanged>(nameof(IEventClient.SettingsChanged));
 		Receive<DevicesChanged>(nameof(IEventClient.DevicesChanged));
+		Receive<Notification>(nameof(IEventClient.Notification));
 	}
 
 	/// <param name="token">The device token; <c>null</c> for none.</param>

@@ -21,11 +21,11 @@ internal static partial class ServerSettingsEndpoint
 		ServerSettingsRequest request, ClaimsPrincipal user, ServerSettingsService service, ListenAddress listen,
 		ILoggerFactory loggers)
 	{
-		var change = new ServerSettingsChange(request.NetworkAccess?.Enabled, request.Logging?.Level.ToCore());
+		var change = new ServerSettingsChange(request.NetworkAccess?.Enabled, request.Logging?.Level.ToCore(), request.YtDlp?.ToCore());
 		return service.Change(change, user.ToRequester()).ToHttp(changed =>
 		{
 			LogChanged(loggers.CreateLogger(typeof(ServerSettingsEndpoint).FullName!),
-				user.FindFirstValue(ClaimTypes.Name)!, changed.NetworkAccess, changed.LogLevel);
+				user.FindFirstValue(ClaimTypes.Name)!, changed.NetworkAccess, changed.LogLevel, changed.Tools);
 			return Answer(changed, listen);
 		});
 	}
@@ -33,8 +33,10 @@ internal static partial class ServerSettingsEndpoint
 	private static IResult Answer(ServerSettings settings, ListenAddress listen) =>
 		TypedResults.Ok(new ServerSettingsResponse(
 			new NetworkAccessResponse(settings.NetworkAccess, listen.IsNetworkAccess, listen.IsSetAtStart),
-			new LoggingSettings(settings.LogLevel.ToContract())));
+			new LoggingSettings(settings.LogLevel.ToContract()),
+			settings.Tools.ToContract()));
 
-	[LoggerMessage(LogLevel.Information, "{Device} changed the server settings: network access {NetworkAccess}, log level {LogLevel}")]
-	private static partial void LogChanged(ILogger logger, string device, bool networkAccess, Core.Settings.ServerLogLevel logLevel);
+	[LoggerMessage(LogLevel.Information, "{Device} changed the server settings: network access {NetworkAccess}, log level {LogLevel}, tools {Tools}")]
+	private static partial void LogChanged(ILogger logger, string device, bool networkAccess, Core.Settings.ServerLogLevel logLevel,
+		Core.Settings.ToolSettings tools);
 }

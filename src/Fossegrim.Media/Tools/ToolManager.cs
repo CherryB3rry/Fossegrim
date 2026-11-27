@@ -104,14 +104,19 @@ public sealed partial class ToolManager : IMediaToolSwitch, IAsyncDisposable
 		}
 	}
 
-	public async ValueTask DisposeAsync()
+	/// <summary>Ends the checks; one that runs is given up.</summary>
+	public async Task StopAsync()
 	{
-		tools.YtDlpTooOld -= OnYtDlpTooOld;
 		await stopping.CancelAsync();
 		if (loop is not null)
 			await loop;
-		stopping.Dispose();
-		releases.Dispose();
+	}
+
+	/// <summary>May be called more than once. The token source has no timer, so it is left to the garbage collector.</summary>
+	public async ValueTask DisposeAsync()
+	{
+		tools.YtDlpTooOld -= OnYtDlpTooOld;
+		await StopAsync();
 	}
 
 	private async Task RunAsync(CancellationToken cancellationToken)

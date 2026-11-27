@@ -1,5 +1,6 @@
 using Contracts = Fossegrim.Contracts;
 using Core = Fossegrim.Core;
+using Media = Fossegrim.Media;
 
 namespace Fossegrim.Server.Api;
 
@@ -24,6 +25,36 @@ internal static class ContractMapping
 
 	public static Contracts.PairedDevice ToContract(this Core.Devices.Device device) =>
 		new(device.Id, device.Name, device.Role.ToContract(), device.CreatedAt, device.LastSeen);
+
+	public static Contracts.YtDlpSettings ToContract(this Core.Settings.ToolSettings tools) => new(
+		tools.YtDlp switch
+		{
+			Core.Settings.YtDlpSource.Managed => Contracts.YtDlpSource.Managed,
+			Core.Settings.YtDlpSource.System => Contracts.YtDlpSource.System,
+			_ => throw new ArgumentOutOfRangeException(nameof(tools), tools.YtDlp, null),
+		},
+		tools.YtDlpPath, tools.YtDlpUpdates, tools.DenoPath);
+
+	public static Core.Settings.ToolSettings ToCore(this Contracts.YtDlpSettings tools) => new(
+		tools.Source switch
+		{
+			Contracts.YtDlpSource.Managed => Core.Settings.YtDlpSource.Managed,
+			Contracts.YtDlpSource.System => Core.Settings.YtDlpSource.System,
+			_ => throw new ArgumentOutOfRangeException(nameof(tools), tools.Source, null),
+		},
+		tools.Path, tools.Updates, tools.DenoPath);
+
+	public static Contracts.ToolsStatus ToContract(this Media.Tools.ToolsStatus status) =>
+		new(status.YtDlp.ToContract(), status.Ffmpeg.ToContract(), status.Deno.ToContract());
+
+	private static Contracts.ToolStatus ToContract(this Media.Tools.ToolStatus status) => new(status.State switch
+	{
+		Media.Tools.ToolState.Checking => Contracts.ToolState.Checking,
+		Media.Tools.ToolState.Found => Contracts.ToolState.Found,
+		Media.Tools.ToolState.Missing => Contracts.ToolState.Missing,
+		Media.Tools.ToolState.TooOld => Contracts.ToolState.TooOld,
+		_ => throw new ArgumentOutOfRangeException(nameof(status), status.State, null),
+	}, status.Version);
 
 	public static Contracts.ServerLogLevel ToContract(this Core.Settings.ServerLogLevel level) => level switch
 	{

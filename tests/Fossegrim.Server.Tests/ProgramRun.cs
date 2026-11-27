@@ -9,6 +9,9 @@ internal sealed class ProgramRun : IDisposable
 {
 	private static readonly TimeSpan Patience = TimeSpan.FromSeconds(20);
 
+	/// <summary>The discard port of the machine itself, where nothing listens.</summary>
+	private const string Unreachable = "http://127.0.0.1:9";
+
 	private readonly Process process;
 	private readonly StringBuilder output = new();
 	private readonly StringBuilder error = new();
@@ -29,6 +32,11 @@ internal sealed class ProgramRun : IDisposable
 			RedirectStandardOutput = true,
 			RedirectStandardError = true,
 		};
+		// The server asks GitHub for yt-dlp on its start. Through a proxy that cannot be reached, nothing leaves the machine.
+		foreach (var proxy in new[] { "HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY", "https_proxy", "http_proxy", "all_proxy" })
+			start.Environment[proxy] = Unreachable;
+		start.Environment.Remove("NO_PROXY");
+		start.Environment.Remove("no_proxy");
 		start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "fossegrim-server.dll"));
 		foreach (var arg in args)
 			start.ArgumentList.Add(arg);

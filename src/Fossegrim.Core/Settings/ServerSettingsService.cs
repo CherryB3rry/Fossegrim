@@ -1,7 +1,7 @@
 namespace Fossegrim.Core.Settings;
 
 /// <summary>Use cases: read and change the server settings. Only Owners may.</summary>
-public sealed class ServerSettingsService(IServerSettingsStore store, ILogLevelSwitch logLevel)
+public sealed class ServerSettingsService(IServerSettingsStore store, ILogLevelSwitch logLevel, IMediaToolSwitch tools)
 {
 	private readonly Lock gate = new();
 
@@ -9,7 +9,11 @@ public sealed class ServerSettingsService(IServerSettingsStore store, ILogLevelS
 	public void Start()
 	{
 		lock (gate)
-			logLevel.Set(store.Load().LogLevel);
+		{
+			var settings = store.Load();
+			logLevel.Set(settings.LogLevel);
+			tools.Use(settings.Tools);
+		}
 	}
 
 	public Result<ServerSettings> Read(Requester by) => by.IsAtLeast(RequesterRole.Owner) ? store.Load() : Refusal.Forbidden;
@@ -19,20 +23,25 @@ public sealed class ServerSettingsService(IServerSettingsStore store, ILogLevelS
 	{
 		if (!by.IsAtLeast(RequesterRole.Owner))
 			return Refusal.Forbidden;
+		if (change.Tools is { IsValid: false })
+			return Refusal.InvalidToolPath;
 		lock (gate)
 		{
 			var settings = change.AppliedTo(store.Load());
 			store.Save(settings);
 			logLevel.Set(settings.LogLevel);
+			tools.Use(settings.Tools);
 			return settings;
 		}
 	}
 }
 
 /// <summary>What changes of the server settings. <c>null</c> keeps what it is.</summary>
-public sealed record ServerSettingsChange(bool? NetworkAccess = null, ServerLogLevel? LogLevel = null)
+/// <param name="Tools">All tool settings at once.</param>
+public sealed record ServerSettingsChange(bool? NetworkAccess = null, ServerLogLevel? LogLevel = null, ToolSettings? Tools = null)
 {
 	internal ServerSettings AppliedTo(ServerSettings settings) => new(
 		NetworkAccess ?? settings.NetworkAccess,
-		LogLevel ?? settings.LogLevel);
+		LogLevel ?? settings.LogLevel,
+		Tools ?? settings.Tools);
 }

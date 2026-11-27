@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Fossegrim.Contracts;
 
 /// <summary>
@@ -31,6 +33,9 @@ public interface IEventClient
 
 	/// <summary>Only for Owners, whether they have joined a bot or not.</summary>
 	Task DevicesChanged(DevicesChanged change);
+
+	/// <summary>A short message to show. Those of no bot reach every connection.</summary>
+	Task Notification(Notification notification);
 }
 
 /// <summary>The connection state of a bot.</summary>
@@ -50,3 +55,16 @@ public sealed record BotSettingsChanged(Guid BotId, long Version, BotSettings Se
 /// a device that is only seen again sends nothing. The version is that of the device list, not of a bot.
 /// </summary>
 public sealed record DevicesChanged(long Version, IReadOnlyList<PairedDevice> Devices);
+
+/// <summary>Something the app shows for a moment. It is no state, so it has no version.</summary>
+/// <param name="Text">The message in English; an app in another language shows its own text for the kind.</param>
+/// <param name="BotId">The bot it is about; <c>null</c> for the whole server.</param>
+public sealed record Notification(NotificationKind Kind, string Text, Guid? BotId);
+
+[JsonConverter(typeof(JsonStringEnumConverter<NotificationKind>))]
+public enum NotificationKind
+{
+	/// <summary>yt-dlp failed in a way that means it is too old for YouTube. <c>GET /api/v1/status</c> shows it as well.</summary>
+	[JsonStringEnumMemberName("ytDlpTooOld")]
+	YtDlpTooOld,
+}

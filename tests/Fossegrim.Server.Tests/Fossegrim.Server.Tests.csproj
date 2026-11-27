@@ -26,4 +26,11 @@
         <ProjectReference Include="..\TSLib.Testing\TSLib.Testing.csproj"/>
     </ItemGroup>
 
+    <!-- GitHub with the recorded release of yt-dlp, shared with the tests of Fossegrim.Media. -->
+    <ItemGroup>
+        <Compile Include="../Fossegrim.Media.Tests/FakeGitHub.cs" Link="FakeGitHub.cs"/>
+        <None Include="../Fossegrim.Media.Tests/Recorded/yt-dlp-release/*" Link="Recorded/yt-dlp-release/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
+        <None Include="../Fossegrim.Media.Tests/Recorded/too-old.stderr.txt" Link="Recorded/too-old.stderr.txt" CopyToOutputDirectory="PreserveNewest"/>
+    </ItemGroup>
+
 </Project>

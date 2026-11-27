@@ -56,6 +56,8 @@ public sealed class StatusTests : ServerTest
 		var status = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(await response.Text())!;
 		Assert.NotEmpty(status["version"].GetString()!);
 		status.Remove("version");
+		// The tools are checked in the background; ToolTests show them.
+		Assert.True(status.Remove("tools"));
 		return JsonSerializer.Serialize(status);
 	}
 }

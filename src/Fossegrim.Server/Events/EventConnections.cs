@@ -80,6 +80,14 @@ internal sealed partial class EventConnections(
 			connection.Send(RequesterRole.Owner, send);
 	}
 
+	/// <summary>A notification of the whole server reaches every connection.</summary>
+	public void Notify(Notification notification)
+	{
+		Func<IEventClient, Task> send = client => client.Notification(notification);
+		foreach (var connection in open.Values)
+			connection.Send(RequesterRole.Operator, send);
+	}
+
 	public void Revoked(Guid deviceId)
 	{
 		foreach (var connection in open.Values)

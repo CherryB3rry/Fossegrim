@@ -76,6 +76,12 @@ internal sealed class Database(DataDirectory directory)
 			UNIQUE (bot_id, position)
 		) STRICT;
 		""",
+		"""
+		ALTER TABLE server_settings ADD COLUMN yt_dlp_source TEXT NOT NULL DEFAULT 'Managed';
+		ALTER TABLE server_settings ADD COLUMN yt_dlp_path TEXT;
+		ALTER TABLE server_settings ADD COLUMN yt_dlp_updates INTEGER NOT NULL DEFAULT 1;
+		ALTER TABLE server_settings ADD COLUMN deno_path TEXT;
+		""",
 	];
 
 	// No pooling: the server and the pair command use the same file from two processes,

@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 namespace Fossegrim.Contracts;
 
 /// <summary>Answer of <c>GET</c> and <c>PUT /api/v1/server/settings</c>.</summary>
-public sealed record ServerSettingsResponse(NetworkAccessResponse NetworkAccess, LoggingSettings Logging);
+public sealed record ServerSettingsResponse(NetworkAccessResponse NetworkAccess, LoggingSettings Logging, YtDlpSettings YtDlp);
 
 /// <param name="Enabled">The setting. It takes effect on the next start of the server.</param>
 /// <param name="Active">Whether the running server is reachable from the network.</param>
@@ -14,7 +14,7 @@ public sealed record ServerSettingsResponse(NetworkAccessResponse NetworkAccess,
 public sealed record NetworkAccessResponse(bool Enabled, bool Active, bool SetAtStart);
 
 /// <summary>Body of <c>PUT /api/v1/server/settings</c>. What is missing stays as it is.</summary>
-public sealed record ServerSettingsRequest(NetworkAccessRequest? NetworkAccess, LoggingSettings? Logging);
+public sealed record ServerSettingsRequest(NetworkAccessRequest? NetworkAccess, LoggingSettings? Logging, YtDlpSettings? YtDlp);
 
 public sealed record NetworkAccessRequest([property: JsonRequired] bool Enabled);
 
@@ -22,6 +22,45 @@ public sealed record NetworkAccessRequest([property: JsonRequired] bool Enabled)
 /// How much the server and TeamSpeak connections log; takes effect at once. Logs of .NET itself only show warnings and errors.
 /// </param>
 public sealed record LoggingSettings([property: JsonRequired] ServerLogLevel Level);
+
+/// <summary>Which yt-dlp the server runs, and the JavaScript runtime it gives to yt-dlp. Takes effect at once.</summary>
+/// <param name="Source">The server's own copy of the official release, or one installed on the machine.</param>
+/// <param name="Path">
+/// The full path of the yt-dlp on the machine; <c>null</c> to look for <c>yt-dlp</c> on the search path of the server.
+/// Only used with <see cref="YtDlpSource.System"/>.
+/// </param>
+/// <param name="Updates">
+/// Whether the server keeps its own copy up to date: it asks GitHub on start and once a day. Off, the server never
+/// contacts GitHub.
+/// </param>
+/// <param name="DenoPath">The full path of Deno; <c>null</c> to look for <c>deno</c> on the search path of the server.</param>
+public sealed record YtDlpSettings(
+	[property: JsonRequired] YtDlpSource Source,
+	string? Path,
+	[property: JsonRequired] bool Updates,
+	string? DenoPath);
+
+/// <summary>Only the names. .NET's converter for enums would also take numbers.</summary>
+[JsonConverter(typeof(YtDlpSourceConverter))]
+public enum YtDlpSource
+{
+	Managed,
+	System,
+}
+
+public sealed class YtDlpSourceConverter : JsonConverter<YtDlpSource>
+{
+	public override YtDlpSource Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+		reader.TokenType == JsonTokenType.String ? reader.GetString() switch
+		{
+			"managed" => YtDlpSource.Managed,
+			"system" => YtDlpSource.System,
+			_ => throw new JsonException("Unknown source of yt-dlp."),
+		} : throw new JsonException("Unknown source of yt-dlp.");
+
+	public override void Write(Utf8JsonWriter writer, YtDlpSource value, JsonSerializerOptions options) =>
+		writer.WriteStringValue(value.ToString().ToLowerInvariant());
+}
 
 [JsonConverter(typeof(ServerLogLevelConverter))]
 public enum ServerLogLevel

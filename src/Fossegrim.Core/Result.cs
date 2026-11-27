@@ -57,4 +57,7 @@ public enum Refusal
 
 	/// <summary>Only http and https links to the hosts of a media source can be played.</summary>
 	LinkNotAllowed,
+
+	/// <summary>The path of a tool must be complete, see <see cref="Settings.ToolSettings.IsValid"/>.</summary>
+	InvalidToolPath,
 }

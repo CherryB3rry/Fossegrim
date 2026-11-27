@@ -19,6 +19,7 @@ internal sealed record CommandRun(int ExitCode, string Output, string Error)
 		var exitCode = await ServerProgram.RunAsync(args, output, error, services =>
 		{
 			services.Replace(ServiceDescriptor.Singleton(clock));
+			new FakeTools().ReplaceIn(services, dataDirectory: null);
 			services.AddHostedService<StopAtOnce>();
 			replaceServices?.Invoke(services);
 		});
