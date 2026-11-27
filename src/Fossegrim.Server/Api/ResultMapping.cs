@@ -1,6 +1,7 @@
 using Fossegrim.Core;
 using Fossegrim.Core.Bots;
 using Fossegrim.Core.Devices;
+using Fossegrim.Core.Settings;
 using Microsoft.AspNetCore.SignalR;
 
 namespace Fossegrim.Server.Api;
@@ -60,6 +61,8 @@ internal static class ResultMapping
 				"The last Owner cannot be revoked. Make another device Owner first."),
 			Refusal.LinkNotAllowed => (StatusCodes.Status400BadRequest,
 				"Only http and https links to YouTube can be played."),
+			Refusal.InvalidPlaylistLimit => (StatusCodes.Status400BadRequest,
+				$"The playlist limit must be 1 to {ServerSettings.MaxPlaylistLimit}."),
 			Refusal.InvalidToolPath => (StatusCodes.Status400BadRequest,
 				$"The path of a tool must be complete, from the root of the file system, and have at most {Core.Settings.ToolSettings.MaxPathLength} characters."),
 			_ => throw new ArgumentOutOfRangeException(nameof(reason), reason, null),

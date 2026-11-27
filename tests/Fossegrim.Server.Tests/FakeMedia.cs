@@ -5,22 +5,25 @@ using Fossegrim.Core.Media;
 
 namespace Fossegrim.Server.Tests;
 
-/// <summary>Stands for YouTube and ffmpeg: knows the tracks the test adds, and opens audio that is never read.</summary>
+/// <summary>Stands for YouTube and ffmpeg: knows the tracks, searches and playlists the test adds, and opens audio that is never read.</summary>
 internal sealed class FakeMedia : IMediaSource, IAudioSourceFactory
 {
 	private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
 	private static readonly string[] Hosts = ["www.youtube.com", "youtube.com", "youtu.be"];
 
-	private readonly ConcurrentDictionary<string, Func<Task<TrackInfo>>> tracks = new();
+	private readonly ConcurrentDictionary<string, Func<int, Task<IReadOnlyList<TrackInfo>>>> tracks = new();
 	private readonly ConcurrentDictionary<string, string> brokenStreams = new();
 	private readonly Channel<FakeAudioSource> opened = Channel.CreateUnbounded<FakeAudioSource>();
-	private ImmutableList<string> resolved = [];
+	private ImmutableList<(string Query, int MaxItems)> resolutions = [];
 	private ImmutableList<TrackInfo> streamed = [];
 
 	public string Id => "youtube";
 
 	/// <summary>Every query that was resolved, in order.</summary>
-	public IReadOnlyList<string> Resolved => resolved;
+	public IReadOnlyList<string> Resolved => [.. resolutions.Select(resolution => resolution.Query)];
+
+	/// <summary>Every query that was resolved with the number of tracks it was allowed to give, in order.</summary>
+	public IReadOnlyList<(string Query, int MaxItems)> Resolutions => resolutions;
 
 	/// <summary>Every track a stream was asked for, in order.</summary>
 	public IReadOnlyList<TrackInfo> Streamed => streamed;
@@ -29,19 +32,34 @@ internal sealed class FakeMedia : IMediaSource, IAudioSourceFactory
 	public TrackInfo Add(string link, string title, TimeSpan? duration = null)
 	{
 		var track = new TrackInfo(Id, link, title, duration);
-		tracks[link] = () => Task.FromResult(track);
+		tracks[link] = _ => Task.FromResult<IReadOnlyList<TrackInfo>>([track]);
 		return track;
 	}
+
+	/// <summary>Makes a search term find the track of a link.</summary>
+	public TrackInfo AddSearch(string term, string link, string title, TimeSpan? duration = null)
+	{
+		var track = new TrackInfo(Id, link, title, duration);
+		tracks[term] = _ => Task.FromResult<IReadOnlyList<TrackInfo>>([track]);
+		return track;
+	}
+
+	/// <summary>Makes a link resolve to as many of these tracks as it is allowed to give.</summary>
+	public void AddPlaylist(string link, params TrackInfo[] entries) =>
+		tracks[link] = maxItems => Task.FromResult<IReadOnlyList<TrackInfo>>([.. entries.Take(maxItems)]);
+
+	/// <summary>A track of this source, to be part of a playlist.</summary>
+	public TrackInfo Track(string link, string title, TimeSpan? duration = null) => new(Id, link, title, duration);
 
 	/// <summary>Makes a link resolve to a track once the returned source is completed.</summary>
 	public TaskCompletionSource Hold(string link, string title, TimeSpan? duration = null)
 	{
 		var track = new TrackInfo(Id, link, title, duration);
 		var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-		tracks[link] = async () =>
+		tracks[link] = async _ =>
 		{
 			await release.Task;
-			return track;
+			return [track];
 		};
 		return release;
 	}
@@ -57,10 +75,10 @@ internal sealed class FakeMedia : IMediaSource, IAudioSourceFactory
 
 	public async Task<IReadOnlyList<TrackInfo>> ResolveAsync(string query, int maxItems, CancellationToken cancellationToken)
 	{
-		ImmutableInterlocked.Update(ref resolved, all => all.Add(query));
-		if (!tracks.TryGetValue(query, out var track))
+		ImmutableInterlocked.Update(ref resolutions, all => all.Add((query, maxItems)));
+		if (!tracks.TryGetValue(query, out var found))
 			throw new MediaException("This video is unavailable.");
-		return [await track().WaitAsync(cancellationToken)];
+		return await found(maxItems).WaitAsync(cancellationToken);
 	}
 
 	public Task<StreamInfo> GetStreamAsync(TrackInfo track, CancellationToken cancellationToken)

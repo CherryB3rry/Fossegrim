@@ -34,8 +34,9 @@ internal abstract record BotMessage
 	/// <param name="Origin">Where to answer in chat; <c>null</c> for a request that did not come by chat.</param>
 	public sealed record Enqueue(string Query, Requester By, ChatOrigin? Origin) : Command<Result<Guid>>;
 
-	/// <summary>The media source found what an item stands for.</summary>
-	public sealed record Resolved(Guid Item, IReadOnlyList<TrackInfo> Tracks) : BotMessage;
+	/// <summary>The media source found what an item stands for: one track, or the tracks of a playlist.</summary>
+	/// <param name="Limit">How many tracks the media source was allowed to find.</param>
+	public sealed record Resolved(Guid Item, IReadOnlyList<TrackInfo> Tracks, int Limit) : BotMessage;
 
 	/// <summary>The media source found nothing for an item.</summary>
 	public sealed record NotResolved(Guid Item, string Reason) : BotMessage;

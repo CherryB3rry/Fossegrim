@@ -128,6 +128,7 @@ public sealed class DeviceTests : ServerTest
 			ALTER TABLE bots DROP COLUMN should_connect;
 			ALTER TABLE bots DROP COLUMN last_channel;
 			DROP TABLE queue_items;
+			ALTER TABLE server_settings DROP COLUMN playlist_limit;
 			ALTER TABLE server_settings DROP COLUMN yt_dlp_source;
 			ALTER TABLE server_settings DROP COLUMN yt_dlp_path;
 			ALTER TABLE server_settings DROP COLUMN yt_dlp_updates;

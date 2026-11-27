@@ -38,7 +38,8 @@ public sealed class BotService(BotManager manager, IVoiceIdentities identities)
 		Find(id, by, RequesterRole.Operator).Then(bot => bot.Disconnect());
 
 	/// <summary>
-	/// Adds a link to the queue at once, and resolves it beside. The item is played once it is resolved and nothing else plays.
+	/// Adds a link or search term to the queue at once, and resolves it beside. The item is played once it is resolved and
+	/// nothing else plays. A playlist puts its tracks in place of the item, up to the playlist limit.
 	/// </summary>
 	/// <param name="origin">Where to answer in chat; <c>null</c> for a request that did not come by chat.</param>
 	/// <returns>The ID of the new item.</returns>

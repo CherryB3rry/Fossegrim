@@ -23,6 +23,8 @@ public sealed class ServerSettingsService(IServerSettingsStore store, ILogLevelS
 	{
 		if (!by.IsAtLeast(RequesterRole.Owner))
 			return Refusal.Forbidden;
+		if (change.PlaylistLimit is < 1 or > ServerSettings.MaxPlaylistLimit)
+			return Refusal.InvalidPlaylistLimit;
 		if (change.Tools is { IsValid: false })
 			return Refusal.InvalidToolPath;
 		lock (gate)
@@ -38,10 +40,12 @@ public sealed class ServerSettingsService(IServerSettingsStore store, ILogLevelS
 
 /// <summary>What changes of the server settings. <c>null</c> keeps what it is.</summary>
 /// <param name="Tools">All tool settings at once.</param>
-public sealed record ServerSettingsChange(bool? NetworkAccess = null, ServerLogLevel? LogLevel = null, ToolSettings? Tools = null)
+public sealed record ServerSettingsChange(
+	bool? NetworkAccess = null, ServerLogLevel? LogLevel = null, int? PlaylistLimit = null, ToolSettings? Tools = null)
 {
 	internal ServerSettings AppliedTo(ServerSettings settings) => new(
 		NetworkAccess ?? settings.NetworkAccess,
 		LogLevel ?? settings.LogLevel,
+		PlaylistLimit ?? settings.PlaylistLimit,
 		Tools ?? settings.Tools);
 }

@@ -3,7 +3,10 @@ using System.Text.Json.Serialization;
 namespace Fossegrim.Contracts;
 
 /// <summary>Body of <c>POST /api/v1/bots/{id}/queue</c>.</summary>
-/// <param name="Query">A YouTube link (http or https).</param>
+/// <param name="Query">
+/// A YouTube link (http or https) to a video or a playlist, or a search term, of which the first result is used.
+/// A playlist adds its tracks up to the playlist limit of the server settings.
+/// </param>
 public sealed record EnqueueRequest(string? Query);
 
 /// <summary>
@@ -13,7 +16,7 @@ public sealed record EnqueueRequest(string? Query);
 public sealed record EnqueueResponse(Guid ItemId);
 
 /// <summary>Something someone asked to play.</summary>
-/// <param name="Link">The link as it was given.</param>
+/// <param name="Link">The link or search term as it was given; for a track of a playlist, the link of the track.</param>
 /// <param name="Title"><c>null</c> while resolving.</param>
 /// <param name="Duration"><c>null</c> while resolving, and for live streams.</param>
 /// <param name="RequestedBy">The name of the device or TeamSpeak user who asked for it.</param>

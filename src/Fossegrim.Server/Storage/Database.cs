@@ -77,6 +77,9 @@ internal sealed class Database(DataDirectory directory)
 		) STRICT;
 		""",
 		"""
+		ALTER TABLE server_settings ADD COLUMN playlist_limit INTEGER NOT NULL DEFAULT 100;
+		""",
+		"""
 		ALTER TABLE server_settings ADD COLUMN yt_dlp_source TEXT NOT NULL DEFAULT 'Managed';
 		ALTER TABLE server_settings ADD COLUMN yt_dlp_path TEXT;
 		ALTER TABLE server_settings ADD COLUMN yt_dlp_updates INTEGER NOT NULL DEFAULT 1;

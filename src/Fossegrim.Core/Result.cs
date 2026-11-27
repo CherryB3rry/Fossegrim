@@ -58,6 +58,9 @@ public enum Refusal
 	/// <summary>Only http and https links to the hosts of a media source can be played.</summary>
 	LinkNotAllowed,
 
+	/// <summary>A playlist must be allowed to add 1 to <see cref="Settings.ServerSettings.MaxPlaylistLimit"/> tracks.</summary>
+	InvalidPlaylistLimit,
+
 	/// <summary>The path of a tool must be complete, see <see cref="Settings.ToolSettings.IsValid"/>.</summary>
 	InvalidToolPath,
 }
