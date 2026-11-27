@@ -153,12 +153,12 @@ internal sealed partial class Bot
 		Audio.Play(source);
 	}
 
-	private void OnStreamFailed(TrackStart start, string reason)
+	private void OnStreamFailed(TrackStart start, MediaFailure failure)
 	{
 		if (start != starting)
 			return;
 		starting = null;
-		SkipBroken(start.Item, reason);
+		SkipBroken(start.Item, failure);
 	}
 
 	private void Handle(PlaybackEvent change)
@@ -197,7 +197,7 @@ internal sealed partial class Bot
 
 		case PlaybackEvent.Ended(_, TrackEndReason.Error):
 			playing = null;
-			SkipBroken(current, "The stream broke off.");
+			SkipBroken(current, new MediaFailure(MediaProblem.StreamBroke, "The stream broke off."));
 			break;
 
 		case PlaybackEvent.Ended:
@@ -221,12 +221,12 @@ internal sealed partial class Bot
 	}
 
 	/// <summary>Tells everyone why the item was skipped, and plays the next one.</summary>
-	private void SkipBroken(QueueItem item, string reason)
+	private void SkipBroken(QueueItem item, MediaFailure failure)
 	{
-		errors.PlaybackFailed(Id, item.Link, reason);
+		errors.PlaybackFailed(Id, item.Link, failure.Detail);
 		if (item.Track is { } track)
-			Tell(ChatTarget.Channel.Instance, new ChatNotice.TrackFailed(track, reason));
-		events.Publish(new BotEvent.TrackSkipped(Id, state.Version, item, reason));
+			Tell(ChatTarget.Channel.Instance, new ChatNotice.TrackFailed(track, failure));
+		events.Publish(new BotEvent.TrackSkipped(Id, state.Version, item, failure.Detail));
 		PlayNext();
 	}
 
@@ -330,7 +330,7 @@ internal sealed partial class Bot
 		try
 		{
 			var track = start.Item.Track!;
-			var source = media.Of(track) ?? throw new MediaException("The source of this track is gone.");
+			var source = media.Of(track) ?? throw new MediaException(MediaProblem.NotPlayable, "The source of this track is gone.");
 			var stream = await source.GetStreamAsync(track, cancellation.Token);
 			opened = await audioSources.OpenAsync(stream, start.From, cancellation.Token);
 			result = new BotMessage.StreamOpened(start, opened);
@@ -341,7 +341,7 @@ internal sealed partial class Bot
 		}
 		catch (Exception e)
 		{
-			result = new BotMessage.StreamFailed(start, ReasonOf(e));
+			result = new BotMessage.StreamFailed(start, MediaFailure.Of(e));
 		}
 		if (!await Post(result))
 			opened?.Dispose();

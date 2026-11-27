@@ -1,6 +1,7 @@
 using System.Globalization;
 using Fossegrim.Core;
 using Fossegrim.Core.Bots;
+using Fossegrim.Core.Media;
 
 namespace Fossegrim.Server.Chat;
 
@@ -31,8 +32,8 @@ internal sealed class ChatTexts : IChatTexts
 		ChatNotice.PlaylistAdded(var count, var limit) => $"{count} tracks added (max. {limit})",
 		ChatNotice.NowPlaying(var track, var requestedBy) => $"Now playing: {track.Title}, requested by {requestedBy}",
 		ChatNotice.Refused(var reason) => Format(reason),
-		ChatNotice.NotFound(var link, var reason) => $"Cannot play {link}: {reason}",
-		ChatNotice.TrackFailed(var track, var reason) => $"Skipped {track.Title}: {reason}",
+		ChatNotice.NotFound(var link, var failure) => $"Cannot play {link}: {Format(failure)}",
+		ChatNotice.TrackFailed(var track, var failure) => $"Skipped {track.Title}: {Format(failure)}",
 		ChatNotice.Current(var player) => Format(player),
 		ChatNotice.Queue queue => Format(queue),
 		ChatNotice.Help => Help,
@@ -56,6 +57,18 @@ internal sealed class ChatTexts : IChatTexts
 		Refusal.InvalidVolume => $"The volume goes from 0 to {PlayerView.MaxVolume}.",
 		Refusal.NotCurrent => "That track is not playing any more.",
 		_ => "This did not work.",
+	};
+
+	private static string Format(MediaFailure failure) => failure.Problem switch
+	{
+		MediaProblem.NothingFound => "Nothing was found.",
+		MediaProblem.Unavailable => failure.Detail,
+		MediaProblem.NotPlayable => "This cannot be played any more.",
+		MediaProblem.ToolTooOld => "yt-dlp is too old for YouTube.",
+		MediaProblem.ToolFailed => "yt-dlp or ffmpeg did not work.",
+		MediaProblem.NoAudio => "The audio could not be read.",
+		MediaProblem.StreamBroke => "The stream broke off.",
+		_ => "Something unexpected went wrong.",
 	};
 
 	private static string Format(PlayerView player) => player switch

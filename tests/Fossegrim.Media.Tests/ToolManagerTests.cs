@@ -31,7 +31,7 @@ public sealed class ToolManagerTests : IAsyncDisposable
 		// The copy answers with its version once it is in place, as the real program would.
 		runner.Install(ManagedFile, request => File.Exists(request.FileName)
 			? new ProcessResult(0, Encoding.UTF8.GetString(File.ReadAllBytes(request.FileName)).Split("echo ")[1], "")
-			: throw new Core.Media.MediaException("yt-dlp could not be started"));
+			: throw new Core.Media.MediaException(Core.Media.MediaProblem.ToolFailed, "yt-dlp could not be started"));
 		manager = new ToolManager(runner, new GitHubReleases(gitHub, clock), searchPath,
 			new ManagedYtDlp(directory, "yt-dlp_linux"), tools, clock, NullLogger<ToolManager>.Instance);
 	}

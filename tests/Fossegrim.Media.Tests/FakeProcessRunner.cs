@@ -36,7 +36,7 @@ internal sealed class FakeProcessRunner : IProcessRunner
 		ImmutableInterlocked.Update(ref programs, all => all.SetItem(fileName, program));
 		Answer = request => programs.TryGetValue(request.FileName, out var installed)
 			? Task.FromResult(installed(request))
-			: throw new MediaException($"{Path.GetFileName(request.FileName)} could not be started: No such file or directory");
+			: throw new MediaException(MediaProblem.ToolFailed, $"{Path.GetFileName(request.FileName)} could not be started: No such file or directory");
 	}
 
 	/// <summary>A program that prints <paramref name="version"/> whatever it is asked.</summary>

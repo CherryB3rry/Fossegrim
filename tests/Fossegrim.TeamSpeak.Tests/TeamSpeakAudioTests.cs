@@ -219,7 +219,7 @@ public sealed class TeamSpeakAudioTests : IAsyncDisposable
 				disposed.Wait();
 				// Like the output of a killed process, which takes a moment to close.
 				Thread.Sleep(20);
-				throw new MediaException("The stream broke off.");
+				throw new MediaException(MediaProblem.StreamBroke, "The stream broke off.");
 			}
 			finally
 			{
@@ -244,7 +244,7 @@ public sealed class TeamSpeakAudioTests : IAsyncDisposable
 		{
 			Interlocked.Increment(ref reads);
 			if (left == 0)
-				return breaks ? throw new MediaException("The stream broke off.") : 0;
+				return breaks ? throw new MediaException(MediaProblem.StreamBroke, "The stream broke off.") : 0;
 			var count = (int)Math.Min(pcm.Length, left);
 			for (var i = 0; i < count; i++)
 				pcm[i] = (byte)(i * 7);

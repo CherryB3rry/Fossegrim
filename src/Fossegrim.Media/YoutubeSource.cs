@@ -33,7 +33,7 @@ public sealed class YoutubeSource(IProcessRunner runner, MediaTools tools) : IMe
 		if (!MediaSources.IsLink(query))
 		{
 			if (string.IsNullOrWhiteSpace(query))
-				throw new MediaException("There is nothing to search for.");
+				throw new MediaException(MediaProblem.NothingFound, "There is nothing to search for.");
 			return EntriesOf(await youtubeDl.Search(query, maxItems, cancellationToken), maxItems);
 		}
 		var link = Checked(query);
@@ -41,7 +41,7 @@ public sealed class YoutubeSource(IProcessRunner runner, MediaTools tools) : IMe
 			return EntriesOf(await youtubeDl.GetPlaylist(link, maxItems, cancellationToken), maxItems);
 		var video = await youtubeDl.GetSingleVideo(link, cancellationToken);
 		if (string.IsNullOrWhiteSpace(video.title))
-			throw new MediaException("yt-dlp found no title.");
+			throw new MediaException(MediaProblem.NothingFound, "yt-dlp found no title.");
 		var page = video.webpage_url is { } found && Uri.TryCreate(found, UriKind.Absolute, out var foundLink) && Accepts(foundLink)
 			? found
 			: link;
@@ -53,7 +53,7 @@ public sealed class YoutubeSource(IProcessRunner runner, MediaTools tools) : IMe
 		var video = await youtubeDl.GetAudioStream(Checked(track.Link), cancellationToken);
 		if (video.url is not { } found || !Uri.TryCreate(found, UriKind.Absolute, out var url)
 			|| (url.Scheme != Uri.UriSchemeHttps && url.Scheme != Uri.UriSchemeHttp))
-			throw new MediaException("yt-dlp found no audio stream.");
+			throw new MediaException(MediaProblem.NoAudio, "yt-dlp found no audio stream.");
 		return new StreamInfo(url);
 	}
 
@@ -63,7 +63,7 @@ public sealed class YoutubeSource(IProcessRunner runner, MediaTools tools) : IMe
 		if (answer._type != "playlist")
 		{
 			var single = TrackOf(answer, answer.webpage_url);
-			return single is null ? throw new MediaException("yt-dlp found no title.") : [single];
+			return single is null ? throw new MediaException(MediaProblem.NothingFound, "yt-dlp found no title.") : [single];
 		}
 		return (answer.entries ?? []).Select(entry => TrackOf(entry, entry?.url)).OfType<TrackInfo>().Take(maxItems).ToList();
 	}
@@ -88,5 +88,5 @@ public sealed class YoutubeSource(IProcessRunner runner, MediaTools tools) : IMe
 	private string Checked(string query) =>
 		Uri.TryCreate(query, UriKind.Absolute, out var link) && Accepts(link)
 			? query
-			: throw new MediaException("Only YouTube links can be played.");
+			: throw new MediaException(MediaProblem.NotPlayable, "Only YouTube links can be played.");
 }

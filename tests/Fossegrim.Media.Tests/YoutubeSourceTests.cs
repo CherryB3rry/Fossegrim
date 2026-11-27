@@ -234,7 +234,7 @@ public sealed class YoutubeSourceTests
 
 		var error = await Assert.ThrowsAsync<MediaException>(() => source.ResolveAsync(Zoo, 1, TestContext.Current.CancellationToken));
 
-		Assert.Equal("This video is unavailable", error.Message);
+		Assert.Equal(new MediaFailure(MediaProblem.Unavailable, "This video is unavailable"), MediaFailure.Of(error));
 	}
 
 	[Fact]
@@ -262,7 +262,7 @@ public sealed class YoutubeSourceTests
 		var error = await Assert.ThrowsAsync<MediaException>(() =>
 			new YoutubeSource(runner, tools).ResolveAsync(Zoo, 1, TestContext.Current.CancellationToken));
 
-		Assert.Equal("yt-dlp is too old for YouTube.", error.Message);
+		Assert.Equal(new MediaFailure(MediaProblem.ToolTooOld, "yt-dlp is too old for YouTube."), MediaFailure.Of(error));
 		Assert.Equal(1, reports);
 	}
 

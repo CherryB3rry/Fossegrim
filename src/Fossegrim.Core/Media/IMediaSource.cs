@@ -34,5 +34,46 @@ public sealed record TrackInfo(string Source, string Link, string Title, TimeSpa
 /// <summary>Where the audio of a track can be read for a short while.</summary>
 public sealed record StreamInfo(Uri Url);
 
-/// <summary>A media source or the audio of a track failed. The message says why and can be shown to users.</summary>
-public sealed class MediaException(string message, Exception? inner = null) : Exception(message, inner);
+/// <summary>A media source or the audio of a track failed.</summary>
+/// <param name="message">Says why in English, for the log and the app. Users read in chat what the problem stands for.</param>
+public sealed class MediaException(MediaProblem problem, string message, Exception? inner = null) : Exception(message, inner)
+{
+	public MediaProblem Problem { get; } = problem;
+}
+
+/// <summary>What kind of failure it was. It decides what users read in chat.</summary>
+public enum MediaProblem
+{
+	/// <summary>A search or a link found nothing.</summary>
+	NothingFound,
+
+	/// <summary>The source refused the track and said why in its own words, such as "Private video".</summary>
+	Unavailable,
+
+	/// <summary>The link or the source of a track can no longer be played.</summary>
+	NotPlayable,
+
+	/// <summary>yt-dlp is too old for YouTube.</summary>
+	ToolTooOld,
+
+	/// <summary>yt-dlp or ffmpeg did not start, did not answer in time, or gave no usable answer.</summary>
+	ToolFailed,
+
+	/// <summary>No audio could be read from the stream.</summary>
+	NoAudio,
+
+	/// <summary>The stream broke off while it played.</summary>
+	StreamBroke,
+
+	/// <summary>Anything else.</summary>
+	Unexpected,
+}
+
+/// <summary>Why a track could not be found or played.</summary>
+/// <param name="Detail">In English, for the log and the app. Of <see cref="MediaProblem.Unavailable"/>, the words of the source.</param>
+public sealed record MediaFailure(MediaProblem Problem, string Detail)
+{
+	public static MediaFailure Of(Exception exception) => exception is MediaException media
+		? new(media.Problem, media.Message)
+		: new(MediaProblem.Unexpected, $"Unexpected error ({exception.GetType().Name}).");
+}

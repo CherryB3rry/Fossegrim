@@ -25,12 +25,12 @@ public sealed class ProcessRunner(TimeProvider time) : IProcessRunner
 		{
 			Kill(process);
 			await error;
-			throw new MediaException($"{NameOf(request)} wrote more than {limits.MaxOutputBytes} bytes.");
+			throw new MediaException(MediaProblem.ToolFailed, $"{NameOf(request)} wrote more than {limits.MaxOutputBytes} bytes.");
 		}
 		var errorText = await error;
 		await process.WaitForExitAsync(CancellationToken.None);
 		if (timeout.IsCancellationRequested)
-			throw new MediaException($"{NameOf(request)} did not answer within {limits.Timeout.TotalSeconds:0} seconds.");
+			throw new MediaException(MediaProblem.ToolFailed, $"{NameOf(request)} did not answer within {limits.Timeout.TotalSeconds:0} seconds.");
 		cancellationToken.ThrowIfCancellationRequested();
 		return new ProcessResult(process.ExitCode, Encoding.UTF8.GetString(output), Encoding.UTF8.GetString(errorText));
 	}
@@ -57,7 +57,7 @@ public sealed class ProcessRunner(TimeProvider time) : IProcessRunner
 		catch (Win32Exception e)
 		{
 			process.Dispose();
-			throw new MediaException($"{NameOf(request)} could not be started: {e.Message}");
+			throw new MediaException(MediaProblem.ToolFailed, $"{NameOf(request)} could not be started: {e.Message}");
 		}
 		process.StandardInput.Close();
 		return process;
