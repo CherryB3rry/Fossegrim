@@ -175,6 +175,41 @@ public sealed class ServerSettingsTests : ServerTest
 		Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 	}
 
+	[Fact]
+	public async Task LanguageIsEnglishUntilAnOwnerChoosesGerman()
+	{
+		var first = StartServer();
+		using var owner = await PairOwner(first);
+		Assert.Equal("""{"code":"en"}""", await Section(await owner.GetAsync("/api/v1/server/settings",
+			TestContext.Current.CancellationToken), "language"));
+
+		using var response = await Put(owner, """{"language":{"code":"de"}}""");
+
+		Assert.Equal("""{"code":"de"}""", await Section(response, "language"));
+		first.Dispose();
+		using var ownerAfterRestart = await PairOwner(StartServer());
+		Assert.Equal("""{"code":"de"}""", await Section(await ownerAfterRestart.GetAsync("/api/v1/server/settings",
+			TestContext.Current.CancellationToken), "language"));
+	}
+
+	[Theory]
+	[InlineData("""{"language":{}}""")]
+	[InlineData("""{"language":"de"}""")]
+	[InlineData("""{"language":{"code":"fr"}}""")]
+	[InlineData("""{"language":{"code":"DE"}}""")]
+	[InlineData("""{"language":{"code":1}}""")]
+	[InlineData("""{"language":{"code":null}}""")]
+	public async Task MalformedLanguageIsRefused(string change)
+	{
+		using var owner = await PairOwner(StartServer());
+
+		using var response = await Put(owner, change);
+
+		Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+		Assert.Equal("""{"code":"en"}""", await Section(await owner.GetAsync("/api/v1/server/settings",
+			TestContext.Current.CancellationToken), "language"));
+	}
+
 	private static async Task<string> Playlists(HttpClient client)
 	{
 		using var response = await client.GetAsync("/api/v1/server/settings", TestContext.Current.CancellationToken);

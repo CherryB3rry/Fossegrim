@@ -99,6 +99,9 @@ internal sealed class Database(DataDirectory directory)
 		) STRICT;
 		CREATE INDEX history_of_bot ON history (bot_id, id);
 		""",
+		"""
+		ALTER TABLE server_settings ADD COLUMN language TEXT NOT NULL DEFAULT 'English';
+		""",
 	];
 
 	// No pooling: the server and the pair command use the same file from two processes,
