@@ -76,6 +76,9 @@ internal sealed class Database(DataDirectory directory)
 			UNIQUE (bot_id, position)
 		) STRICT;
 		""",
+		"""
+		ALTER TABLE server_settings ADD COLUMN playlist_limit INTEGER NOT NULL DEFAULT 100;
+		""",
 	];
 
 	// No pooling: the server and the pair command use the same file from two processes,

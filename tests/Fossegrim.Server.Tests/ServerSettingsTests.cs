@@ -105,6 +105,60 @@ public sealed class ServerSettingsTests : ServerTest
 		Assert.Equal(HttpStatusCode.Unauthorized, change.StatusCode);
 	}
 
+	[Fact]
+	public async Task PlaylistLimitIs100ByDefault()
+	{
+		using var owner = await PairOwner(StartServer());
+
+		Assert.Equal("""{"limit":100}""", await Playlists(owner));
+	}
+
+	[Fact]
+	public async Task PlaylistLimitIsKeptAcrossRestarts()
+	{
+		var first = StartServer();
+		using var owner = await PairOwner(first);
+
+		using var response = await Put(owner, """{"playlists":{"limit":25}}""");
+
+		Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+		Assert.Equal("""{"limit":25}""", await Section(response, "playlists"));
+		first.Dispose();
+		using var ownerAfterRestart = await PairOwner(StartServer());
+		Assert.Equal("""{"limit":25}""", await Playlists(ownerAfterRestart));
+	}
+
+	[Theory]
+	[InlineData("""{"playlists":{"limit":0}}""")]
+	[InlineData("""{"playlists":{"limit":-1}}""")]
+	[InlineData("""{"playlists":{"limit":1001}}""")]
+	[InlineData("""{"playlists":{"limit":1.5}}""")]
+	[InlineData("""{"playlists":{}}""")]
+	[InlineData("""{"playlists":{"limit":"100"}}""")]
+	public async Task PlaylistLimitOutsideOf1To1000IsRefused(string change)
+	{
+		using var owner = await PairOwner(StartServer());
+
+		using var response = await Put(owner, change);
+
+		Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+		Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+		Assert.Equal("""{"limit":100}""", await Playlists(owner));
+	}
+
+	private static async Task<string> Playlists(HttpClient client)
+	{
+		using var response = await client.GetAsync("/api/v1/server/settings", TestContext.Current.CancellationToken);
+		return await Section(response, "playlists");
+	}
+
+	private static async Task<string> Section(HttpResponseMessage response, string name)
+	{
+		Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+		using var settings = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+		return settings.RootElement.GetProperty(name).GetRawText();
+	}
+
 	private static async Task<string> NetworkAccess(HttpClient client)
 	{
 		using var response = await client.GetAsync("/api/v1/server/settings", TestContext.Current.CancellationToken);

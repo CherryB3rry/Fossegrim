@@ -19,6 +19,8 @@ public sealed class ServerSettingsService(IServerSettingsStore store, ILogLevelS
 	{
 		if (!by.IsAtLeast(RequesterRole.Owner))
 			return Refusal.Forbidden;
+		if (change.PlaylistLimit is < 1 or > ServerSettings.MaxPlaylistLimit)
+			return Refusal.InvalidPlaylistLimit;
 		lock (gate)
 		{
 			var settings = change.AppliedTo(store.Load());
@@ -30,9 +32,10 @@ public sealed class ServerSettingsService(IServerSettingsStore store, ILogLevelS
 }
 
 /// <summary>What changes of the server settings. <c>null</c> keeps what it is.</summary>
-public sealed record ServerSettingsChange(bool? NetworkAccess = null, ServerLogLevel? LogLevel = null)
+public sealed record ServerSettingsChange(bool? NetworkAccess = null, ServerLogLevel? LogLevel = null, int? PlaylistLimit = null)
 {
 	internal ServerSettings AppliedTo(ServerSettings settings) => new(
 		NetworkAccess ?? settings.NetworkAccess,
-		LogLevel ?? settings.LogLevel);
+		LogLevel ?? settings.LogLevel,
+		PlaylistLimit ?? settings.PlaylistLimit);
 }

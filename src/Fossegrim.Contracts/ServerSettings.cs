@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 namespace Fossegrim.Contracts;
 
 /// <summary>Answer of <c>GET</c> and <c>PUT /api/v1/server/settings</c>.</summary>
-public sealed record ServerSettingsResponse(NetworkAccessResponse NetworkAccess, LoggingSettings Logging);
+public sealed record ServerSettingsResponse(NetworkAccessResponse NetworkAccess, LoggingSettings Logging, PlaylistSettings Playlists);
 
 /// <param name="Enabled">The setting. It takes effect on the next start of the server.</param>
 /// <param name="Active">Whether the running server is reachable from the network.</param>
@@ -14,7 +14,7 @@ public sealed record ServerSettingsResponse(NetworkAccessResponse NetworkAccess,
 public sealed record NetworkAccessResponse(bool Enabled, bool Active, bool SetAtStart);
 
 /// <summary>Body of <c>PUT /api/v1/server/settings</c>. What is missing stays as it is.</summary>
-public sealed record ServerSettingsRequest(NetworkAccessRequest? NetworkAccess, LoggingSettings? Logging);
+public sealed record ServerSettingsRequest(NetworkAccessRequest? NetworkAccess, LoggingSettings? Logging, PlaylistSettings? Playlists);
 
 public sealed record NetworkAccessRequest([property: JsonRequired] bool Enabled);
 
@@ -22,6 +22,9 @@ public sealed record NetworkAccessRequest([property: JsonRequired] bool Enabled)
 /// How much the server and TeamSpeak connections log; takes effect at once. Logs of .NET itself only show warnings and errors.
 /// </param>
 public sealed record LoggingSettings([property: JsonRequired] ServerLogLevel Level);
+
+/// <param name="Limit">How many tracks a playlist adds at most, 1 to 1000; 100 at first. Takes effect with the next playlist.</param>
+public sealed record PlaylistSettings([property: JsonRequired, JsonNumberHandling(JsonNumberHandling.Strict)] int Limit);
 
 [JsonConverter(typeof(ServerLogLevelConverter))]
 public enum ServerLogLevel
