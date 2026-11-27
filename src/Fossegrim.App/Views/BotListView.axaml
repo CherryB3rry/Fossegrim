@@ -1,15 +1,33 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:bots="using:Fossegrim.App.Bots"
+             xmlns:setup="using:Fossegrim.App.Setup"
+             xmlns:views="using:Fossegrim.App.Views"
              xmlns:t="using:Fossegrim.App.Texts"
              x:Class="Fossegrim.App.Views.BotListView"
+             x:Name="Root"
              x:DataType="bots:BotListViewModel">
-    <DockPanel>
+    <UserControl.DataTemplates>
+        <DataTemplate DataType="setup:SetupWizardViewModel">
+            <views:SetupWizardView/>
+        </DataTemplate>
+        <DataTemplate DataType="bots:BotSettingsViewModel">
+            <views:BotSettingsView/>
+        </DataTemplate>
+    </UserControl.DataTemplates>
+    <Panel>
+    <ContentControl Content="{Binding Dialog}"
+                    IsVisible="{Binding Dialog, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+    <DockPanel IsVisible="{Binding Dialog, Converter={x:Static ObjectConverters.IsNull}}">
         <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,16">
             <TextBlock Text="{x:Static t:AppTexts.BotsTitle}" FontSize="22" FontWeight="SemiBold"/>
             <TextBlock Text="{Binding StateText}" TextWrapping="Wrap" Opacity="0.8"/>
             <Button Content="{x:Static t:AppTexts.PairAgainButton}" Command="{Binding PairAgainCommand}"
                     IsVisible="{Binding CanPairAgain}"/>
+            <Button Content="{x:Static t:AppTexts.NewBotButton}" Command="{Binding NewBotCommand}"
+                    IsVisible="{Binding CanManageBots}"/>
+            <TextBlock Classes="problem" Text="{Binding ActionProblem}"
+                       IsVisible="{Binding ActionProblem, Converter={x:Static ObjectConverters.IsNotNull}}"/>
         </StackPanel>
         <TextBlock DockPanel.Dock="Top" Text="{x:Static t:AppTexts.BotsNone}" IsVisible="{Binding IsEmpty}"/>
         <ScrollViewer>
@@ -24,6 +42,18 @@
                                            IsVisible="{Binding Reason, Converter={x:Static ObjectConverters.IsNotNull}}"/>
                                 <TextBlock Classes="problem" Text="{Binding ChannelProblem}"
                                            IsVisible="{Binding ChannelProblem, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,6,0,0">
+                                    <Button Content="{x:Static t:AppTexts.ConnectButton}"
+                                            Command="{Binding #Root.((bots:BotListViewModel)DataContext).ConnectCommand}"
+                                            CommandParameter="{Binding}" IsVisible="{Binding CanConnect}"/>
+                                    <Button Content="{x:Static t:AppTexts.DisconnectButton}"
+                                            Command="{Binding #Root.((bots:BotListViewModel)DataContext).DisconnectCommand}"
+                                            CommandParameter="{Binding}" IsVisible="{Binding CanDisconnect}"/>
+                                    <Button Content="{x:Static t:AppTexts.SettingsButton}"
+                                            Command="{Binding #Root.((bots:BotListViewModel)DataContext).OpenSettingsCommand}"
+                                            CommandParameter="{Binding}"
+                                            IsVisible="{Binding #Root.((bots:BotListViewModel)DataContext).CanManageBots}"/>
+                                </StackPanel>
                             </StackPanel>
                         </Border>
                     </DataTemplate>
@@ -31,4 +61,5 @@
             </ItemsControl>
         </ScrollViewer>
     </DockPanel>
+    </Panel>
 </UserControl>

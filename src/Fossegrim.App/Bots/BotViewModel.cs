@@ -18,7 +18,7 @@ internal sealed partial class BotViewModel(Guid id) : ObservableObject
 	public partial string Nickname { get; private set; } = "";
 
 	[ObservableProperty]
-	[NotifyPropertyChangedFor(nameof(StateText))]
+	[NotifyPropertyChangedFor(nameof(StateText), nameof(CanConnect), nameof(CanDisconnect))]
 	public partial ConnectionState State { get; private set; }
 
 	/// <summary>Why the bot is in its state, when that is not obvious.</summary>
@@ -37,6 +37,12 @@ internal sealed partial class BotViewModel(Guid id) : ObservableObject
 		ConnectionState.Backoff => AppTexts.BotBackoff,
 		_ => AppTexts.BotFailed,
 	};
+
+	/// <summary>Whether the bot is not on its server and does not try to get there on its own right now.</summary>
+	public bool CanConnect => State is ConnectionState.Stopped or ConnectionState.Failed or ConnectionState.Backoff;
+
+	/// <summary>Whether the bot is on its server or on its way there.</summary>
+	public bool CanDisconnect => State is ConnectionState.Connecting or ConnectionState.Connected or ConnectionState.Backoff;
 
 	/// <summary>
 	/// Forgets the versions, before the bot is joined again and its state loaded again: a server that has restarted
