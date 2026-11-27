@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Fossegrim.App.Bots;
 using Fossegrim.App.Pairing;
 using Fossegrim.App.Secrets;
@@ -27,6 +28,9 @@ internal sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 	/// <summary>Something the user is told once, until it is dismissed.</summary>
 	[ObservableProperty]
 	public partial string? Notice { get; set; }
+
+	[RelayCommand]
+	private void DismissNotice() => Notice = null;
 
 	public async Task StartAsync()
 	{

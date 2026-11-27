@@ -1,0 +1,34 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:bots="using:Fossegrim.App.Bots"
+             xmlns:t="using:Fossegrim.App.Texts"
+             x:Class="Fossegrim.App.Views.BotListView"
+             x:DataType="bots:BotListViewModel">
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,16">
+            <TextBlock Text="{x:Static t:AppTexts.BotsTitle}" FontSize="22" FontWeight="SemiBold"/>
+            <TextBlock Text="{Binding StateText}" TextWrapping="Wrap" Opacity="0.8"/>
+            <Button Content="{x:Static t:AppTexts.PairAgainButton}" Command="{Binding PairAgainCommand}"
+                    IsVisible="{Binding CanPairAgain}"/>
+        </StackPanel>
+        <TextBlock DockPanel.Dock="Top" Text="{x:Static t:AppTexts.BotsNone}" IsVisible="{Binding IsEmpty}"/>
+        <ScrollViewer>
+            <ItemsControl ItemsSource="{Binding Bots}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="bots:BotViewModel">
+                        <Border BorderBrush="#30808080" BorderThickness="1" CornerRadius="6" Padding="14,10" Margin="0,0,0,8">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="{Binding Nickname}" FontSize="16" FontWeight="SemiBold"/>
+                                <TextBlock Text="{Binding StateText}"/>
+                                <TextBlock Classes="problem" Text="{Binding Reason}"
+                                           IsVisible="{Binding Reason, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                                <TextBlock Classes="problem" Text="{Binding ChannelProblem}"
+                                           IsVisible="{Binding ChannelProblem, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

@@ -7,12 +7,11 @@
   <data name="WindowTitle" xml:space="preserve"><value>Fossegrim</value></data>
   <data name="PairingTitle" xml:space="preserve"><value>Mit einem Server koppeln</value></data>
   <data name="PairingLinkLabel" xml:space="preserve"><value>Füge den Kopplungslink ein, den der Server ausgegeben hat:</value></data>
-  <data name="PairingLinkWatermark" xml:space="preserve"><value>fossegrim://…/pair?code=…</value></data>
+  <data name="PairingLinkPlaceholder" xml:space="preserve"><value>fossegrim://…/pair?code=…</value></data>
   <data name="PairingPairButton" xml:space="preserve"><value>Koppeln</value></data>
   <data name="PairingTypeInstead" xml:space="preserve"><value>Oder gib Adresse und Code ein:</value></data>
   <data name="PairingAddressLabel" xml:space="preserve"><value>Adresse des Servers (Host oder Host:Port)</value></data>
   <data name="PairingCodeLabel" xml:space="preserve"><value>Kopplungscode</value></data>
-  <data name="PairingDeviceNameLabel" xml:space="preserve"><value>Name dieses Geräts</value></data>
   <data name="PairingCheckButton" xml:space="preserve"><value>Server prüfen</value></data>
   <data name="PairingCompareFingerprint" xml:space="preserve"><value>Vergleiche: Der Link, den der Server ausgegeben hat, enthält nach fp=sha256: diese Zeichen</value></data>
   <data name="PairingLocalServer" xml:space="preserve"><value>Dieser Server läuft auf diesem Rechner und braucht kein Zertifikat.</value></data>

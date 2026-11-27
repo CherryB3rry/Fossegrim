@@ -29,6 +29,7 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 		pin = new CertificatePin(server.Server.Pin);
 		api = new ServerApi(server.Server, pin, server.Token);
 		events = new EventStream(server, pin, this, environment.Ui, environment.ReconnectDelay);
+		Bots.CollectionChanged += (_, _) => OnPropertyChanged(nameof(IsEmpty));
 		events.Reconnecting += () => State = LinkState.Reconnecting;
 		events.Reconnected += () => running = Load();
 		events.Closed += () =>
@@ -40,8 +41,11 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 
 	public ObservableCollection<BotViewModel> Bots { get; } = [];
 
+	/// <summary>Whether the server has no bot, once its bots are loaded.</summary>
+	public bool IsEmpty => State == LinkState.Live && Bots.Count == 0;
+
 	[ObservableProperty]
-	[NotifyPropertyChangedFor(nameof(StateText), nameof(CanPairAgain))]
+	[NotifyPropertyChangedFor(nameof(StateText), nameof(CanPairAgain), nameof(IsEmpty))]
 	public partial LinkState State { get; private set; }
 
 	public string StateText => State switch
