@@ -230,6 +230,7 @@ internal sealed partial class Bot
 		case BotMessage.Connected(var connected, var channelProblem) when connected == attempt:
 			connectedAt = time.GetTimestamp();
 			Change(state with { Connection = new BotConnection(ConnectionState.Connected, ChannelProblem: channelProblem) });
+			OnConnected();
 			break;
 
 		case BotMessage.ConnectionChanged(var changed, var change) when changed == attempt:
@@ -360,6 +361,7 @@ internal sealed partial class Bot
 		connectedAt = null;
 		voiceWork = DisconnectAsync(voiceWork);
 		Change(state with { Connection = next });
+		OnDisconnected();
 	}
 
 	/// <summary>

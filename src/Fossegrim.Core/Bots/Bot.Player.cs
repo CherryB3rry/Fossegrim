@@ -29,6 +29,10 @@ internal sealed partial class Bot
 	// When the position was published last, as a timestamp of the clock.
 	private long? positionPublishedAt;
 
+	// Whether the current item goes on where it is paused once the bot is connected: it was paused because the connection
+	// was lost, or someone resumed it while the bot was not connected.
+	private bool resumeOnConnect;
+
 	// Whether someone stopped the player. Then nothing starts by itself until someone plays or adds something.
 	private bool held;
 
@@ -51,9 +55,18 @@ internal sealed partial class Bot
 		held = false;
 		switch (state.Player.State)
 		{
-		case PlayerState.Paused:
+		case PlayerState.Paused when playing is not null:
 			Audio.Paused = false;
 			Change(state with { Player = state.Player with { State = PlayerState.Playing } });
+			break;
+
+		case PlayerState.Paused when state.Connection.State == ConnectionState.Connected:
+			// Its stream is gone; a fresh one goes on where it was paused.
+			Start(state.Player.Current!, state.Player.Position);
+			break;
+
+		case PlayerState.Paused:
+			resumeOnConnect = true;
 			break;
 
 		case PlayerState.Idle when state.Queue.IsEmpty:
@@ -70,8 +83,8 @@ internal sealed partial class Bot
 	{
 		if (state.Player.State == PlayerState.Idle)
 			return Refusal.NothingPlaying;
-		Audio.Paused = true;
-		Change(state with { Player = state.Player with { State = PlayerState.Paused } });
+		resumeOnConnect = false;
+		Hold();
 		return state.Player;
 	}
 
@@ -189,6 +202,40 @@ internal sealed partial class Bot
 			Tell(ChatTarget.Channel.Instance, new ChatNotice.TrackFailed(track, reason));
 		events.Publish(new BotEvent.TrackSkipped(Id, state.Version, item, reason));
 		PlayNext();
+	}
+
+	/// <summary>The current item goes on where it was, or the queue starts.</summary>
+	private void OnConnected()
+	{
+		if (state.Player.State == PlayerState.Paused && resumeOnConnect)
+		{
+			resumeOnConnect = false;
+			Start(state.Player.Current!, state.Player.Position);
+		}
+		else
+			StartIfIdle();
+	}
+
+	/// <summary>Nothing plays while the bot is not connected; what played goes on after it connected again.</summary>
+	private void OnDisconnected()
+	{
+		if (state.Player.State is PlayerState.Starting or PlayerState.Playing)
+		{
+			resumeOnConnect = true;
+			Hold();
+		}
+		// A stream that waits for long expires; a fresh one is taken when it goes on.
+		if (playing is not null)
+			StopAudio();
+	}
+
+	/// <summary>Pauses the current item where it is.</summary>
+	private void Hold()
+	{
+		CancelStart();
+		if (playing is not null)
+			Audio.Paused = true;
+		Change(state with { Player = state.Player with { State = PlayerState.Paused } });
 	}
 
 	/// <summary>Starts the queue, unless someone stopped the player.</summary>

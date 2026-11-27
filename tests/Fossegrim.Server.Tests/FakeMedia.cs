@@ -13,6 +13,7 @@ internal sealed class FakeMedia : IMediaSource, IAudioSourceFactory
 
 	private readonly ConcurrentDictionary<string, Func<int, Task<IReadOnlyList<TrackInfo>>>> tracks = new();
 	private readonly ConcurrentDictionary<string, string> brokenStreams = new();
+	private readonly ConcurrentDictionary<string, HeldStream> heldStreams = new();
 	private readonly Channel<FakeAudioSource> opened = Channel.CreateUnbounded<FakeAudioSource>();
 	private ImmutableList<(string Query, int MaxItems)> resolutions = [];
 	private ImmutableList<TrackInfo> streamed = [];
@@ -67,6 +68,9 @@ internal sealed class FakeMedia : IMediaSource, IAudioSourceFactory
 	/// <summary>Makes the stream of a link fail to open.</summary>
 	public void BreakStream(string link, string reason) => brokenStreams[link] = reason;
 
+	/// <summary>Makes getting the stream of a link wait, as yt-dlp that takes its time, until it is given up.</summary>
+	public HeldStream HoldStream(string link) => heldStreams[link] = new HeldStream();
+
 	/// <summary>The next audio source that was opened.</summary>
 	public async Task<FakeAudioSource> NextOpened() =>
 		await opened.Reader.ReadAsync(TestContext.Current.CancellationToken).AsTask().WaitAsync(Patience);
@@ -81,12 +85,14 @@ internal sealed class FakeMedia : IMediaSource, IAudioSourceFactory
 		return await found(maxItems).WaitAsync(cancellationToken);
 	}
 
-	public Task<StreamInfo> GetStreamAsync(TrackInfo track, CancellationToken cancellationToken)
+	public async Task<StreamInfo> GetStreamAsync(TrackInfo track, CancellationToken cancellationToken)
 	{
 		ImmutableInterlocked.Update(ref streamed, all => all.Add(track));
+		if (heldStreams.TryRemove(track.Link, out var held))
+			await held.Wait(cancellationToken);
 		if (brokenStreams.TryGetValue(track.Link, out var reason))
 			throw new MediaException(reason);
-		return Task.FromResult(new StreamInfo(new Uri($"https://stream.example/{Uri.EscapeDataString(track.Link)}")));
+		return new StreamInfo(new Uri($"https://stream.example/{Uri.EscapeDataString(track.Link)}"));
 	}
 
 	public Task<IAudioSource> OpenAsync(StreamInfo stream, TimeSpan start, CancellationToken cancellationToken)
@@ -94,6 +100,32 @@ internal sealed class FakeMedia : IMediaSource, IAudioSourceFactory
 		var source = new FakeAudioSource(stream, start);
 		opened.Writer.TryWrite(source);
 		return Task.FromResult<IAudioSource>(source);
+	}
+}
+
+/// <summary>Getting one stream, which waits until it is given up.</summary>
+internal sealed class HeldStream
+{
+	private readonly TaskCompletionSource asked = new(TaskCreationOptions.RunContinuationsAsynchronously);
+	private readonly TaskCompletionSource givenUp = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+	/// <summary>Completes once the bot asks for the stream.</summary>
+	public Task Asked => asked.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+	/// <summary>Completes once the bot gives it up, as it kills yt-dlp.</summary>
+	public Task GivenUp => givenUp.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+	internal async Task Wait(CancellationToken cancellationToken)
+	{
+		asked.TrySetResult();
+		try
+		{
+			await Task.Delay(Timeout.Infinite, cancellationToken);
+		}
+		finally
+		{
+			givenUp.TrySetResult();
+		}
 	}
 }
 
