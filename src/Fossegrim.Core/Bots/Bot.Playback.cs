@@ -65,6 +65,8 @@ internal sealed partial class Bot
 		var item = new QueueItem(Guid.NewGuid(), link, new RequestedBy(by.Id, by.Name), null);
 		if (origin is not null)
 			origins[item.Id] = origin;
+		// Whoever adds something wants to hear it, also after a stop.
+		held = false;
 		Change(state with { Queue = state.Queue.Add(item) });
 		Resolve(item);
 		command.Reply.SetResult(item.Id);

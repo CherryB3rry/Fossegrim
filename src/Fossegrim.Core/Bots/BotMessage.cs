@@ -39,6 +39,9 @@ internal abstract record BotMessage
 
 	public sealed record Pause : Command<Result<PlayerView>>;
 
+	/// <summary>Drop the current item and keep the queue.</summary>
+	public sealed record Stop : Command<Result<PlayerView>>;
+
 	/// <param name="Current">The item the caller saw playing. Nothing is skipped when another one plays by now.</param>
 	public sealed record Skip(Guid Current) : Command<Result<PlayerView>>;
 

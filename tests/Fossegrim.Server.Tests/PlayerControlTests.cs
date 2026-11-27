@@ -93,4 +93,53 @@ public sealed class PlayerControlTests : PlayerTest
 		Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 		Assert.Equal(PlayerState.Playing, (await bot.State()).Player.State);
 	}
+
+	[Fact]
+	public async Task StopDropsTheCurrentTrackAndKeepsTheQueue()
+	{
+		var (server, bot) = await StartWithBot();
+		var connection = server.Voice.Connection;
+		await Playing(server, bot);
+		var source = Assert.IsType<FakeAudioSource>(connection.FakeAudio.Current);
+		var second = await Queued(server, bot, Next, "Never Gonna Give You Up");
+
+		using var response = await bot.Player("stop");
+
+		Assert.Equal(new NowPlaying(PlayerState.Idle, null), await response.Read<NowPlaying>());
+		Assert.True(source.IsDisposed);
+		Assert.Null(connection.FakeAudio.Current);
+		Assert.Equal("", await connection.NextDescription());
+		Assert.Equal([second], (await bot.Queue()).Select(item => item.Id));
+	}
+
+	[Fact]
+	public async Task AfterAStopNothingPlaysUntilSomeonePressesPlay()
+	{
+		var (server, bot) = await StartWithBot();
+		var audio = server.Voice.Connection.FakeAudio;
+		await Playing(server, bot);
+		var release = server.Media.Hold(Next, "Never Gonna Give You Up");
+		using (await bot.Enqueue(Next))
+		using (await bot.Player("stop"))
+			release.SetResult();
+		await bot.Has(state => state.Queue is [{ State: QueueItemState.Ready }], "with the next item resolved");
+		Assert.Equal(PlayerState.Idle, (await bot.State()).Player.State);
+
+		using var response = await bot.Player("play");
+
+		Assert.Equal(PlayerState.Starting, (await response.Read<NowPlaying>()).State);
+		await audio.NextPlayed();
+		audio.Start();
+		Assert.Equal("Never Gonna Give You Up", (await bot.Plays(PlayerState.Playing)).Player.Current?.Title);
+	}
+
+	[Fact]
+	public async Task PlayWithAnEmptyQueueIsRefused()
+	{
+		var (_, bot) = await StartWithBot();
+
+		using var response = await bot.Player("play");
+
+		Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+	}
 }

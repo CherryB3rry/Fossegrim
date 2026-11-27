@@ -66,4 +66,17 @@ public sealed class ChatCommandTests : PlayerTest
 
 		Assert.Equal(new SentChat(Alice, "Nothing is playing."), await connection.NextChat());
 	}
+
+	[Fact]
+	public async Task StopIsConfirmedWhereItCameFrom()
+	{
+		var (server, bot) = await StartWithBot();
+		var connection = server.Voice.Connection;
+		await Playing(server, bot);
+
+		connection.Say("!stop", isPrivate: true);
+
+		Assert.Equal(new SentChat(Alice, "Stopped."), await connection.NextChat());
+		await bot.Plays(PlayerState.Idle);
+	}
 }

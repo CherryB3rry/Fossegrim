@@ -32,6 +32,7 @@ internal sealed partial class ChatCommands(BotService bots, ILogger<ChatCommands
 			"pause" => Done(command, bots.Pause(bot, command.By), new ChatNotice.Paused()),
 			"resume" => Done(command, bots.Play(bot, command.By), new ChatNotice.Resumed()),
 			"skip" => Skip(command),
+			"stop" => Done(command, bots.Stop(bot, command.By), new ChatNotice.Stopped()),
 			_ => null,
 		};
 		if (handling is not null)

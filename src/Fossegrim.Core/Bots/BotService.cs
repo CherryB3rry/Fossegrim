@@ -57,6 +57,10 @@ public sealed class BotService(BotManager manager, IVoiceIdentities identities)
 	public Task<Result<PlayerView>> Pause(Guid id, Requester by) =>
 		Find(id, by, RequesterRole.DJ).Then(bot => bot.Pause());
 
+	/// <summary>Drops the current item and keeps the queue. Nothing plays until someone plays or adds something.</summary>
+	public Task<Result<PlayerView>> Stop(Guid id, Requester by) =>
+		Find(id, by, RequesterRole.DJ).Then(bot => bot.StopPlayer());
+
 	/// <summary>Plays the next item, also when paused.</summary>
 	/// <param name="current">The item the requester saw playing; when another one plays by now, nothing is skipped.</param>
 	public Task<Result<PlayerView>> Skip(Guid id, Guid current, Requester by) =>

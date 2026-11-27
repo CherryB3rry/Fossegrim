@@ -26,6 +26,9 @@ public abstract record ChatNotice
 	/// <summary>The player plays again, or starts the queue, as asked.</summary>
 	public sealed record Resumed : ChatNotice;
 
+	/// <summary>The player was stopped as asked.</summary>
+	public sealed record Stopped : ChatNotice;
+
 	/// <summary>The item was skipped as asked.</summary>
 	public sealed record Skipped(QueueItem Item) : ChatNotice;
 }

@@ -11,15 +11,21 @@ internal sealed partial class Bot
 	// What was given to the playback last; null when nothing plays.
 	private IAudioSource? playing;
 
+	// Whether someone stopped the player. Then nothing starts by itself until someone plays or adds something.
+	private bool held;
+
 	public async Task<Result<PlayerView>> Play() => (await Ask(new BotMessage.Play())).Then(player => player);
 
 	public async Task<Result<PlayerView>> Pause() => (await Ask(new BotMessage.Pause())).Then(player => player);
+
+	public async Task<Result<PlayerView>> StopPlayer() => (await Ask(new BotMessage.Stop())).Then(player => player);
 
 	public async Task<Result<PlayerView>> Skip(Guid current) => (await Ask(new BotMessage.Skip(current))).Then(player => player);
 
 	/// <summary>Resumes what is paused, or starts the queue.</summary>
 	private Result<PlayerView> HandlePlay()
 	{
+		held = false;
 		switch (state.Player.State)
 		{
 		case PlayerState.Paused:
@@ -46,11 +52,20 @@ internal sealed partial class Bot
 		return state.Player;
 	}
 
+	private Result<PlayerView> HandleStop()
+	{
+		held = true;
+		if (state.Player.State != PlayerState.Idle)
+			GoIdle();
+		return state.Player;
+	}
+
 	/// <summary>Also when paused: the next item plays.</summary>
 	private Result<PlayerView> HandleSkip(Guid current)
 	{
 		if (state.Player.Current?.Id != current)
 			return Refusal.NotCurrent;
+		held = false;
 		PlayNext();
 		return state.Player;
 	}
@@ -95,9 +110,10 @@ internal sealed partial class Bot
 		}
 	}
 
+	/// <summary>Starts the queue, unless someone stopped the player.</summary>
 	private void StartIfIdle()
 	{
-		if (state.Player.State == PlayerState.Idle)
+		if (state.Player.State == PlayerState.Idle && !held)
 			PlayNext();
 	}
 
@@ -112,8 +128,13 @@ internal sealed partial class Bot
 			_ = OpenAsync(next);
 			return;
 		}
-		if (state.Player.State == PlayerState.Idle)
-			return;
+		if (state.Player.State != PlayerState.Idle)
+			GoIdle();
+	}
+
+	/// <summary>Drops the current item.</summary>
+	private void GoIdle()
+	{
 		StopAudio();
 		Change(state with { Player = PlayerView.Idle });
 		Describe("");

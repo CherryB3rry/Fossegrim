@@ -17,6 +17,7 @@ internal sealed class ChatTexts : IChatTexts
 		ChatNotice.NotFound(var link, var reason) => $"Cannot play {link}: {reason}",
 		ChatNotice.Paused => "Paused.",
 		ChatNotice.Resumed => "Resumed.",
+		ChatNotice.Stopped => "Stopped.",
 		ChatNotice.Skipped(var item) => $"Skipped: {NameOf(item)}.",
 		_ => throw new ArgumentOutOfRangeException(nameof(notice), notice, null),
 	};
