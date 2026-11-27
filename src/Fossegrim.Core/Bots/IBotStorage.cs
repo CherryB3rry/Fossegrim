@@ -10,4 +10,7 @@ internal interface IBotStorage
 
 	/// <summary>Stores the queue with the current item first. Never throws.</summary>
 	void SaveQueue(IReadOnlyList<QueueItem> queue);
+
+	/// <summary>Keeps a played track. Never throws.</summary>
+	void AddToHistory(HistoryEntry entry);
 }

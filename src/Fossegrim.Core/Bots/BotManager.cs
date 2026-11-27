@@ -34,8 +34,8 @@ public sealed class BotManager(
 	/// <summary>Brings back the bots of earlier runs. Called once, before anything else.</summary>
 	public void Start()
 	{
-		foreach (var (id, settings, runtime, queue) in store.LoadAll())
-			Add(id, new BotConfiguration(settings, secretStore.Load(id)), runtime, queue);
+		foreach (var (id, settings, runtime, queue, history) in store.LoadAll())
+			Add(id, new BotConfiguration(settings, secretStore.Load(id)), runtime, queue, history);
 	}
 
 	/// <summary>Takes all bots off their servers.</summary>
@@ -51,17 +51,19 @@ public sealed class BotManager(
 	{
 		var id = Guid.NewGuid();
 		secretStore.Save(id, configuration.Secrets);
-		store.Add(new StoredBot(id, configuration.Settings, BotRuntime.Stopped, []), time.GetUtcNow());
-		return Add(id, configuration, BotRuntime.Stopped, []);
+		store.Add(new StoredBot(id, configuration.Settings, BotRuntime.Stopped, [], []), time.GetUtcNow());
+		return Add(id, configuration, BotRuntime.Stopped, [], []);
 	}
 
-	private Bot Add(Guid id, BotConfiguration configuration, BotRuntime runtime, IReadOnlyList<QueueItem> queue)
+	private Bot Add(Guid id, BotConfiguration configuration, BotRuntime runtime, IReadOnlyList<QueueItem> queue,
+		IReadOnlyList<HistoryEntry> history)
 	{
 		var bot = new Bot(
 			id,
 			configuration,
 			runtime,
 			queue,
+			history,
 			new Storage(id, store, secretStore, errors),
 			voiceConnections.Create(),
 			dependencies,
@@ -132,6 +134,18 @@ public sealed class BotManager(
 			catch (Exception e)
 			{
 				errors.QueueNotStored(id, e);
+			}
+		}
+
+		public void AddToHistory(HistoryEntry entry)
+		{
+			try
+			{
+				store.AddToHistory(id, entry);
+			}
+			catch (Exception e)
+			{
+				errors.HistoryNotStored(id, e);
 			}
 		}
 	}

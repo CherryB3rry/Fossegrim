@@ -16,6 +16,11 @@ internal sealed class SqliteBotStore(Database database) : IBotStore
 			""",
 			row => (Bot: row.GetGuid(0), Item: ReadItem(row)))
 			.ToLookup(row => row.Bot, row => row.Item);
+		var histories = connection.ToList(
+			"SELECT bot_id, title, link, requester_name, played_at FROM history ORDER BY bot_id, id DESC",
+			row => (Bot: row.GetGuid(0), Entry: new HistoryEntry(row.GetString(1), row.GetString(2), row.GetString(3),
+				DateTimeOffset.FromUnixTimeMilliseconds(row.GetInt64(4)))))
+			.ToLookup(row => row.Bot, row => row.Entry);
 		return connection.ToList(
 			"""
 			SELECT id, server_address, nickname, channel, should_connect, last_channel
@@ -25,7 +30,8 @@ internal sealed class SqliteBotStore(Database database) : IBotStore
 				row.GetGuid(0),
 				new BotSettings(row.GetString(1), row.GetString(2), row.IsDBNull(3) ? null : row.GetString(3)),
 				new BotRuntime(row.GetBoolean(4), row.IsDBNull(5) ? null : row.GetString(5)),
-				queues[row.GetGuid(0)].ToList()));
+				queues[row.GetGuid(0)].ToList(),
+				histories[row.GetGuid(0)].ToList()));
 	}
 
 	public void SaveQueue(Guid bot, IReadOnlyList<QueueItem> queue)
@@ -56,6 +62,31 @@ internal sealed class SqliteBotStore(Database database) : IBotStore
 					("$trackDuration", (object?)(long?)item.Track?.Duration?.TotalMilliseconds ?? DBNull.Value),
 				]);
 		}
+		transaction.Commit();
+	}
+
+	public void AddToHistory(Guid bot, HistoryEntry entry)
+	{
+		using var connection = database.Open();
+		using var transaction = connection.BeginTransaction();
+		connection.Execute(
+			"""
+			INSERT INTO history (bot_id, title, link, requester_name, played_at)
+			VALUES ($id, $title, $link, $requesterName, $playedAt)
+			""",
+			[
+				Id(bot),
+				("$title", entry.Title),
+				("$link", entry.Link),
+				("$requesterName", entry.RequestedBy),
+				("$playedAt", entry.PlayedAt.ToUnixTimeMilliseconds()),
+			]);
+		connection.Execute(
+			"""
+			DELETE FROM history WHERE bot_id = $id AND id NOT IN (
+				SELECT id FROM history WHERE bot_id = $id ORDER BY id DESC LIMIT $keep)
+			""",
+			[Id(bot), ("$keep", HistoryEntry.MaxEntries)]);
 		transaction.Commit();
 	}
 

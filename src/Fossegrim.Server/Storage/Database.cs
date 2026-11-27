@@ -88,6 +88,17 @@ internal sealed class Database(DataDirectory directory)
 		"""
 		ALTER TABLE server_settings ADD COLUMN now_playing_message INTEGER NOT NULL DEFAULT 1;
 		""",
+		"""
+		CREATE TABLE history (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			bot_id TEXT NOT NULL REFERENCES bots (id) ON DELETE CASCADE,
+			title TEXT NOT NULL,
+			link TEXT NOT NULL,
+			requester_name TEXT NOT NULL,
+			played_at INTEGER NOT NULL
+		) STRICT;
+		CREATE INDEX history_of_bot ON history (bot_id, id);
+		""",
 	];
 
 	// No pooling: the server and the pair command use the same file from two processes,

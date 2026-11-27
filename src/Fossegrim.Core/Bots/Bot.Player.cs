@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Fossegrim.Core.Media;
 
 namespace Fossegrim.Core.Bots;
@@ -33,8 +34,17 @@ internal sealed partial class Bot
 	// was lost, or someone resumed it while the bot was not connected.
 	private bool resumeOnConnect;
 
+	// The last played tracks, newest first. Written by the loop only; everyone may read the current list.
+	private volatile ImmutableList<HistoryEntry> history;
+
+	// The last played track that was given to be stored. The next one waits for it.
+	private Task storingHistory = Task.CompletedTask;
+
 	// Whether someone stopped the player. Then nothing starts by itself until someone plays or adds something.
 	private bool held;
+
+	/// <summary>The last played tracks, newest first.</summary>
+	public IReadOnlyList<HistoryEntry> History => history;
 
 	public async Task<Result<PlayerView>> Play() => (await Ask(new BotMessage.Play())).Then(player => player);
 
@@ -163,6 +173,7 @@ internal sealed partial class Bot
 			{
 				announced = true;
 				Announce(new ChatNotice.NowPlaying(track, current.RequestedBy.Name));
+				Remember(new HistoryEntry(track.Title, track.Link, current.RequestedBy.Name, time.GetUtcNow()));
 			}
 			// Also after a new connection, which starts without a description.
 			Describe(track.Title);
@@ -192,6 +203,19 @@ internal sealed partial class Bot
 			PlayNext();
 			break;
 		}
+	}
+
+	private void Remember(HistoryEntry entry)
+	{
+		var all = history.Insert(0, entry);
+		history = all.Count > HistoryEntry.MaxEntries ? all.RemoveRange(HistoryEntry.MaxEntries, all.Count - HistoryEntry.MaxEntries) : all;
+		storingHistory = StoreHistoryAsync(storingHistory, entry);
+	}
+
+	private async Task StoreHistoryAsync(Task previous, HistoryEntry entry)
+	{
+		await previous;
+		await Task.Run(() => storage.AddToHistory(entry));
 	}
 
 	/// <summary>Tells everyone why the item was skipped, and plays the next one.</summary>

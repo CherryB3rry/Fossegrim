@@ -46,6 +46,11 @@ public sealed class BotService(BotManager manager, IVoiceIdentities identities)
 	public Task<Result<Guid>> Enqueue(Guid id, string query, Requester by, ChatOrigin? origin = null) =>
 		Find(id, by, RequesterRole.Listener).Then(bot => bot.Enqueue(query, by, origin));
 
+	/// <summary>The last played tracks, newest first.</summary>
+	public Result<IReadOnlyList<HistoryEntry>> History(Guid id, Requester by) =>
+		Find(id, by, RequesterRole.Operator).Then<IReadOnlyList<HistoryEntry>>(bot =>
+			new Result<IReadOnlyList<HistoryEntry>>.Ok(bot.History));
+
 	/// <summary>What plays and what follows. Anyone who may listen may know it.</summary>
 	public Result<PlaybackView> Playback(Guid id, Requester by) =>
 		Find(id, by, RequesterRole.Listener).Then<PlaybackView>(bot => new PlaybackView(bot.State.Player, bot.State.Queue));

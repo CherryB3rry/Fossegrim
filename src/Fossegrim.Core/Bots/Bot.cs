@@ -68,9 +68,10 @@ internal sealed partial class Bot
 
 	/// <param name="runtime">What the bot was doing when the server stopped last.</param>
 	/// <param name="queue">The queue as it was when the server stopped last.</param>
+	/// <param name="history">The last played tracks, newest first.</param>
 	/// <param name="chatReceived">Hears every chat message to the bot, on any thread.</param>
 	public Bot(Guid id, BotConfiguration configuration, BotRuntime runtime, IReadOnlyList<QueueItem> queue,
-		IBotStorage storage, IVoiceConnection voice, BotDependencies dependencies, Action<Guid, ChatMessage> chatReceived)
+		IReadOnlyList<HistoryEntry> history, IBotStorage storage, IVoiceConnection voice, BotDependencies dependencies, Action<Guid, ChatMessage> chatReceived)
 	{
 		Id = id;
 		this.configuration = configuration;
@@ -82,6 +83,7 @@ internal sealed partial class Bot
 		state = new BotState(id, 1, configuration.Settings.Nickname, new BotConnection(ConnectionState.Stopped),
 			new PlayerView(PlayerState.Idle, null, PlayerView.DefaultVolume), [.. queue]);
 		storedQueue = (null, state.Queue);
+		this.history = [.. history];
 		voice.ConnectionChanged += OnConnectionChanged;
 		voice.MessageReceived += message => chatReceived(id, message);
 		voice.Audio.Changed += change => _ = Post(new BotMessage.PlaybackChanged(change));

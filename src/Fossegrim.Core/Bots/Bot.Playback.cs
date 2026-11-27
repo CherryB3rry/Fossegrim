@@ -55,6 +55,7 @@ internal sealed partial class Bot
 		StopAudio();
 		await chatWork;
 		await storingQueue;
+		await storingHistory;
 	}
 
 	private void Handle(BotMessage.Enqueue command)

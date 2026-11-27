@@ -12,6 +12,9 @@ public interface IBotErrorReport
 	/// <summary>The queue could not be stored, so after a restart of the server it may be older.</summary>
 	void QueueNotStored(Guid bot, Exception exception);
 
+	/// <summary>A played track could not be kept, so the history misses it.</summary>
+	void HistoryNotStored(Guid bot, Exception exception);
+
 	/// <summary>An item could not be played and was skipped.</summary>
 	/// <param name="reason">Says why, without secrets.</param>
 	void PlaybackFailed(Guid bot, string link, string reason);

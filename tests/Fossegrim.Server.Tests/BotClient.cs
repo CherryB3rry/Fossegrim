@@ -38,6 +38,8 @@ internal sealed class BotClient(HttpClient client, Guid id, ObservedBotEvents? e
 
 	public Task<IReadOnlyList<QueueItem>> Queue() => client.Get<IReadOnlyList<QueueItem>>($"{Path}/queue");
 
+	public Task<IReadOnlyList<HistoryEntry>> History() => client.Get<IReadOnlyList<HistoryEntry>>($"{Path}/history");
+
 	public Task<HttpResponseMessage> Remove(Guid item) => client.Delete($"{Path}/queue/{item}");
 
 	public Task<HttpResponseMessage> Volume(object volume) => client.Put($"{Path}/player/volume", new { volume });

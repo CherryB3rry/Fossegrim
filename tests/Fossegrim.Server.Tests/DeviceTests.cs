@@ -134,6 +134,7 @@ public sealed class DeviceTests : ServerTest
 			ALTER TABLE server_settings DROP COLUMN yt_dlp_updates;
 			ALTER TABLE server_settings DROP COLUMN deno_path;
 			ALTER TABLE server_settings DROP COLUMN now_playing_message;
+			DROP TABLE history;
 			PRAGMA user_version = 4;
 			""");
 		Clock.Advance(TimeSpan.FromMinutes(1));

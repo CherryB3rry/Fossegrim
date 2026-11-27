@@ -91,6 +91,9 @@ internal static class ContractMapping
 	public static Contracts.NowPlaying ToContract(this Core.Bots.PlayerView player) =>
 		new(player.State.ToContract(), player.Current?.ToContract(), player.Volume, player.Position);
 
+	public static Contracts.HistoryEntry ToContract(this Core.Bots.HistoryEntry entry) =>
+		new(entry.Title, entry.Link, entry.RequestedBy, entry.PlayedAt);
+
 	public static Contracts.QueueItem ToContract(this Core.Bots.QueueItem item) => new(
 		item.Id,
 		item.Link,
