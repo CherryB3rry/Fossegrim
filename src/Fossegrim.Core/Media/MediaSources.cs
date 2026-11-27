@@ -1,7 +1,9 @@
+using System.Text.RegularExpressions;
+
 namespace Fossegrim.Core.Media;
 
 /// <summary>All media sources, in the order they are asked.</summary>
-public sealed class MediaSources(IEnumerable<IMediaSource> sources)
+public sealed partial class MediaSources(IEnumerable<IMediaSource> sources)
 {
 	/// <summary>Longer queries are refused without asking any source.</summary>
 	public const int MaxQueryLength = 2048;
@@ -22,6 +24,15 @@ public sealed class MediaSources(IEnumerable<IMediaSource> sources)
 		return Refusal.LinkNotAllowed;
 	}
 
+	/// <summary>
+	/// Whether a query is meant as a link: it begins with a scheme and <c>://</c>. Every other query is a search term,
+	/// also one such as <c>javascript:alert(1)</c> or <c>/etc/passwd</c>, since it is only ever searched for.
+	/// </summary>
+	public static bool IsLink(string query) => LinkStart().IsMatch(query);
+
 	/// <summary>The source that found a track; <c>null</c> when that source is gone.</summary>
 	internal IMediaSource? Of(TrackInfo track) => all.FirstOrDefault(source => source.Id == track.Source);
+
+	[GeneratedRegex("^[A-Za-z][A-Za-z0-9+.-]*://")]
+	private static partial Regex LinkStart();
 }
