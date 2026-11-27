@@ -22,11 +22,13 @@ internal static partial class ServerSettingsEndpoint
 		ILoggerFactory loggers)
 	{
 		var change = new ServerSettingsChange(
-			request.NetworkAccess?.Enabled, request.Logging?.Level.ToCore(), request.Playlists?.Limit, request.YtDlp?.ToCore());
+			request.NetworkAccess?.Enabled, request.Logging?.Level.ToCore(), request.Playlists?.Limit, request.YtDlp?.ToCore(),
+			request.NowPlayingMessage?.Enabled);
 		return service.Change(change, user.ToRequester()).ToHttp(changed =>
 		{
 			LogChanged(loggers.CreateLogger(typeof(ServerSettingsEndpoint).FullName!),
-				user.FindFirstValue(ClaimTypes.Name)!, changed.NetworkAccess, changed.LogLevel, changed.PlaylistLimit, changed.Tools);
+				user.FindFirstValue(ClaimTypes.Name)!, changed.NetworkAccess, changed.LogLevel, changed.PlaylistLimit, changed.Tools,
+				changed.NowPlayingMessage);
 			return Answer(changed, listen);
 		});
 	}
@@ -36,11 +38,12 @@ internal static partial class ServerSettingsEndpoint
 			new NetworkAccessResponse(settings.NetworkAccess, listen.IsNetworkAccess, listen.IsSetAtStart),
 			new LoggingSettings(settings.LogLevel.ToContract()),
 			new PlaylistSettings(settings.PlaylistLimit),
-			settings.Tools.ToContract()));
+			settings.Tools.ToContract(),
+			new NowPlayingMessageSettings(settings.NowPlayingMessage)));
 
 	[LoggerMessage(LogLevel.Information,
-		"{Device} changed the server settings: network access {NetworkAccess}, log level {LogLevel}, playlist limit {PlaylistLimit}, tools {Tools}")]
+		"{Device} changed the server settings: network access {NetworkAccess}, log level {LogLevel}, playlist limit {PlaylistLimit}, tools {Tools}, now playing message {NowPlayingMessage}")]
 	private static partial void LogChanged(
 		ILogger logger, string device, bool networkAccess, Core.Settings.ServerLogLevel logLevel, int playlistLimit,
-		Core.Settings.ToolSettings tools);
+		Core.Settings.ToolSettings tools, bool nowPlayingMessage);
 }

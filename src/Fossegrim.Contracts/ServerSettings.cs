@@ -5,7 +5,8 @@ namespace Fossegrim.Contracts;
 
 /// <summary>Answer of <c>GET</c> and <c>PUT /api/v1/server/settings</c>.</summary>
 public sealed record ServerSettingsResponse(
-	NetworkAccessResponse NetworkAccess, LoggingSettings Logging, PlaylistSettings Playlists, YtDlpSettings YtDlp);
+	NetworkAccessResponse NetworkAccess, LoggingSettings Logging, PlaylistSettings Playlists, YtDlpSettings YtDlp,
+	NowPlayingMessageSettings NowPlayingMessage);
 
 /// <param name="Enabled">The setting. It takes effect on the next start of the server.</param>
 /// <param name="Active">Whether the running server is reachable from the network.</param>
@@ -16,7 +17,8 @@ public sealed record NetworkAccessResponse(bool Enabled, bool Active, bool SetAt
 
 /// <summary>Body of <c>PUT /api/v1/server/settings</c>. What is missing stays as it is.</summary>
 public sealed record ServerSettingsRequest(
-	NetworkAccessRequest? NetworkAccess, LoggingSettings? Logging, PlaylistSettings? Playlists, YtDlpSettings? YtDlp);
+	NetworkAccessRequest? NetworkAccess, LoggingSettings? Logging, PlaylistSettings? Playlists, YtDlpSettings? YtDlp,
+	NowPlayingMessageSettings? NowPlayingMessage);
 
 public sealed record NetworkAccessRequest([property: JsonRequired] bool Enabled);
 
@@ -27,6 +29,12 @@ public sealed record LoggingSettings([property: JsonRequired] ServerLogLevel Lev
 
 /// <param name="Limit">How many tracks a playlist adds at most, 1 to 1000; 100 at first. Takes effect with the next playlist.</param>
 public sealed record PlaylistSettings([property: JsonRequired, JsonNumberHandling(JsonNumberHandling.Strict)] int Limit);
+
+/// <param name="Enabled">
+/// Whether the bots say "Now playing: title, requested by name" in their channel; on at first. Takes effect with the next
+/// track. The description of a bot shows the title either way.
+/// </param>
+public sealed record NowPlayingMessageSettings([property: JsonRequired] bool Enabled);
 
 /// <summary>Which yt-dlp the server runs, and the JavaScript runtime it gives to yt-dlp. Takes effect at once.</summary>
 /// <param name="Source">The server's own copy of the official release, or one installed on the machine.</param>

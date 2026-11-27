@@ -85,6 +85,9 @@ internal sealed class Database(DataDirectory directory)
 		ALTER TABLE server_settings ADD COLUMN yt_dlp_updates INTEGER NOT NULL DEFAULT 1;
 		ALTER TABLE server_settings ADD COLUMN deno_path TEXT;
 		""",
+		"""
+		ALTER TABLE server_settings ADD COLUMN now_playing_message INTEGER NOT NULL DEFAULT 1;
+		""",
 	];
 
 	// No pooling: the server and the pair command use the same file from two processes,

@@ -146,6 +146,35 @@ public sealed class ServerSettingsTests : ServerTest
 		Assert.Equal("""{"limit":100}""", await Playlists(owner));
 	}
 
+	[Fact]
+	public async Task NowPlayingMessageIsOnUntilAnOwnerTurnsItOff()
+	{
+		var first = StartServer();
+		using var owner = await PairOwner(first);
+		Assert.Equal("""{"enabled":true}""", await Section(await owner.GetAsync("/api/v1/server/settings",
+			TestContext.Current.CancellationToken), "nowPlayingMessage"));
+
+		using var response = await Put(owner, """{"nowPlayingMessage":{"enabled":false}}""");
+
+		Assert.Equal("""{"enabled":false}""", await Section(response, "nowPlayingMessage"));
+		first.Dispose();
+		using var ownerAfterRestart = await PairOwner(StartServer());
+		Assert.Equal("""{"enabled":false}""", await Section(await ownerAfterRestart.GetAsync("/api/v1/server/settings",
+			TestContext.Current.CancellationToken), "nowPlayingMessage"));
+	}
+
+	[Theory]
+	[InlineData("""{"nowPlayingMessage":{}}""")]
+	[InlineData("""{"nowPlayingMessage":false}""")]
+	public async Task MalformedNowPlayingMessageIsRefused(string change)
+	{
+		using var owner = await PairOwner(StartServer());
+
+		using var response = await Put(owner, change);
+
+		Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+	}
+
 	private static async Task<string> Playlists(HttpClient client)
 	{
 		using var response = await client.GetAsync("/api/v1/server/settings", TestContext.Current.CancellationToken);

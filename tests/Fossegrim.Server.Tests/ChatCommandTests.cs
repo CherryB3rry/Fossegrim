@@ -232,4 +232,24 @@ public sealed class ChatCommandTests : PlayerTest
 			command => Assert.Contains(command, answer.Text));
 		Assert.InRange(answer.Text.Length, 1, 1024);
 	}
+
+	[Fact]
+	public async Task OwnerCanTurnTheNowPlayingMessageOff()
+	{
+		var server = StartServer();
+		using var owner = await PairOwner(server);
+		var bot = await BotClient.Create(server, owner, Settings);
+		var connection = server.Voice.Connection;
+		(await owner.Put("/api/v1/server/settings", new { nowPlayingMessage = new { enabled = false } })).EnsureSuccessStatusCode();
+		server.Media.Add(Zoo, "Me at the zoo");
+		await ConnectSuccessfully(server, bot);
+
+		using var response = await bot.Enqueue(Zoo);
+		await connection.FakeAudio.NextPlayed();
+		connection.FakeAudio.Start();
+
+		// The description is set after the message would have been sent.
+		Assert.Equal("Me at the zoo", await connection.NextDescription());
+		Assert.Empty(connection.SentChats);
+	}
 }

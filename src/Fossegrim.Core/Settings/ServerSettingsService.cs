@@ -41,11 +41,13 @@ public sealed class ServerSettingsService(IServerSettingsStore store, ILogLevelS
 /// <summary>What changes of the server settings. <c>null</c> keeps what it is.</summary>
 /// <param name="Tools">All tool settings at once.</param>
 public sealed record ServerSettingsChange(
-	bool? NetworkAccess = null, ServerLogLevel? LogLevel = null, int? PlaylistLimit = null, ToolSettings? Tools = null)
+	bool? NetworkAccess = null, ServerLogLevel? LogLevel = null, int? PlaylistLimit = null, ToolSettings? Tools = null,
+	bool? NowPlayingMessage = null)
 {
 	internal ServerSettings AppliedTo(ServerSettings settings) => new(
 		NetworkAccess ?? settings.NetworkAccess,
 		LogLevel ?? settings.LogLevel,
 		PlaylistLimit ?? settings.PlaylistLimit,
-		Tools ?? settings.Tools);
+		Tools ?? settings.Tools,
+		NowPlayingMessage ?? settings.NowPlayingMessage);
 }

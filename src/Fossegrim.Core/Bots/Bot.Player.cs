@@ -162,7 +162,7 @@ internal sealed partial class Bot
 			if (!announced)
 			{
 				announced = true;
-				Tell(ChatTarget.Channel.Instance, new ChatNotice.NowPlaying(track, current.RequestedBy.Name));
+				Announce(new ChatNotice.NowPlaying(track, current.RequestedBy.Name));
 			}
 			// Also after a new connection, which starts without a description.
 			Describe(track.Title);

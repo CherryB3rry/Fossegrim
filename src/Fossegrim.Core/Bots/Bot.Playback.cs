@@ -144,6 +144,14 @@ internal sealed partial class Bot
 			chatWork = SendAsync(chatWork, texts.Format(notice), (text, cancellation) => voice.SendChatAsync(target, text, cancellation));
 	}
 
+	/// <summary>Says in the channel what plays, unless an Owner turned that off.</summary>
+	private void Announce(ChatNotice.NowPlaying notice) =>
+		chatWork = SendAsync(chatWork, texts.Format(notice), async (text, cancellation) =>
+		{
+			if (settings.Load().NowPlayingMessage)
+				await voice.SendChatAsync(ChatTarget.Channel.Instance, text, cancellation);
+		});
+
 	private void Describe(string text) =>
 		chatWork = SendAsync(chatWork, text, voice.SetDescriptionAsync);
 
