@@ -60,22 +60,16 @@ internal sealed class ChatTexts : IChatTexts
 			_ => throw new ArgumentOutOfRangeException(nameof(notice), notice, null),
 		};
 
-		private string Format(Refusal reason) => reason switch
+		/// <summary>
+		/// The text <c>Refusal.&lt;name&gt;</c>; one text for both kinds of a busy bot, and <c>Refusal.Other</c> for refusals
+		/// that only the app gets. Each may name the highest volume.
+		/// </summary>
+		private string Format(Refusal reason)
 		{
-			Refusal.LinkNotAllowed => Text("Refusal.LinkNotAllowed"),
-			Refusal.MailboxFull or Refusal.NoAnswer => Text("Refusal.Busy"),
-			Refusal.Forbidden => Text("Refusal.Forbidden"),
-			Refusal.NothingPlaying => Text("Refusal.NothingPlaying"),
-			Refusal.QueueEmpty => Text("Refusal.QueueEmpty"),
-			Refusal.ItemNotFound => Text("Refusal.ItemNotFound"),
-			Refusal.InvalidVolume => Text("Refusal.InvalidVolume", PlayerView.MaxVolume),
-			Refusal.NotCurrent => Text("Refusal.NotCurrent"),
-			Refusal.ChatControlOff => Text("Refusal.ChatControlOff"),
-			Refusal.NotInChannel => Text("Refusal.NotInChannel"),
-			Refusal.NotOwnItem => Text("Refusal.NotOwnItem"),
-			Refusal.NotConnected => Text("Refusal.NotConnected"),
-			_ => Text("Refusal.Other"),
-		};
+			var name = reason is Refusal.MailboxFull or Refusal.NoAnswer ? "Busy" : reason.ToString();
+			return Text(texts.GetString($"Refusal.{name}", CultureInfo.InvariantCulture) is null ? "Refusal.Other" : $"Refusal.{name}",
+				PlayerView.MaxVolume);
+		}
 
 		/// <summary>The detail is English; only of <see cref="MediaProblem.Unavailable"/> it is shown, as the source's own words.</summary>
 		private string Format(MediaFailure failure) => Text($"Problem.{failure.Problem}", failure.Detail);

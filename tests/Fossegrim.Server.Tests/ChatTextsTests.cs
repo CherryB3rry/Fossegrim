@@ -72,18 +72,26 @@ public sealed class ChatTextsTests
 		});
 	}
 
+	/// <summary>Refusals that only the app gets, never a chat command; they share one text.</summary>
+	private static readonly Refusal[] OnlyInTheApp =
+	[
+		Refusal.BotNotFound, Refusal.InvalidServerAddress, Refusal.InvalidNickname, Refusal.InvalidChannel,
+		Refusal.InvalidPassword, Refusal.InvalidIdentity, Refusal.DeviceNotFound, Refusal.InvalidDeviceName,
+		Refusal.OwnerCannotBeDemoted, Refusal.LastOwner, Refusal.InvalidPlaylistLimit, Refusal.InvalidToolPath,
+		Refusal.InvalidChatRoles,
+	];
+
 	[Theory]
-	[InlineData(Refusal.ChatControlOff)]
-	[InlineData(Refusal.NotInChannel)]
-	[InlineData(Refusal.NotOwnItem)]
-	[InlineData(Refusal.Forbidden)]
-	public void RefusalsOfTheChatRolesSayWhyInBothLanguages(Refusal reason)
+	[InlineData(Language.English)]
+	[InlineData(Language.German)]
+	public void EveryRefusalOfAChatCommandHasWordsOfItsOwn(Language language)
 	{
 		var texts = new ChatTexts();
+		var other = texts.Format(new ChatNotice.Refused(Refusal.InvalidIdentity), language);
 
-		Assert.All(Enum.GetValues<Language>(), language => Assert.NotEqual(
-			texts.Format(new ChatNotice.Refused(Refusal.InvalidIdentity), language),
-			texts.Format(new ChatNotice.Refused(reason), language)));
+		Assert.All(Enum.GetValues<Refusal>().Except(OnlyInTheApp), reason =>
+			Assert.NotEqual(other, texts.Format(new ChatNotice.Refused(reason), language)));
+		Assert.All(OnlyInTheApp, reason => Assert.Equal(other, texts.Format(new ChatNotice.Refused(reason), language)));
 	}
 
 	[Fact]
