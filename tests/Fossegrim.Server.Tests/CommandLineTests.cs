@@ -8,6 +8,7 @@ public sealed class CommandLineTests : ServerTest
 	[InlineData("--owner")]
 	[InlineData("--data-dri=/tmp/x")]
 	[InlineData("pair", "--owner=true")]
+	[InlineData("pair", "--desktop")]
 	[InlineData("--urls=http://0.0.0.0:0")]
 	[InlineData("--data-dir")]
 	[InlineData("--data-dir=")]

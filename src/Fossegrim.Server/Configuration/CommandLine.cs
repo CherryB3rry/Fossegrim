@@ -30,6 +30,8 @@ internal sealed record CommandLine(ServerCommand Command, DeviceRole PairRole, s
 		                          example 0.0.0.0:5443, makes the server reachable from the network with HTTPS
 		  --public-address <host> Domain or IP address for pairing links, if other machines reach the server
 		                          under another address than its own
+		  --desktop               Started by the app on the machine of its user: write a new Owner pairing link
+		                          into a file of the data directory on every start
 		  --help                  Show this text
 
 		Other machines reach the server on the TCP port of --listen (5443 unless set otherwise).
@@ -58,6 +60,10 @@ internal sealed record CommandLine(ServerCommand Command, DeviceRole PairRole, s
 			else if (argument == "--owner" && isPair)
 			{
 				pairRole = DeviceRole.Owner;
+			}
+			else if (argument == "--desktop" && !isPair && !isInstall)
+			{
+				configuration.Add($"--{ServerOptions.DesktopKey}=true");
 			}
 			else if (ConfigurationKey(name) is { } key)
 			{

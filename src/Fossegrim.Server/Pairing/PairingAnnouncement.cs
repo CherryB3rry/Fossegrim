@@ -8,10 +8,14 @@ using Microsoft.AspNetCore.Hosting.Server.Features;
 
 namespace Fossegrim.Server.Pairing;
 
-/// <summary>Once the server is reachable: prints the pairing link for the first Owner, if there is none yet.</summary>
+/// <summary>
+/// Once the server is reachable: prints the pairing link for the first Owner, if there is none yet. In desktop mode it
+/// also writes a link for a new Owner into a file for the app, on every start, so that a reinstalled app can pair too.
+/// </summary>
 internal sealed class PairingAnnouncement(
 	PairingService pairing,
 	ServerOptions options,
+	DataDirectory directory,
 	ListenAddress listenAddress,
 	ServerAddressStore serverAddress,
 	ServerCertificate certificate,
@@ -23,9 +27,23 @@ internal sealed class PairingAnnouncement(
 	{
 		var address = ReachableAddress();
 		serverAddress.Save(address);
-		if (pairing.CreateFirstOwnerCode() is { } code)
-			console.WritePairingLink(address, DeviceRole.Owner, code);
+		var firstOwnerCode = pairing.CreateFirstOwnerCode();
+		if (firstOwnerCode is not null)
+			console.WritePairingLink(address, DeviceRole.Owner, firstOwnerCode);
+		if (options.Desktop)
+			DataDirectory.WritePrivateFile(directory.OwnerLinkFile, PairingLinkOutput.PairingLink(
+				OnThisMachine(address), firstOwnerCode ?? pairing.CreateCode(DeviceRole.Owner)));
 		return Task.CompletedTask;
+	}
+
+	/// <summary>The app runs on the same machine, which reaches the server on loopback whatever it listens on.</summary>
+	private ServerAddress OnThisMachine(ServerAddress reachable)
+	{
+		var listen = listenAddress.EndPoint.Address;
+		var host = listen.Equals(IPAddress.Any) ? UrlHost.Of(IPAddress.Loopback)
+			: listen.Equals(IPAddress.IPv6Any) ? UrlHost.Of(IPAddress.IPv6Loopback)
+			: UrlHost.Of(listen);
+		return reachable with { Host = host };
 	}
 
 	private ServerAddress ReachableAddress()
