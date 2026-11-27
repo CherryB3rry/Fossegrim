@@ -308,7 +308,7 @@ internal sealed partial class Bot
 	{
 		CancelStart();
 		StopAudio();
-		Change(state with { Player = state.Player.Idle });
+		Change(state with { Player = state.Player.ToIdle() });
 		Describe("");
 	}
 

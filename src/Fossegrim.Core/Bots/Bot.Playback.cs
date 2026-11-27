@@ -44,7 +44,7 @@ internal sealed partial class Bot
 		{
 			CancelStart();
 			StopAudio();
-			Change(state with { Queue = state.Queue.Insert(0, current), Player = state.Player.Idle });
+			Change(state with { Queue = state.Queue.Insert(0, current), Player = state.Player.ToIdle() });
 		}
 	}
 

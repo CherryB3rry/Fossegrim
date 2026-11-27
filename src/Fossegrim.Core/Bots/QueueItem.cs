@@ -29,7 +29,7 @@ public sealed record PlayerView(PlayerState State, QueueItem? Current, int Volum
 	public TimeSpan Position { get; init; }
 
 	/// <summary>Nothing plays; the volume stays.</summary>
-	public PlayerView Idle => this with { State = PlayerState.Idle, Current = null, Position = TimeSpan.Zero };
+	public PlayerView ToIdle() => this with { State = PlayerState.Idle, Current = null, Position = TimeSpan.Zero };
 }
 
 /// <summary>What plays and what follows, as anyone who listens may know it.</summary>
