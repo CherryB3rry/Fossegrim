@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Fossegrim.Contracts;
 using Fossegrim.Core.Bots;
 using BotSettings = Fossegrim.Core.Bots.BotSettings;
+using ServerGroup = Fossegrim.Contracts.ServerGroup;
 
 namespace Fossegrim.Server.Api;
 
@@ -74,6 +75,10 @@ internal static class BotEndpoints
 		bots.MapPut("/{id:guid}/roles", async (Guid id, Contracts.ChatRoles request, BotService service, ClaimsPrincipal user) =>
 			(await service.SetRoles(id, request.ToCore(), user.ToRequester()))
 			.ToHttp(changed => TypedResults.Ok(changed.ToContract())));
+
+		bots.MapGet("/{id:guid}/server-groups", async (Guid id, BotService service, ClaimsPrincipal user) =>
+			(await service.ServerGroups(id, user.ToRequester()))
+			.ToHttp(groups => TypedResults.Ok(groups.Select(group => new ServerGroup(group.Id, group.Name)))));
 
 		bots.MapPut("/{id:guid}/identity", async (Guid id, ImportIdentityRequest request, BotService service, ClaimsPrincipal user) =>
 			(await service.ImportIdentity(id, new Secret(request.Identity ?? ""), request.KeyOffset, user.ToRequester()))

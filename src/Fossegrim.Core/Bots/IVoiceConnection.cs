@@ -47,7 +47,14 @@ public interface IVoiceConnection
 	/// <summary>Sets what others see as the description of the bot, cut to what the server takes. Does nothing while not connected.</summary>
 	/// <exception cref="VoiceConnectionException">The server did not take it, for example for a missing permission.</exception>
 	Task SetDescriptionAsync(string text, CancellationToken cancellationToken);
+
+	/// <summary>The server groups that users of the voice server can be in, as far as it told; empty while not connected.</summary>
+	Task<IReadOnlyList<ServerGroup>> ServerGroupsAsync(CancellationToken cancellationToken);
 }
+
+/// <summary>A group on the voice server that its admins put users in.</summary>
+/// <param name="Id">As <see cref="ChatSender.ServerGroups"/> names it.</param>
+public sealed record ServerGroup(string Id, string Name);
 
 /// <summary>A chat message to the bot.</summary>
 /// <param name="IsPrivate">Whether it was written to the bot only; otherwise into the channel of the bot.</param>

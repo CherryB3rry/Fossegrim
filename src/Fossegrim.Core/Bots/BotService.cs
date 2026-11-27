@@ -123,6 +123,10 @@ public sealed class BotService(BotManager manager, IVoiceIdentities identities)
 			roles.Validated().Then(async valid =>
 				(await bot.Configure(current => current with { Roles = valid })).Then<ChatRoles>(changed => changed.Roles)));
 
+	/// <summary>The server groups of the voice server, to choose DJ groups from. Only known while the bot is connected.</summary>
+	public Task<Result<IReadOnlyList<ServerGroup>>> ServerGroups(Guid id, Requester by) =>
+		Find(id, by, RequesterRole.Owner).Then(bot => bot.ServerGroups());
+
 	/// <summary>Replaces the identity of the bot. Takes effect with the next connection.</summary>
 	/// <param name="keyOffset">The key offset of identities that are kept without it.</param>
 	public Task<Result<BotConfigurationView>> ImportIdentity(Guid id, Secret identity, ulong keyOffset, Requester by) =>

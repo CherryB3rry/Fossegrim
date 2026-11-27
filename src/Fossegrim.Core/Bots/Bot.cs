@@ -103,6 +103,22 @@ internal sealed partial class Bot
 	public async Task<Result<BotConfigurationView>> Configure(Func<BotConfiguration, BotConfiguration> change) =>
 		(await Ask(new BotMessage.Configure(change))).Then<BotConfigurationView>(changed => changed.View);
 
+	/// <summary>Asks the voice connection beside the loop, which only knows them while connected.</summary>
+	public async Task<Result<IReadOnlyList<ServerGroup>>> ServerGroups()
+	{
+		if (state.Connection.State != ConnectionState.Connected)
+			return Refusal.NotConnected;
+		using var timeout = new CancellationTokenSource(ReplyTimeout, time);
+		try
+		{
+			return new Result<IReadOnlyList<ServerGroup>>.Ok(await voice.ServerGroupsAsync(timeout.Token));
+		}
+		catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+		{
+			return Refusal.NoAnswer;
+		}
+	}
+
 	/// <summary>Makes the loop leave the server and end. The bot is of no use afterwards.</summary>
 	public Task Stop()
 	{

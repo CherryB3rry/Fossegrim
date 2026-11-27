@@ -56,6 +56,9 @@ internal sealed partial class TeamSpeakConnection(ILogger<TeamSpeakConnection> l
 		}
 	}
 
+	public async Task<IReadOnlyList<ServerGroup>> ServerGroupsAsync(CancellationToken cancellationToken) =>
+		session is { } open ? await open.ServerGroupsAsync().WaitAsync(cancellationToken) : [];
+
 	public async Task<string?> ConnectAsync(ConnectionSettings settings, CancellationToken cancellationToken)
 	{
 		if (session is not null)

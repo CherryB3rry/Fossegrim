@@ -78,6 +78,25 @@ public sealed class TeamSpeakChatTests : IAsyncDisposable
 	}
 
 	[Fact]
+	public async Task ServerGroupsForUsersAreListedInTheOrderOfTheServer()
+	{
+		await Connect();
+
+		server.Send(ServerGroup(1, "Guest Server Query", type: 2, sortId: 0));
+		server.Send(ServerGroup(2, "Admin Template", type: 0, sortId: 0));
+		server.Send(ServerGroup(8, "Guest", type: 1, sortId: 30));
+		server.Send(ServerGroup(6, "Server Admin", type: 1, sortId: 10));
+
+		var groups = await Eventually(async () =>
+			await connection.ServerGroupsAsync(TestContext.Current.CancellationToken) is { Count: 2 } listed ? listed : null);
+		Assert.Equal([new("6", "Server Admin"), new ServerGroup("8", "Guest")], groups);
+	}
+
+	[Fact]
+	public async Task NoServerGroupsAreKnownWhileNotConnected() =>
+		Assert.Empty(await connection.ServerGroupsAsync(TestContext.Current.CancellationToken));
+
+	[Fact]
 	public async Task BotWritesIntoItsChannelAndToSingleUsers()
 	{
 		await Connect();
@@ -144,6 +163,31 @@ public sealed class TeamSpeakChatTests : IAsyncDisposable
 			new CommandParameter("client_unique_identifier", uniqueId),
 			new CommandParameter("client_type", 0),
 			new CommandParameter("client_servergroups", serverGroups));
+
+	private static async Task<T> Eventually<T>(Func<Task<T?>> find) where T : class
+	{
+		using var patience = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+		patience.CancelAfter(TimeSpan.FromSeconds(10));
+		while (true)
+		{
+			if (await find() is { } found)
+				return found;
+			await Task.Delay(10, patience.Token);
+		}
+	}
+
+	private static string ServerGroup(ulong id, string name, int type, int sortId) =>
+		TsCommand.BuildToString("notifyservergrouplist",
+			new CommandParameter("sgid", id),
+			new CommandParameter("name", name),
+			new CommandParameter("type", type),
+			new CommandParameter("iconid", 0),
+			new CommandParameter("savedb", 1),
+			new CommandParameter("sortid", sortId),
+			new CommandParameter("namemode", 0),
+			new CommandParameter("n_modifyp", 75),
+			new CommandParameter("n_member_addp", 50),
+			new CommandParameter("n_member_removep", 50));
 
 	private static string TextMessage(int targetMode, string text, ushort invokerId, string invokerName, string invokerUid) =>
 		TsCommand.BuildToString("notifytextmessage",

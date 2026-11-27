@@ -74,9 +74,11 @@ public sealed class ChatRolesTests : BotTest
 
 		using var read = await asOperator.Get("roles");
 		using var set = await asOperator.Put("roles", new { mode = "nobody", channelOnly = true, listenersMayPlay = true });
+		using var groups = await asOperator.Get("server-groups");
 
 		Assert.Equal(HttpStatusCode.Forbidden, read.StatusCode);
 		Assert.Equal(HttpStatusCode.Forbidden, set.StatusCode);
+		Assert.Equal(HttpStatusCode.Forbidden, groups.StatusCode);
 		Assert.Equal(ChatControlMode.Everyone, (await bot.Roles()).Mode);
 	}
 
@@ -133,6 +135,29 @@ public sealed class ChatRolesTests : BotTest
 
 		Assert.Equal(HttpStatusCode.BadRequest, tooLong.StatusCode);
 		Assert.Equal(HttpStatusCode.BadRequest, tooMany.StatusCode);
+	}
+
+	[Fact]
+	public async Task ServerGroupsOfTheTeamSpeakServerCanBeChosenFrom()
+	{
+		var (server, bot) = await StartWithBot();
+		server.Voice.Connection.ServerGroups = [new("6", "DJ"), new("8", "Guest")];
+		await ConnectSuccessfully(server, bot);
+
+		var groups = await (await bot.Get("server-groups")).Read<IReadOnlyList<ServerGroup>>();
+
+		Assert.Equal([new ServerGroup("6", "DJ"), new ServerGroup("8", "Guest")], groups);
+	}
+
+	[Fact]
+	public async Task ServerGroupsAreOnlyKnownWhileConnected()
+	{
+		var (server, bot) = await StartWithBot();
+		server.Voice.Connection.ServerGroups = [new("6", "DJ")];
+
+		using var response = await bot.Get("server-groups");
+
+		Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
 	}
 
 	[Fact]

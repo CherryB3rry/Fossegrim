@@ -127,7 +127,13 @@ internal sealed class FakeVoiceConnection : IVoiceConnection
 		return Task.CompletedTask;
 	}
 
-	public Task SetDescriptionAsync(string text, CancellationToken cancellationToken)
+	/// <summary>The server groups the voice server has.</summary>
+	public IReadOnlyList<ServerGroup> ServerGroups { get; set; } = [];
+
+	public Task<IReadOnlyList<ServerGroup>> ServerGroupsAsync(CancellationToken cancellationToken) =>
+		Task.FromResult(IsConnected ? ServerGroups : []);
+
+		public Task SetDescriptionAsync(string text, CancellationToken cancellationToken)
 	{
 		descriptions.Writer.TryWrite(text);
 		return Task.CompletedTask;

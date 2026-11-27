@@ -98,6 +98,15 @@ internal sealed class TeamSpeakSession
 	/// <exception cref="VoiceConnectionException">The server did not take the description.</exception>
 	public Task SetDescriptionAsync(string text) => Do(() => client.ChangeDescription(text));
 
+	/// <summary>The groups for users, in the order the server sorts them; not those for templates and server queries.</summary>
+	public Task<IReadOnlyList<ServerGroup>> ServerGroupsAsync() => scheduler.InvokeAsync(() =>
+		// The book keeps the ID as key only.
+		Task.FromResult<IReadOnlyList<ServerGroup>>([.. client.Book.ServerGroups
+			.Where(group => group.Value.GroupType == GroupType.Regular)
+			.OrderBy(group => group.Value.SortId)
+			.ThenBy(group => group.Key.Value)
+			.Select(group => new ServerGroup(group.Key.Value.ToString(CultureInfo.InvariantCulture), group.Value.Name))]));
+
 	/// <summary>Sends encoded audio into the channel. Called on the thread of the audio pipeline.</summary>
 	public void SendVoice(ReadOnlySpan<byte> data, Codec codec)
 	{
