@@ -49,7 +49,7 @@ internal sealed class ServiceInstaller(
 		console.WritePairingLink(address,
 			firstOwnerCode is null ? DeviceRole.Operator : DeviceRole.Owner,
 			firstOwnerCode ?? pairing.CreateCode(DeviceRole.Operator));
-		if (address.Fingerprint is not null)
+		if (address.IsNetworkAccess)
 			console.WriteLine($"Other machines connect to TCP port {address.Port}. The firewall has to allow it.");
 	}
 

@@ -27,6 +27,9 @@ public sealed class InstallServiceTests : ServerTest
 	/// <summary>Whether the service starts only after install-service has begun to wait for it.</summary>
 	private bool startsLate;
 
+	/// <summary>Where install-service tells the service to listen.</summary>
+	private string listen = Listen;
+
 	public InstallServiceTests()
 	{
 		system.Answer = line => line switch
@@ -101,6 +104,17 @@ public sealed class InstallServiceTests : ServerTest
 
 		Assert.Contains("TCP port 5443", run.Output);
 		Assert.Contains("firewall", run.Output);
+	}
+
+	[Fact]
+	public async Task ServiceOnLoopbackNeedsNoFirewall()
+	{
+		listen = "127.0.0.1:5443";
+
+		var run = await Install();
+
+		Assert.Equal(0, run.ExitCode);
+		Assert.DoesNotContain("firewall", run.Output);
 	}
 
 	[Fact]
@@ -329,14 +343,14 @@ public sealed class InstallServiceTests : ServerTest
 	{
 		if (!startsLate)
 		{
-			service = StartServer(Listen, publicAddress);
+			service = StartServer(listen, publicAddress);
 			return;
 		}
 		var waiting = Clock.TimerStarts(ServiceInstaller.PollInterval);
 		_ = Task.Run(async () =>
 		{
 			await waiting;
-			service = StartServer(Listen, publicAddress);
+			service = StartServer(listen, publicAddress);
 			Clock.Advance(ServiceInstaller.PollInterval);
 		}, TestContext.Current.CancellationToken);
 	}
@@ -345,7 +359,7 @@ public sealed class InstallServiceTests : ServerTest
 		Regex.Match(unit, @"--public-address (\S+)").Groups[1].Value;
 
 	private Task<CommandRun> Install(string? dataDirectory = null, string publicAddress = PublicAddress) => CommandRun.Start(
-		["install-service", "--data-dir", dataDirectory ?? DataDirectory, "--listen", Listen, "--public-address", publicAddress],
+		["install-service", "--data-dir", dataDirectory ?? DataDirectory, "--listen", listen, "--public-address", publicAddress],
 		Clock,
 		services => services.Replace(ServiceDescriptor.Singleton<IOperatingSystem>(system)));
 }
