@@ -10,7 +10,9 @@ namespace Fossegrim.Server.Tests;
 /// </summary>
 internal sealed record CommandRun(int ExitCode, string Output, string Error)
 {
-	public static async Task<CommandRun> Start(string[] args, TimeProvider clock)
+	/// <param name="replaceServices">Replaces more of what is outside of the server.</param>
+	public static async Task<CommandRun> Start(string[] args, TimeProvider clock,
+		Action<IServiceCollection>? replaceServices = null)
 	{
 		using var output = new StringWriter();
 		using var error = new StringWriter();
@@ -18,6 +20,7 @@ internal sealed record CommandRun(int ExitCode, string Output, string Error)
 		{
 			services.Replace(ServiceDescriptor.Singleton(clock));
 			services.AddHostedService<StopAtOnce>();
+			replaceServices?.Invoke(services);
 		});
 		return new CommandRun(exitCode, output.ToString(), error.ToString());
 	}

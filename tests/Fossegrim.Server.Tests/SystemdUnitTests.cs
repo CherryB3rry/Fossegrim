@@ -1,0 +1,53 @@
+using System.Net;
+using Fossegrim.Server.Installation;
+
+namespace Fossegrim.Server.Tests;
+
+public sealed class SystemdUnitTests
+{
+	private static readonly ServiceDefinition Example = new(
+		"/opt/fossegrim/fossegrim-server", "/var/lib/fossegrim", IPEndPoint.Parse("0.0.0.0:5443"), "bot.example.net");
+
+	// The example ships with the release for people who install by hand; it must not drift from what install-service writes.
+	[Fact]
+	public void ExampleUnitIsWhatInstallServiceWrites()
+	{
+		var example = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fossegrim.service"));
+
+		Assert.Equal(Settings(SystemdUnit.Text(Example)), Settings(example));
+	}
+
+	[Fact]
+	public void SystemdCreatesADataDirectoryInVarLib()
+	{
+		var unit = SystemdUnit.Text(Example);
+
+		Assert.Contains("StateDirectory=fossegrim", Settings(unit));
+		Assert.DoesNotContain(Settings(unit), line => line.StartsWith("ReadWritePaths=", StringComparison.Ordinal));
+	}
+
+	[Fact]
+	public void PortsBelow1024AreAllowedWithoutAdminRights()
+	{
+		var unit = SystemdUnit.Text(Example with { Listen = IPEndPoint.Parse("0.0.0.0:443") });
+
+		Assert.Contains("AmbientCapabilities=CAP_NET_BIND_SERVICE", Settings(unit));
+		Assert.Contains("CapabilityBoundingSet=CAP_NET_BIND_SERVICE", Settings(unit));
+		Assert.Contains("User=fossegrim", Settings(unit));
+	}
+
+	[Fact]
+	public void OtherPortsNeedNoCapabilities()
+	{
+		var unit = SystemdUnit.Text(Example);
+
+		Assert.Contains("CapabilityBoundingSet=", Settings(unit));
+		Assert.DoesNotContain(Settings(unit), line => line.StartsWith("AmbientCapabilities=", StringComparison.Ordinal));
+	}
+
+	private static string[] Settings(string unit) =>
+	[
+		.. unit.ReplaceLineEndings("\n").Split('\n')
+			.Where(line => line.Length > 0 && !line.StartsWith('#')),
+	];
+}

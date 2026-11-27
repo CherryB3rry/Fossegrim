@@ -10,6 +10,7 @@ using Fossegrim.Server.Authentication;
 using Fossegrim.Server.Chat;
 using Fossegrim.Server.Configuration;
 using Fossegrim.Server.Events;
+using Fossegrim.Server.Installation;
 using Fossegrim.Server.Logging;
 using Fossegrim.Server.Networking;
 using Fossegrim.Server.Pairing;
@@ -53,9 +54,19 @@ internal static partial class ServerProgram
 				}
 				return 0;
 
+			case ServerCommand.InstallService:
+				await using (var app = CreateApp(commandLine.ConfigurationArguments, output, replaceServices))
+				{
+					await app.Services.GetRequiredService<ServiceInstaller>().Install();
+				}
+				return 0;
+
 			default:
 				await using (var app = CreateApp(commandLine.ConfigurationArguments, output, replaceServices))
 				{
+					if (app.Services.GetRequiredService<IOperatingSystem>().HasAdminRights)
+						throw new CommandException(
+							"Fossegrim does not run with admin rights. Start it as a normal user, or install it as a service with install-service.");
 					Prepare(app);
 					await Run(app);
 				}
@@ -106,6 +117,9 @@ internal static partial class ServerProgram
 			ContentRootPath = AppContext.BaseDirectory,
 		});
 		AddLogging(builder);
+		// Both do nothing unless the service manager has started the server.
+		builder.Services.AddSystemd();
+		builder.Services.AddWindowsService(service => service.ServiceName = WindowsServiceManager.ServiceName);
 		var options = ServerOptions.Read(builder.Configuration);
 		ListenOnlyWhereTold(builder.WebHost);
 
@@ -127,6 +141,8 @@ internal static partial class ServerProgram
 		services.AddHostedService<ChatCommands>();
 		services.AddHostedService<PairingAnnouncement>();
 		services.AddSingleton<PairCommand>();
+		services.AddSingleton<IOperatingSystem, HostOperatingSystem>();
+		services.AddSingleton<ServiceInstaller>();
 		replaceServices?.Invoke(services);
 
 		var app = builder.Build();

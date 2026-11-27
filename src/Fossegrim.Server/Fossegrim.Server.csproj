@@ -13,6 +13,7 @@
 
     <ItemGroup>
         <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15"/>
+        <PackageReference Include="Microsoft.Extensions.Hosting.Systemd" Version="10.0.15"/>
         <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.15"/>
     </ItemGroup>
 
@@ -21,6 +22,11 @@
         <ProjectReference Include="../Fossegrim.Core/Fossegrim.Core.csproj"/>
         <ProjectReference Include="../Fossegrim.Media/Fossegrim.Media.csproj"/>
         <ProjectReference Include="../Fossegrim.TeamSpeak/Fossegrim.TeamSpeak.csproj"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- Example for installing the service by hand. -->
+        <None Include="fossegrim.service" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
     </ItemGroup>
 
     <ItemGroup>
