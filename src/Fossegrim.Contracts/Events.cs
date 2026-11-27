@@ -81,4 +81,11 @@ public enum NotificationKind
 	/// <summary>A track of the bot could not be played and was skipped. Only connections that joined the bot get it.</summary>
 	[JsonStringEnumMemberName("trackSkipped")]
 	TrackSkipped,
+
+	/// <summary>
+	/// Nothing could be played for a link or search term, so it was removed from the queue. Only connections that joined
+	/// the bot get it.
+	/// </summary>
+	[JsonStringEnumMemberName("notFound")]
+	NotFound,
 }
