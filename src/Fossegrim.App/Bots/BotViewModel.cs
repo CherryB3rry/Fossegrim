@@ -14,6 +14,8 @@ internal sealed partial class BotViewModel(Guid id) : ObservableObject
 
 	public Guid Id { get; } = id;
 
+	public required PlaybackViewModel Playback { get; init; }
+
 	[ObservableProperty]
 	public partial string Nickname { get; private set; } = "";
 
@@ -42,9 +44,17 @@ internal sealed partial class BotViewModel(Guid id) : ObservableObject
 	/// Forgets the versions, before the bot is joined again and its state loaded again: a server that has restarted
 	/// counts its versions anew.
 	/// </summary>
-	public void ForgetVersions() => connectionVersion = long.MinValue;
+	public void ForgetVersions()
+	{
+		connectionVersion = long.MinValue;
+		Playback.ForgetVersions();
+	}
 
-	public void Apply(BotState state) => ApplyConnection(state.Version, state.Nickname, state.Connection);
+	public void Apply(BotState state)
+	{
+		ApplyConnection(state.Version, state.Nickname, state.Connection);
+		Playback.Apply(state);
+	}
 
 	public void Apply(BotStateChanged change) => ApplyConnection(change.Version, change.Nickname, change.Connection);
 

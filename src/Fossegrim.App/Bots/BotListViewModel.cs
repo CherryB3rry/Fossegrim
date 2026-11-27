@@ -69,6 +69,8 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 		await stop.CancelAsync();
 		await running.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
 		await events.DisposeAsync();
+		foreach (var bot in Bots)
+			bot.Playback.Dispose();
 		api.Dispose();
 		stop.Dispose();
 	}
@@ -98,12 +100,18 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 			{
 				var bots = await api.Bots(stop.Token);
 				foreach (var gone in Bots.Where(shown => bots.All(bot => bot.Id != shown.Id)).ToList())
+				{
 					Bots.Remove(gone);
+					gone.Playback.Dispose();
+				}
 				foreach (var summary in bots)
 				{
 					var bot = Bots.FirstOrDefault(shown => shown.Id == summary.Id);
 					if (bot is null)
-						Bots.Add(bot = new BotViewModel(summary.Id));
+						Bots.Add(bot = new BotViewModel(summary.Id)
+						{
+							Playback = new PlaybackViewModel(summary.Id, api, environment.Time, environment.Ui),
+						});
 					bot.ForgetVersions();
 					await events.JoinBot(bot.Id, stop.Token);
 					bot.Apply(await api.State(bot.Id, stop.Token));
@@ -137,11 +145,23 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 		return Task.CompletedTask;
 	}
 
-	public Task QueueChanged(QueueChanged change) => Task.CompletedTask;
+	public Task QueueChanged(QueueChanged change)
+	{
+		Bots.FirstOrDefault(bot => bot.Id == change.BotId)?.Playback.Apply(change);
+		return Task.CompletedTask;
+	}
 
-	public Task NowPlayingChanged(NowPlayingChanged change) => Task.CompletedTask;
+	public Task NowPlayingChanged(NowPlayingChanged change)
+	{
+		Bots.FirstOrDefault(bot => bot.Id == change.BotId)?.Playback.Apply(change);
+		return Task.CompletedTask;
+	}
 
-	public Task PlayerPositionChanged(PlayerPositionChanged change) => Task.CompletedTask;
+	public Task PlayerPositionChanged(PlayerPositionChanged change)
+	{
+		Bots.FirstOrDefault(bot => bot.Id == change.BotId)?.Playback.Apply(change);
+		return Task.CompletedTask;
+	}
 
 	public Task SettingsChanged(BotSettingsChanged change) => Task.CompletedTask;
 

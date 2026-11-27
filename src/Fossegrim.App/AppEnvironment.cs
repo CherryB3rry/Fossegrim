@@ -16,4 +16,8 @@ public sealed record AppEnvironment(
 	bool PrivateFileFallback,
 	IUiThread Ui,
 	string DeviceName,
-	Func<int, TimeSpan> ReconnectDelay);
+	Func<int, TimeSpan> ReconnectDelay)
+{
+	/// <summary>The clock by which what moves on its own moves, such as the progress of the current track.</summary>
+	public TimeProvider Time { get; init; } = TimeProvider.System;
+}

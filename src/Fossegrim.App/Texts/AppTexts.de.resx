@@ -40,4 +40,8 @@
   <data name="BotConnected" xml:space="preserve"><value>Verbunden</value></data>
   <data name="BotBackoff" xml:space="preserve"><value>Wartet auf neuen Verbindungsversuch</value></data>
   <data name="BotFailed" xml:space="preserve"><value>Fehlgeschlagen</value></data>
+  <data name="PlaybackOnlyYouTube" xml:space="preserve"><value>Nur YouTube-Links können abgespielt werden. Alles andere, das kein Link ist, wird gesucht.</value></data>
+  <data name="PlaybackRefused" xml:space="preserve"><value>Der Server hat es nicht getan: {0}</value></data>
+  <data name="PlaybackNoAnswer" xml:space="preserve"><value>Der Server hat nicht geantwortet. Versuche es gleich noch einmal.</value></data>
+  <data name="PlaybackQueueEmpty" xml:space="preserve"><value>Die Warteschlange ist leer. Füge zuerst einen Link oder Suchbegriff hinzu.</value></data>
 </root>
