@@ -20,6 +20,10 @@ public abstract record ChatNotice
 	/// <param name="Reason">What the media source said.</param>
 	public sealed record NotFound(string Link, string Reason) : ChatNotice;
 
+	/// <summary>A track was skipped because it could not be played.</summary>
+	/// <param name="Reason">What the media source or the playback said.</param>
+	public sealed record TrackFailed(TrackInfo Track, string Reason) : ChatNotice;
+
 	/// <summary>What plays now, or that nothing does.</summary>
 	public sealed record Current(PlayerView Player) : ChatNotice;
 

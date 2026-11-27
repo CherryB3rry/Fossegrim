@@ -59,11 +59,11 @@ internal abstract record BotMessage
 	/// <summary>The media source found nothing for an item.</summary>
 	public sealed record NotResolved(Guid Item, string Reason) : BotMessage;
 
-	/// <summary>The audio of the item that is starting can be read.</summary>
-	public sealed record StreamOpened(Guid Item, IAudioSource Source) : BotMessage;
+	/// <summary>The audio of an item that is starting can be read.</summary>
+	public sealed record StreamOpened(TrackStart Start, IAudioSource Source) : BotMessage;
 
-	/// <summary>The item that is starting cannot be played.</summary>
-	public sealed record StreamFailed(Guid Item, string Reason) : BotMessage;
+	/// <summary>An item that is starting cannot be played.</summary>
+	public sealed record StreamFailed(TrackStart Start, string Reason) : BotMessage;
 
 	/// <summary>Something happened to what plays.</summary>
 	public sealed record PlaybackChanged(PlaybackEvent Change) : BotMessage;

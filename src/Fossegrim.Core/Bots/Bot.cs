@@ -278,12 +278,12 @@ internal sealed partial class Bot
 			OnNotResolved(item, reason);
 			break;
 
-		case BotMessage.StreamOpened(var item, var source):
-			OnStreamOpened(item, source);
+		case BotMessage.StreamOpened(var start, var source):
+			OnStreamOpened(start, source);
 			break;
 
-		case BotMessage.StreamFailed(var item, var reason):
-			OnStreamFailed(item, reason);
+		case BotMessage.StreamFailed(var start, var reason):
+			OnStreamFailed(start, reason);
 			break;
 
 		case BotMessage.PlaybackChanged(var change):

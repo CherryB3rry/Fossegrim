@@ -17,6 +17,15 @@ internal sealed partial class Bot
 	// Where in its track the source that plays began.
 	private TimeSpan playingFrom;
 
+	// The start of the current item that is under way; null when none is.
+	private TrackStart? starting;
+
+	// Whether the current item was started again after its stream broke off. It is not tried a third time.
+	private bool retried;
+
+	// Whether the channel was told that the current item plays. Not again when it goes on after a break.
+	private bool announced;
+
 	// When the position was published last, as a timestamp of the clock.
 	private long? positionPublishedAt;
 
@@ -108,24 +117,25 @@ internal sealed partial class Bot
 		return state.Player;
 	}
 
-	private void OnStreamOpened(Guid id, IAudioSource source)
+	private void OnStreamOpened(TrackStart start, IAudioSource source)
 	{
-		if (state.Player is not { State: PlayerState.Starting, Current.Id: var current } || current != id)
+		if (start != starting)
 		{
 			source.Dispose();
 			return;
 		}
+		starting = null;
 		playing = source;
-		playingFrom = TimeSpan.Zero;
+		playingFrom = start.From;
 		Audio.Play(source);
 	}
 
-	private void OnStreamFailed(Guid id, string reason)
+	private void OnStreamFailed(TrackStart start, string reason)
 	{
-		if (state.Player is not { State: PlayerState.Starting, Current: { } current } || current.Id != id)
+		if (start != starting)
 			return;
-		errors.PlaybackFailed(Id, current.Link, reason);
-		PlayNext();
+		starting = null;
+		SkipBroken(start.Item, reason);
 	}
 
 	private void Handle(PlaybackEvent change)
@@ -136,7 +146,12 @@ internal sealed partial class Bot
 		{
 		case PlaybackEvent.Started when state.Player.State == PlayerState.Starting:
 			Change(state with { Player = state.Player with { State = PlayerState.Playing } });
-			Tell(ChatTarget.Channel.Instance, new ChatNotice.NowPlaying(track, current.RequestedBy.Name));
+			if (!announced)
+			{
+				announced = true;
+				Tell(ChatTarget.Channel.Instance, new ChatNotice.NowPlaying(track, current.RequestedBy.Name));
+			}
+			// Also after a new connection, which starts without a description.
 			Describe(track.Title);
 			break;
 
@@ -147,13 +162,33 @@ internal sealed partial class Bot
 			Change(state with { Player = state.Player with { Position = playingFrom + played } });
 			break;
 
-		case PlaybackEvent.Ended(_, var reason):
+		case PlaybackEvent.Ended(_, TrackEndReason.Error) when !retried:
+			// Often only the stream address has expired; a fresh one goes on where it broke off.
 			playing = null;
-			if (reason == TrackEndReason.Error)
-				errors.PlaybackFailed(Id, current.Link, "The stream broke off.");
+			retried = true;
+			Start(current, state.Player.Position);
+			break;
+
+		case PlaybackEvent.Ended(_, TrackEndReason.Error):
+			playing = null;
+			SkipBroken(current, "The stream broke off.");
+			break;
+
+		case PlaybackEvent.Ended:
+			playing = null;
 			PlayNext();
 			break;
 		}
+	}
+
+	/// <summary>Tells everyone why the item was skipped, and plays the next one.</summary>
+	private void SkipBroken(QueueItem item, string reason)
+	{
+		errors.PlaybackFailed(Id, item.Link, reason);
+		if (item.Track is { } track)
+			Tell(ChatTarget.Channel.Instance, new ChatNotice.TrackFailed(track, reason));
+		events.Publish(new BotEvent.TrackSkipped(Id, state.Version, item, reason));
+		PlayNext();
 	}
 
 	/// <summary>Starts the queue, unless someone stopped the player.</summary>
@@ -170,17 +205,37 @@ internal sealed partial class Bot
 		{
 			if (playing is not null)
 				StopAudio();
-			Change(state with { Queue = state.Queue.RemoveAt(0), Player = state.Player with { State = PlayerState.Starting, Current = next } });
-			_ = OpenAsync(next);
+			retried = false;
+			announced = false;
+			Change(state with { Queue = state.Queue.RemoveAt(0) });
+			Start(next, TimeSpan.Zero);
 			return;
 		}
 		if (state.Player.State != PlayerState.Idle)
 			GoIdle();
 	}
 
+	/// <summary>Gets a fresh stream for the item and plays it from there once it is open.</summary>
+	private void Start(QueueItem item, TimeSpan from)
+	{
+		CancelStart();
+		starting = new TrackStart(item, from);
+		positionPublishedAt = null;
+		Change(state with { Player = state.Player with { State = PlayerState.Starting, Current = item, Position = from } });
+		_ = OpenAsync(starting);
+	}
+
+	/// <summary>Stops getting a stream for the current item, if that is under way.</summary>
+	private void CancelStart()
+	{
+		starting?.Cancel();
+		starting = null;
+	}
+
 	/// <summary>Drops the current item.</summary>
 	private void GoIdle()
 	{
+		CancelStart();
 		StopAudio();
 		Change(state with { Player = state.Player.Idle });
 		Describe("");
@@ -192,27 +247,28 @@ internal sealed partial class Bot
 		Audio.Stop();
 	}
 
-	/// <summary>Gets a fresh stream for the item and opens its audio.</summary>
-	private async Task OpenAsync(QueueItem item)
+	/// <summary>Gets a fresh stream for the item and opens its audio. Whatever runs for it is ended when the start is given up.</summary>
+	private async Task OpenAsync(TrackStart start)
 	{
 		await LeaveTheLoop(Task.CompletedTask);
+		using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(start.Cancelled, stopping.Token);
 		IAudioSource? opened = null;
 		BotMessage result;
 		try
 		{
-			var track = item.Track!;
+			var track = start.Item.Track!;
 			var source = media.Of(track) ?? throw new MediaException("The source of this track is gone.");
-			var stream = await source.GetStreamAsync(track, stopping.Token);
-			opened = await audioSources.OpenAsync(stream, TimeSpan.Zero, stopping.Token);
-			result = new BotMessage.StreamOpened(item.Id, opened);
+			var stream = await source.GetStreamAsync(track, cancellation.Token);
+			opened = await audioSources.OpenAsync(stream, start.From, cancellation.Token);
+			result = new BotMessage.StreamOpened(start, opened);
 		}
-		catch (OperationCanceledException) when (stopping.IsCancellationRequested)
+		catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
 		{
 			return;
 		}
 		catch (Exception e)
 		{
-			result = new BotMessage.StreamFailed(item.Id, ReasonOf(e));
+			result = new BotMessage.StreamFailed(start, ReasonOf(e));
 		}
 		if (!await Post(result))
 			opened?.Dispose();

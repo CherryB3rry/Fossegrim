@@ -53,6 +53,17 @@ public abstract record BotEvent
 		public override RequesterRole Audience => RequesterRole.Operator;
 	}
 
+	/// <summary>An item was skipped because it could not be played.</summary>
+	/// <param name="Reason">Says why, without secrets.</param>
+	public sealed record TrackSkipped(Guid BotId, long Version, QueueItem Item, string Reason) : BotEvent
+	{
+		public override Guid BotId { get; } = BotId;
+
+		public override long Version { get; } = Version;
+
+		public override RequesterRole Audience => RequesterRole.Operator;
+	}
+
 	/// <summary>The settings changed.</summary>
 	public sealed record SettingsChanged(Guid BotId, long Version, BotConfigurationView Configuration) : BotEvent
 	{

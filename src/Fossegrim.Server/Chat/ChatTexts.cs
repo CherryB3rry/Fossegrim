@@ -31,6 +31,7 @@ internal sealed class ChatTexts : IChatTexts
 		ChatNotice.NowPlaying(var track, var requestedBy) => $"Now playing: {track.Title}, requested by {requestedBy}",
 		ChatNotice.Refused(var reason) => Format(reason),
 		ChatNotice.NotFound(var link, var reason) => $"Cannot play {link}: {reason}",
+		ChatNotice.TrackFailed(var track, var reason) => $"Skipped {track.Title}: {reason}",
 		ChatNotice.Current(var player) => Format(player),
 		ChatNotice.Queue queue => Format(queue),
 		ChatNotice.Help => Help,

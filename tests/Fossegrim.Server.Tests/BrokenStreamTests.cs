@@ -1,0 +1,77 @@
+using Fossegrim.Contracts;
+using Fossegrim.Core.Bots;
+using Fossegrim.Core.Media;
+using PlayerState = Fossegrim.Contracts.PlayerState;
+
+namespace Fossegrim.Server.Tests;
+
+/// <summary>Streams that break off or cannot be opened.</summary>
+public sealed class BrokenStreamTests : PlayerTest
+{
+	[Fact]
+	public async Task StreamThatBreaksOffIsTriedOnceMoreWithAFreshStreamAtThePosition()
+	{
+		var (server, bot) = await StartWithBot();
+		var audio = server.Voice.Connection.FakeAudio;
+		var item = await Playing(server, bot);
+		await server.Media.NextOpened();
+		audio.Progress(TimeSpan.FromSeconds(7));
+		await bot.Has(state => state.Player.Position == TimeSpan.FromSeconds(7), "at 7 seconds");
+
+		audio.End(TrackEndReason.Error);
+
+		var opened = await server.Media.NextOpened();
+		Assert.Equal(TimeSpan.FromSeconds(7), opened.Start);
+		Assert.Equal(2, server.Media.Streamed.Count);
+		Assert.Same(opened, await audio.NextPlayed());
+		audio.Start();
+		audio.Progress(TimeSpan.FromSeconds(1));
+		var state = await bot.Has(state => state.Player.Position == TimeSpan.FromSeconds(8), "at 8 seconds");
+		Assert.Equal((PlayerState.Playing, item), (state.Player.State, state.Player.Current?.Id));
+		Assert.Empty(server.Voice.Connection.SentChats.Skip(1));
+	}
+
+	[Fact]
+	public async Task StreamThatBreaksOffAgainIsSkippedWithAMessage()
+	{
+		var (server, bot, token) = await StartWithEvents();
+		var connection = server.Voice.Connection;
+		var item = await Playing(server, bot);
+		var second = await Queued(server, bot, Next, "Never Gonna Give You Up");
+		await using var events = await EventClient.Connect(server, token);
+		await events.Join(bot.Id);
+		connection.FakeAudio.End(TrackEndReason.Error);
+		await connection.FakeAudio.NextPlayed();
+		connection.FakeAudio.Start();
+
+		connection.FakeAudio.End(TrackEndReason.Error);
+
+		Assert.Equal(new SentChat(ChatTarget.Channel.Instance, "Skipped Me at the zoo: The stream broke off."), await connection.NextChat());
+		var notification = await events.NextOf<Notification>();
+		Assert.Equal((bot.Id, NotificationKind.TrackSkipped, item, "The stream broke off."),
+			(notification.BotId, notification.Kind, notification.Item?.Id, notification.Reason));
+		await connection.FakeAudio.NextPlayed();
+		Assert.Equal(second, (await bot.State()).Player.Current?.Id);
+	}
+
+	[Fact]
+	public async Task StreamThatCannotBeOpenedIsSkippedWithAMessage()
+	{
+		var (server, bot, token) = await StartWithEvents();
+		var connection = server.Voice.Connection;
+		server.Media.Add(Zoo, "Me at the zoo");
+		server.Media.BreakStream(Zoo, "The video is private.");
+		await ConnectSuccessfully(server, bot);
+		await using var events = await EventClient.Connect(server, token);
+		await events.Join(bot.Id);
+
+		using var response = await bot.Enqueue(Zoo);
+
+		Assert.Equal(new SentChat(ChatTarget.Channel.Instance, "Skipped Me at the zoo: The video is private."), await connection.NextChat());
+		var notification = await events.NextOf<Notification>();
+		Assert.Equal((NotificationKind.TrackSkipped, "Me at the zoo", "The video is private."),
+			(notification.Kind, notification.Item?.Title, notification.Reason));
+		await bot.Plays(PlayerState.Idle);
+		Assert.Single(server.Media.Streamed);
+	}
+}

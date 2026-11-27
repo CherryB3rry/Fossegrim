@@ -42,6 +42,7 @@ internal sealed partial class Bot
 		// After a crash, nobody knows how far the current item got; it plays again from its start.
 		if (state.Player.Current is { } current)
 		{
+			CancelStart();
 			StopAudio();
 			Change(state with { Queue = state.Queue.Insert(0, current), Player = state.Player.Idle });
 		}
@@ -50,6 +51,7 @@ internal sealed partial class Bot
 	/// <summary>Called by the loop when it ends. The current item stays first in the stored queue.</summary>
 	private async Task StopPlaybackAsync()
 	{
+		CancelStart();
 		StopAudio();
 		await chatWork;
 		await storingQueue;
