@@ -187,7 +187,7 @@ public sealed class ToolTests : BotTest
 	[Fact]
 	public async Task YtDlpThatIsTooOldGivesANotificationAndAStatusAndIsUpdated()
 	{
-		var tooOld = FakeProcessRunnerRecorded("too-old.stderr.txt");
+		var tooOld = Recorded("too-old.stderr.txt");
 		Directory.CreateDirectory(Path.GetDirectoryName(ManagedFile)!);
 		await File.WriteAllTextAsync(ManagedFile, "#!/bin/sh\necho 2026.10.26\n", TestContext.Current.CancellationToken);
 		var server = StartServer(realMedia: true, prepare: server =>
@@ -214,7 +214,7 @@ public sealed class ToolTests : BotTest
 	[Fact]
 	public async Task SystemYtDlpThatIsTooOldStaysSo()
 	{
-		var tooOld = FakeProcessRunnerRecorded("too-old.stderr.txt");
+		var tooOld = Recorded("too-old.stderr.txt");
 		var server = StartServer(realMedia: true, prepare: server => server.Tools.Install("yt-dlp", request =>
 			request.Arguments.Contains("--version") ? new ProcessResult(0, "2026.10.26\n", "") : new ProcessResult(1, "", tooOld)));
 		var (owner, token) = await PairOwnerWithToken(server);
@@ -236,7 +236,7 @@ public sealed class ToolTests : BotTest
 		? new ProcessResult(0, File.ReadAllText(request.FileName).Split("echo ")[1], "")
 		: throw new Core.Media.MediaException("yt-dlp could not be started");
 
-	private static string FakeProcessRunnerRecorded(string name) =>
+	private static string Recorded(string name) =>
 		File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Recorded", name));
 
 	private static async Task Until(InMemoryServer server, Func<StatusResponse, bool> condition)
