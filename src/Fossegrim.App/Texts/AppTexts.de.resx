@@ -44,4 +44,17 @@
   <data name="PlaybackRefused" xml:space="preserve"><value>Der Server hat es nicht getan: {0}</value></data>
   <data name="PlaybackNoAnswer" xml:space="preserve"><value>Der Server hat nicht geantwortet. Versuche es gleich noch einmal.</value></data>
   <data name="PlaybackQueueEmpty" xml:space="preserve"><value>Die Warteschlange ist leer. Füge zuerst einen Link oder Suchbegriff hinzu.</value></data>
+  <data name="NotificationYtDlpTooOld" xml:space="preserve"><value>yt-dlp auf dem Server ist zu alt für YouTube. Aktualisiere es dort.</value></data>
+  <data name="NotificationTrackSkipped" xml:space="preserve"><value>{0}: Ein Titel konnte nicht abgespielt werden und wurde übersprungen.</value></data>
+  <data name="NotificationNotFound" xml:space="preserve"><value>{0}: Für einen Link oder Suchbegriff wurde nichts Abspielbares gefunden; er wurde entfernt.</value></data>
+  <data name="PlaybackNothingPlaying" xml:space="preserve"><value>Es wird nichts abgespielt.</value></data>
+  <data name="PlaybackPlay" xml:space="preserve"><value>Abspielen</value></data>
+  <data name="PlaybackPause" xml:space="preserve"><value>Pause</value></data>
+  <data name="PlaybackSkip" xml:space="preserve"><value>Überspringen</value></data>
+  <data name="PlaybackStop" xml:space="preserve"><value>Stopp</value></data>
+  <data name="PlaybackVolume" xml:space="preserve"><value>Lautstärke</value></data>
+  <data name="PlaybackAdd" xml:space="preserve"><value>Hinzufügen</value></data>
+  <data name="PlaybackQueryPlaceholder" xml:space="preserve"><value>YouTube-Link oder Suchbegriff</value></data>
+  <data name="PlaybackRemove" xml:space="preserve"><value>Entfernen</value></data>
+  <data name="PlaybackResolving" xml:space="preserve"><value>wird nachgeschlagen…</value></data>
 </root>

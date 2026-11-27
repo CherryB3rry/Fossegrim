@@ -29,6 +29,7 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 		pin = new CertificatePin(server.Server.Pin);
 		api = new ServerApi(server.Server, pin, server.Token);
 		events = new EventStream(server, pin, this, environment.Ui, environment.ReconnectDelay);
+		Notifications = new NotificationList(environment.Time, environment.Ui);
 		Bots.CollectionChanged += (_, _) => OnPropertyChanged(nameof(IsEmpty));
 		events.Reconnecting += () => State = LinkState.Reconnecting;
 		events.Reconnected += () => running = Load();
@@ -40,6 +41,8 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 	}
 
 	public ObservableCollection<BotViewModel> Bots { get; } = [];
+
+	public NotificationList Notifications { get; }
 
 	/// <summary>Whether the server has no bot, once its bots are loaded.</summary>
 	public bool IsEmpty => State == LinkState.Live && Bots.Count == 0;
@@ -71,6 +74,7 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 		await events.DisposeAsync();
 		foreach (var bot in Bots)
 			bot.Playback.Dispose();
+		Notifications.Dispose();
 		api.Dispose();
 		stop.Dispose();
 	}
@@ -167,5 +171,9 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 
 	public Task DevicesChanged(DevicesChanged change) => Task.CompletedTask;
 
-	public Task Notification(Notification notification) => Task.CompletedTask;
+	public Task Notification(Notification notification)
+	{
+		Notifications.Show(notification, Bots.FirstOrDefault(bot => bot.Id == notification.BotId)?.Nickname);
+		return Task.CompletedTask;
+	}
 }

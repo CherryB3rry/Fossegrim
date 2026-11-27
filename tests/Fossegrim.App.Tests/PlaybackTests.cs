@@ -199,6 +199,23 @@ public sealed class PlaybackTests : AppTest
 		await app.Shows(() => bot.Playback.Position, position => position == TimeSpan.FromSeconds(10.8));
 	}
 
+	[Fact]
+	public async Task NotificationIsShownBriefly()
+	{
+		var (_, app, bot) = await StartWithBot();
+
+		await Enqueue(app, bot, Zoo);
+
+		var shown = await app.Shows(() => app.BotList.Notifications.Shown.SingleOrDefault(), text => text is not null);
+		Assert.Equal(string.Format(AppTexts.Culture, AppTexts.NotificationNotFound, "Music"), shown);
+		Clock.Advance(TimeSpan.FromSeconds(5));
+		Assert.Single(app.Read(() => app.BotList.Notifications.Shown));
+
+		Clock.Advance(TimeSpan.FromSeconds(1));
+
+		await app.Shows(() => app.BotList.Notifications.Shown.Count, count => count == 0);
+	}
+
 	/// <summary>Pairs the app with a new server that has one connected bot, and shows that bot.</summary>
 	private async Task<(RunningServer Server, TestApp App, BotViewModel Bot)> StartWithBot()
 	{
