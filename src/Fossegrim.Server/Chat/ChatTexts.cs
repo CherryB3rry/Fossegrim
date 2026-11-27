@@ -55,6 +55,9 @@ internal sealed class ChatTexts : IChatTexts
 		Refusal.ItemNotFound => "There is no such item in the queue. !queue shows the numbers.",
 		Refusal.InvalidVolume => $"The volume goes from 0 to {PlayerView.MaxVolume}.",
 		Refusal.NotCurrent => "That track is not playing any more.",
+		Refusal.ChatControlOff => "The bot is controlled in the app only. In chat, !np, !queue and !help work.",
+		Refusal.NotInChannel => "Only users in the channel of the bot may do this.",
+		Refusal.NotOwnItem => "You may only skip or remove what you asked for.",
 		_ => "This did not work.",
 	};
 

@@ -43,12 +43,14 @@ internal abstract record BotMessage
 	public sealed record Stop : Command<Result<PlayerView>>;
 
 	/// <summary>Take an item out of the queue; the current item is skipped.</summary>
-	public sealed record Remove(Guid Item) : Command<Result<QueueItem>>;
+	/// <param name="OnlyOf">The requester whose items alone may be removed; <c>null</c> for anyone's.</param>
+	public sealed record Remove(Guid Item, string? OnlyOf) : Command<Result<QueueItem>>;
 
 	public sealed record SetVolume(int Volume) : Command<Result<PlayerView>>;
 
 	/// <param name="Current">The item the caller saw playing. Nothing is skipped when another one plays by now.</param>
-	public sealed record Skip(Guid Current) : Command<Result<PlayerView>>;
+	/// <param name="OnlyOf">The requester whose items alone may be skipped; <c>null</c> for anyone's.</param>
+	public sealed record Skip(Guid Current, string? OnlyOf) : Command<Result<PlayerView>>;
 
 	/// <summary>Write in chat, after what the bot is writing already.</summary>
 	public sealed record Answer(ChatTarget Target, ChatNotice Notice) : BotMessage;

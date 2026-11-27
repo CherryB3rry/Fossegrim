@@ -44,7 +44,10 @@ public sealed class BotService(BotManager manager, IVoiceIdentities identities)
 	/// <param name="origin">Where to answer in chat; <c>null</c> for a request that did not come by chat.</param>
 	/// <returns>The ID of the new item.</returns>
 	public Task<Result<Guid>> Enqueue(Guid id, string query, Requester by, ChatOrigin? origin = null) =>
-		Find(id, by, RequesterRole.Listener).Then(bot => bot.Enqueue(query, by, origin));
+		Find(id, by, RequesterRole.Listener).Then(bot =>
+			by.IsAtLeast(RequesterRole.DJ) || bot.Configuration.Roles.ListenersMayPlay
+				? bot.Enqueue(query, by, origin)
+				: Task.FromResult<Result<Guid>>(Refusal.Forbidden));
 
 	/// <summary>The last played tracks, newest first.</summary>
 	public Result<IReadOnlyList<HistoryEntry>> History(Guid id, Requester by) =>
@@ -53,7 +56,7 @@ public sealed class BotService(BotManager manager, IVoiceIdentities identities)
 
 	/// <summary>What plays and what follows. Anyone who may listen may know it.</summary>
 	public Result<PlaybackView> Playback(Guid id, Requester by) =>
-		Find(id, by, RequesterRole.Listener).Then<PlaybackView>(bot => new PlaybackView(bot.State.Player, bot.State.Queue));
+		Find(id, by, RequesterRole.Listener, control: false).Then<PlaybackView>(bot => new PlaybackView(bot.State.Player, bot.State.Queue));
 
 	/// <summary>Resumes what is paused, or starts the queue when nothing plays.</summary>
 	public Task<Result<PlayerView>> Play(Guid id, Requester by) =>
@@ -67,25 +70,32 @@ public sealed class BotService(BotManager manager, IVoiceIdentities identities)
 	public Task<Result<PlayerView>> Stop(Guid id, Requester by) =>
 		Find(id, by, RequesterRole.DJ).Then(bot => bot.StopPlayer());
 
-	/// <summary>Takes an item out of the queue. When it is the current item, the next one plays.</summary>
+	/// <summary>
+	/// Takes an item out of the queue. When it is the current item, the next one plays. Listeners may only remove what
+	/// they asked for.
+	/// </summary>
 	/// <returns>The item as it was removed.</returns>
 	public Task<Result<QueueItem>> Remove(Guid id, Guid item, Requester by) =>
-		Find(id, by, RequesterRole.DJ).Then(bot => bot.Remove(item));
+		Find(id, by, RequesterRole.Listener).Then(bot => bot.Remove(item, OwnItemsOnly(by)));
 
 	/// <param name="volume">From 0 to <see cref="PlayerView.MaxVolume"/>.</param>
 	public Task<Result<PlayerView>> SetVolume(Guid id, int volume, Requester by) =>
 		Find(id, by, RequesterRole.DJ).Then(bot => bot.SetVolume(volume));
 
-	/// <summary>Plays the next item, also when paused.</summary>
+	/// <summary>Plays the next item, also when paused. Listeners may only skip what they asked for.</summary>
 	/// <param name="current">The item the requester saw playing; when another one plays by now, nothing is skipped.</param>
 	public Task<Result<PlayerView>> Skip(Guid id, Guid current, Requester by) =>
-		Find(id, by, RequesterRole.DJ).Then(bot => bot.Skip(current));
+		Find(id, by, RequesterRole.Listener).Then(bot => bot.Skip(current, OwnItemsOnly(by)));
 
 	/// <summary>
 	/// Lets the bot write in chat, after what it is writing already. For answers to chat commands; nothing happens for a bot
 	/// that does not exist.
 	/// </summary>
 	public void Answer(Guid id, ChatTarget target, ChatNotice notice) => manager.Find(id)?.Answer(target, notice);
+
+	/// <summary>Who wrote a chat message to the bot, with what the chat roles of the bot allow the sender.</summary>
+	public Result<Requester> ChatRequester(Guid id, ChatSender sender) =>
+		manager.Find(id) is { } bot ? bot.Configuration.Roles.RequesterOf(sender) : Refusal.BotNotFound;
 
 	/// <summary>Every chat message to any of the bots, with the ID of the bot. Raised on any thread.</summary>
 	public event Action<Guid, ChatMessage>? ChatMessageReceived
@@ -121,12 +131,20 @@ public sealed class BotService(BotManager manager, IVoiceIdentities identities)
 				? bot.Configure(current => current with { Secrets = current.Secrets with { Identity = imported } })
 				: Task.FromResult<Result<BotConfigurationView>>(Refusal.InvalidIdentity));
 
-	private Result<Bot> Find(Guid id, Requester by, RequesterRole minimum)
+	/// <param name="control">
+	/// Whether the requester wants more than to know what plays, which a <see cref="Requester.Restriction"/> forbids.
+	/// </param>
+	private Result<Bot> Find(Guid id, Requester by, RequesterRole minimum, bool control = true)
 	{
+		if (control && by.Restriction is { } restriction)
+			return restriction;
 		if (!by.IsAtLeast(minimum))
 			return Refusal.Forbidden;
 		return manager.Find(id) is { } bot ? bot : Refusal.BotNotFound;
 	}
+
+	/// <summary>The requester whose items alone a Listener may skip or remove; <c>null</c> for anyone's.</summary>
+	private static string? OwnItemsOnly(Requester by) => by.IsAtLeast(RequesterRole.DJ) ? null : by.Id;
 
 	private static Result<BotSettings> Validate(BotSettings settings, PasswordChanges passwords) =>
 		passwords.AreValid ? settings.Validated() : Refusal.InvalidPassword;

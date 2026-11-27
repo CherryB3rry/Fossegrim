@@ -27,9 +27,10 @@ internal sealed partial class ChatCommands(BotService bots, ILogger<ChatCommands
 
 	private void OnMessage(Guid bot, ChatMessage message)
 	{
-		if (Parse(message.Text) is not { Command: var name, Argument: var argument })
+		if (Parse(message.Text) is not { Command: var name, Argument: var argument }
+			|| bots.ChatRequester(bot, message.Sender) is not Result<Requester>.Ok(var requester))
 			return;
-		var command = new Command(bot, RequesterOf(message.Sender), ChatOrigin.Of(message));
+		var command = new Command(bot, requester, ChatOrigin.Of(message));
 		Task<Reply?>? handling = name switch
 		{
 			"play" => Play(command, argument),
@@ -108,9 +109,6 @@ internal sealed partial class ChatCommands(BotService bots, ILogger<ChatCommands
 			? (trimmed[1..].ToLowerInvariant(), "")
 			: (trimmed[1..end].ToLowerInvariant(), trimmed[end..].Trim());
 	}
-
-	/// <summary>Until the owner can choose who controls the bot in chat, every TeamSpeak user is a DJ.</summary>
-	private static Requester RequesterOf(ChatSender sender) => new(sender.UniqueId, sender.Nickname, RequesterRole.DJ);
 
 	private async Task Run(Guid bot, Task<Reply?> handling)
 	{

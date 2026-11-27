@@ -52,12 +52,16 @@ internal sealed partial class Bot
 
 	public async Task<Result<PlayerView>> StopPlayer() => (await Ask(new BotMessage.Stop())).Then(player => player);
 
-	public async Task<Result<QueueItem>> Remove(Guid item) => (await Ask(new BotMessage.Remove(item))).Then(removed => removed);
+	/// <param name="onlyOf">The requester whose items alone may be removed; <c>null</c> for anyone's.</param>
+	public async Task<Result<QueueItem>> Remove(Guid item, string? onlyOf) =>
+		(await Ask(new BotMessage.Remove(item, onlyOf))).Then(removed => removed);
 
 	public async Task<Result<PlayerView>> SetVolume(int volume) =>
 		(await Ask(new BotMessage.SetVolume(volume))).Then(player => player);
 
-	public async Task<Result<PlayerView>> Skip(Guid current) => (await Ask(new BotMessage.Skip(current))).Then(player => player);
+	/// <param name="onlyOf">The requester whose items alone may be skipped; <c>null</c> for anyone's.</param>
+	public async Task<Result<PlayerView>> Skip(Guid current, string? onlyOf) =>
+		(await Ask(new BotMessage.Skip(current, onlyOf))).Then(player => player);
 
 	/// <summary>Resumes what is paused, or starts the queue.</summary>
 	private Result<PlayerView> HandlePlay()
@@ -106,15 +110,14 @@ internal sealed partial class Bot
 		return state.Player;
 	}
 
-	private Result<QueueItem> HandleRemove(Guid id)
+	private Result<QueueItem> HandleRemove(Guid id, string? onlyOf)
 	{
 		if (state.Player.Current is { } current && current.Id == id)
-		{
-			HandleSkip(id);
-			return current;
-		}
+			return HandleSkip(id, onlyOf).Then<QueueItem>(_ => current);
 		if (state.Queue.Find(item => item.Id == id) is not { } removed)
 			return Refusal.ItemNotFound;
+		if (!IsOf(removed, onlyOf))
+			return Refusal.NotOwnItem;
 		// Whatever it is resolved to later is dropped.
 		origins.Remove(id);
 		Change(state with { Queue = state.Queue.Remove(removed) });
@@ -131,14 +134,19 @@ internal sealed partial class Bot
 	}
 
 	/// <summary>Also when paused: the next item plays.</summary>
-	private Result<PlayerView> HandleSkip(Guid current)
+	private Result<PlayerView> HandleSkip(Guid current, string? onlyOf)
 	{
-		if (state.Player.Current?.Id != current)
+		if (state.Player.Current is not { } playing || playing.Id != current)
 			return Refusal.NotCurrent;
+		if (!IsOf(playing, onlyOf))
+			return Refusal.NotOwnItem;
 		held = false;
 		PlayNext();
 		return state.Player;
 	}
+
+	/// <param name="requester">The ID of a requester; <c>null</c> for anyone.</param>
+	private static bool IsOf(QueueItem item, string? requester) => requester is null || item.RequestedBy.Id == requester;
 
 	private void OnStreamOpened(TrackStart start, IAudioSource source)
 	{

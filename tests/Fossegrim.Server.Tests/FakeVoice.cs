@@ -80,7 +80,8 @@ internal sealed class FakeVoiceConnection : IVoiceConnection
 	public void Say(string text, ChatSender? sender = null, bool isPrivate = false) =>
 		MessageReceived?.Invoke(new ChatMessage(sender ?? Alice, isPrivate, text));
 
-	public static ChatSender Alice { get; } = new("7", "alice-unique-id=", "Alice");
+	/// <summary>A user in the channel of the bot.</summary>
+	public static ChatSender Alice { get; } = new("7", "alice-unique-id=", "Alice") { InChannelOfBot = true };
 
 	/// <summary>The next chat message the bot sent.</summary>
 	public async Task<SentChat> NextChat() =>

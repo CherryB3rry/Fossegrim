@@ -259,8 +259,8 @@ internal sealed partial class Bot
 			stop.Reply.SetResult(HandleStop());
 			break;
 
-		case BotMessage.Remove(var item) remove:
-			remove.Reply.SetResult(HandleRemove(item));
+		case BotMessage.Remove(var item, var onlyOf) remove:
+			remove.Reply.SetResult(HandleRemove(item, onlyOf));
 			break;
 
 		case BotMessage.SetVolume(var volume) command:
@@ -268,7 +268,7 @@ internal sealed partial class Bot
 			break;
 
 		case BotMessage.Skip skip:
-			skip.Reply.SetResult(HandleSkip(skip.Current));
+			skip.Reply.SetResult(HandleSkip(skip.Current, skip.OnlyOf));
 			break;
 
 		case BotMessage.Answer(var target, var notice):

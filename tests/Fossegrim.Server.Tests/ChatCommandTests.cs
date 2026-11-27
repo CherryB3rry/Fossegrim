@@ -37,7 +37,7 @@ public sealed class ChatCommandTests : PlayerTest
 		await Playing(server, bot);
 		await Queued(server, bot, Next, "Never Gonna Give You Up");
 		var third = await Queued(server, bot, Third, "Gangnam Style");
-		var bob = new ChatSender("8", "bob-unique-id=", "Bob");
+		var bob = new ChatSender("8", "bob-unique-id=", "Bob") { InChannelOfBot = true };
 		// Both arrive while the bot is busy with something else.
 		using var hold = server.BotEvents.Hold = new ManualResetEventSlim();
 		var busy = bot.Player("pause");
