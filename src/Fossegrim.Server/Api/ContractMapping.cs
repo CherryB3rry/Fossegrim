@@ -56,6 +56,20 @@ internal static class ContractMapping
 		_ => throw new ArgumentOutOfRangeException(nameof(status), status.State, null),
 	}, status.Version);
 
+	public static Contracts.Language ToContract(this Core.Settings.Language language) => language switch
+	{
+		Core.Settings.Language.English => Contracts.Language.English,
+		Core.Settings.Language.German => Contracts.Language.German,
+		_ => throw new ArgumentOutOfRangeException(nameof(language), language, null),
+	};
+
+	public static Core.Settings.Language ToCore(this Contracts.Language language) => language switch
+	{
+		Contracts.Language.English => Core.Settings.Language.English,
+		Contracts.Language.German => Core.Settings.Language.German,
+		_ => throw new ArgumentOutOfRangeException(nameof(language), language, null),
+	};
+
 	public static Contracts.ServerLogLevel ToContract(this Core.Settings.ServerLogLevel level) => level switch
 	{
 		Core.Settings.ServerLogLevel.Trace => Contracts.ServerLogLevel.Trace,

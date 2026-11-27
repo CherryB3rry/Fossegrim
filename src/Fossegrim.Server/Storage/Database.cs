@@ -100,6 +100,9 @@ internal sealed class Database(DataDirectory directory)
 		CREATE INDEX history_of_bot ON history (bot_id, id);
 		""",
 		"""
+		ALTER TABLE server_settings ADD COLUMN language TEXT NOT NULL DEFAULT 'English';
+		""",
+		"""
 		ALTER TABLE bots ADD COLUMN chat_control TEXT NOT NULL DEFAULT 'Everyone';
 		ALTER TABLE bots ADD COLUMN channel_only INTEGER NOT NULL DEFAULT 1;
 		ALTER TABLE bots ADD COLUMN listeners_may_play INTEGER NOT NULL DEFAULT 1;

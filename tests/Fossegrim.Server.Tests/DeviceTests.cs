@@ -134,6 +134,7 @@ public sealed class DeviceTests : ServerTest
 			ALTER TABLE server_settings DROP COLUMN yt_dlp_updates;
 			ALTER TABLE server_settings DROP COLUMN deno_path;
 			ALTER TABLE server_settings DROP COLUMN now_playing_message;
+			ALTER TABLE server_settings DROP COLUMN language;
 			DROP TABLE history;
 			ALTER TABLE bots DROP COLUMN chat_control;
 			ALTER TABLE bots DROP COLUMN channel_only;

@@ -60,13 +60,13 @@ internal abstract record BotMessage
 	public sealed record Resolved(Guid Item, IReadOnlyList<TrackInfo> Tracks, int Limit) : BotMessage;
 
 	/// <summary>The media source found nothing for an item.</summary>
-	public sealed record NotResolved(Guid Item, string Reason) : BotMessage;
+	public sealed record NotResolved(Guid Item, MediaFailure Failure) : BotMessage;
 
 	/// <summary>The audio of an item that is starting can be read.</summary>
 	public sealed record StreamOpened(TrackStart Start, IAudioSource Source) : BotMessage;
 
 	/// <summary>An item that is starting cannot be played.</summary>
-	public sealed record StreamFailed(TrackStart Start, string Reason) : BotMessage;
+	public sealed record StreamFailed(TrackStart Start, MediaFailure Failure) : BotMessage;
 
 	/// <summary>Something happened to what plays.</summary>
 	public sealed record PlaybackChanged(PlaybackEvent Change) : BotMessage;

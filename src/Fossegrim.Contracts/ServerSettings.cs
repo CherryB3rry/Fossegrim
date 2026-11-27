@@ -6,7 +6,7 @@ namespace Fossegrim.Contracts;
 /// <summary>Answer of <c>GET</c> and <c>PUT /api/v1/server/settings</c>.</summary>
 public sealed record ServerSettingsResponse(
 	NetworkAccessResponse NetworkAccess, LoggingSettings Logging, PlaylistSettings Playlists, YtDlpSettings YtDlp,
-	NowPlayingMessageSettings NowPlayingMessage);
+	NowPlayingMessageSettings NowPlayingMessage, LanguageSettings Language);
 
 /// <param name="Enabled">The setting. It takes effect on the next start of the server.</param>
 /// <param name="Active">Whether the running server is reachable from the network.</param>
@@ -18,7 +18,7 @@ public sealed record NetworkAccessResponse(bool Enabled, bool Active, bool SetAt
 /// <summary>Body of <c>PUT /api/v1/server/settings</c>. What is missing stays as it is.</summary>
 public sealed record ServerSettingsRequest(
 	NetworkAccessRequest? NetworkAccess, LoggingSettings? Logging, PlaylistSettings? Playlists, YtDlpSettings? YtDlp,
-	NowPlayingMessageSettings? NowPlayingMessage);
+	NowPlayingMessageSettings? NowPlayingMessage, LanguageSettings? Language);
 
 public sealed record NetworkAccessRequest([property: JsonRequired] bool Enabled);
 
@@ -35,6 +35,36 @@ public sealed record PlaylistSettings([property: JsonRequired, JsonNumberHandlin
 /// track. The description of a bot shows the title either way.
 /// </param>
 public sealed record NowPlayingMessageSettings([property: JsonRequired] bool Enabled);
+
+/// <param name="Code">What the bots write in chat; English at first. Takes effect with the next message.</param>
+public sealed record LanguageSettings([property: JsonRequired] Language Code);
+
+/// <summary>The languages as ISO 639-1 codes: <c>en</c>, <c>de</c>.</summary>
+[JsonConverter(typeof(LanguageConverter))]
+public enum Language
+{
+	English,
+	German,
+}
+
+public sealed class LanguageConverter : JsonConverter<Language>
+{
+	public override Language Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+		reader.TokenType == JsonTokenType.String ? reader.GetString() switch
+		{
+			"en" => Language.English,
+			"de" => Language.German,
+			_ => throw new JsonException("Unknown language."),
+		} : throw new JsonException("Unknown language.");
+
+	public override void Write(Utf8JsonWriter writer, Language value, JsonSerializerOptions options) =>
+		writer.WriteStringValue(value switch
+		{
+			Language.English => "en",
+			Language.German => "de",
+			_ => throw new JsonException("Unknown language."),
+		});
+}
 
 /// <summary>Which yt-dlp the server runs, and the JavaScript runtime it gives to yt-dlp. Takes effect at once.</summary>
 /// <param name="Source">The server's own copy of the official release, or one installed on the machine.</param>

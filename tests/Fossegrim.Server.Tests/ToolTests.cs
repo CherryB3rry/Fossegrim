@@ -234,7 +234,7 @@ public sealed class ToolTests : BotTest
 	/// <summary>The fake copy prints the version that its file names, as the real program would.</summary>
 	private static ProcessResult AnswersWithItsVersion(ProcessRequest request) => File.Exists(request.FileName)
 		? new ProcessResult(0, File.ReadAllText(request.FileName).Split("echo ")[1], "")
-		: throw new Core.Media.MediaException("yt-dlp could not be started");
+		: throw new Core.Media.MediaException(Core.Media.MediaProblem.ToolFailed, "yt-dlp could not be started");
 
 	private static string Recorded(string name) =>
 		File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Recorded", name));

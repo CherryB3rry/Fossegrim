@@ -42,12 +42,13 @@ public sealed class ServerSettingsService(IServerSettingsStore store, ILogLevelS
 /// <param name="Tools">All tool settings at once.</param>
 public sealed record ServerSettingsChange(
 	bool? NetworkAccess = null, ServerLogLevel? LogLevel = null, int? PlaylistLimit = null, ToolSettings? Tools = null,
-	bool? NowPlayingMessage = null)
+	bool? NowPlayingMessage = null, Language? Language = null)
 {
 	internal ServerSettings AppliedTo(ServerSettings settings) => new(
 		NetworkAccess ?? settings.NetworkAccess,
 		LogLevel ?? settings.LogLevel,
 		PlaylistLimit ?? settings.PlaylistLimit,
 		Tools ?? settings.Tools,
-		NowPlayingMessage ?? settings.NowPlayingMessage);
+		NowPlayingMessage ?? settings.NowPlayingMessage,
+		Language ?? settings.Language);
 }

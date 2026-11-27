@@ -1,102 +1,130 @@
+using System.Collections;
 using System.Globalization;
+using System.Resources;
 using Fossegrim.Core;
 using Fossegrim.Core.Bots;
+using Fossegrim.Core.Media;
+using Fossegrim.Core.Settings;
 
 namespace Fossegrim.Server.Chat;
 
-/// <summary>The words of what the bots write in chat. Long answers are made to fit into one message.</summary>
+/// <summary>
+/// The words of what the bots write in chat, from <c>Texts/English.resx</c> and <c>Texts/German.resx</c>.
+/// Long answers are made to fit into one message.
+/// </summary>
 internal sealed class ChatTexts : IChatTexts
 {
 	/// <summary>The most TeamSpeak takes in one chat message.</summary>
 	public const int MaxLength = 1024;
 
-	private const string Help = """
-		Commands:
-		!play <link or search> – add a YouTube link, a playlist or the first search result
-		!queue – show the next items
-		!np – show what is playing
-		!skip – skip the current track
-		!remove <number> – remove an item, numbered as in !queue
-		!pause, !resume – pause and go on
-		!stop – stop and keep the queue
-		!volume <0-100> – set the volume
-		!help – show this list
-		""";
+	/// <summary>
+	/// Each language is a neutral resource of its own, so that no culture has to exist on the machine and both stay in the
+	/// main assembly.
+	/// </summary>
+	private static readonly IReadOnlyDictionary<Language, ResourceManager> Resources = Enum.GetValues<Language>()
+		.ToDictionary(language => language, language => new ResourceManager(
+			$"{typeof(ChatTexts).Namespace}.Texts.{language}", typeof(ChatTexts).Assembly));
 
-	public string Format(ChatNotice notice) => notice switch
-	{
-		ChatNotice.Added(var track, var position) => track.Duration is { } duration
-			? $"Added: {track.Title} ({Format(duration)}), position {position}"
-			: $"Added: {track.Title}, position {position}",
-		ChatNotice.PlaylistAdded(var count, var limit) => $"{count} tracks added (max. {limit})",
-		ChatNotice.NowPlaying(var track, var requestedBy) => $"Now playing: {track.Title}, requested by {requestedBy}",
-		ChatNotice.Refused(var reason) => Format(reason),
-		ChatNotice.NotFound(var link, var reason) => $"Cannot play {link}: {reason}",
-		ChatNotice.TrackFailed(var track, var reason) => $"Skipped {track.Title}: {reason}",
-		ChatNotice.Current(var player) => Format(player),
-		ChatNotice.Queue queue => Format(queue),
-		ChatNotice.Help => Help,
-		ChatNotice.Paused => "Paused.",
-		ChatNotice.Resumed => "Resumed.",
-		ChatNotice.Stopped => "Stopped.",
-		ChatNotice.VolumeSet(var volume) => $"Volume: {volume}.",
-		ChatNotice.Removed(var item) => $"Removed: {NameOf(item)}.",
-		ChatNotice.Skipped(var item) => $"Skipped: {NameOf(item)}.",
-		_ => throw new ArgumentOutOfRangeException(nameof(notice), notice, null),
-	};
+	/// <summary>The keys of the texts in a language.</summary>
+	internal static IReadOnlySet<string> Keys(Language language) =>
+		Resources[language].GetResourceSet(CultureInfo.InvariantCulture, createIfNotExists: true, tryParents: false)!
+			.Cast<DictionaryEntry>()
+			.Select(entry => (string)entry.Key)
+			.ToHashSet();
 
-	private static string Format(Refusal reason) => reason switch
-	{
-		Refusal.LinkNotAllowed => "Only YouTube links can be played.",
-		Refusal.MailboxFull or Refusal.NoAnswer => "The bot is too busy. Try again later.",
-		Refusal.Forbidden => "You are not allowed to do this.",
-		Refusal.NothingPlaying => "Nothing is playing.",
-		Refusal.QueueEmpty => "The queue is empty.",
-		Refusal.ItemNotFound => "There is no such item in the queue. !queue shows the numbers.",
-		Refusal.InvalidVolume => $"The volume goes from 0 to {PlayerView.MaxVolume}.",
-		Refusal.NotCurrent => "That track is not playing any more.",
-		Refusal.ChatControlOff => "The bot is controlled in the app only. In chat, !np, !queue and !help work.",
-		Refusal.NotInChannel => "Only users in the channel of the bot may do this.",
-		Refusal.NotOwnItem => "You may only skip or remove what you asked for.",
-		_ => "This did not work.",
-	};
+	public string Format(ChatNotice notice, Language language) => new Writer(Resources[language]).Format(notice);
 
-	private static string Format(PlayerView player) => player switch
+	/// <summary>The texts of one language.</summary>
+	private readonly struct Writer(ResourceManager texts)
 	{
-		{ Current: null } => "Nothing is playing.",
-		{ State: PlayerState.Paused, Current: var item } => $"Paused: {Line(item, int.MaxValue)}: {item.Track?.Link ?? item.Link}",
-		{ Current: var item } => $"Now playing: {Line(item, int.MaxValue)}: {item.Track?.Link ?? item.Link}",
-	};
+		public string Format(ChatNotice notice) => notice switch
+		{
+			ChatNotice.Added(var track, var position) => track.Duration is { } duration
+				? Text("Added", track.Title, Duration(duration), position)
+				: Text("AddedWithoutDuration", track.Title, position),
+			ChatNotice.PlaylistAdded(var count, var limit) => Text("PlaylistAdded", count, limit),
+			ChatNotice.NowPlaying(var track, var requestedBy) => Text("NowPlaying", track.Title, requestedBy),
+			ChatNotice.Refused(var reason) => Format(reason),
+			ChatNotice.NotFound(var link, var failure) => Text("NotFound", link, Format(failure)),
+			ChatNotice.TrackFailed(var track, var failure) => Text("TrackFailed", track.Title, Format(failure)),
+			ChatNotice.Current(var player) => Format(player),
+			ChatNotice.Queue queue => Format(queue),
+			ChatNotice.Help => Text("Help"),
+			ChatNotice.PlayUsage => Text("PlayUsage"),
+			ChatNotice.Paused => Text("Paused"),
+			ChatNotice.Resumed => Text("Resumed"),
+			ChatNotice.Stopped => Text("Stopped"),
+			ChatNotice.VolumeSet(var volume) => Text("VolumeSet", volume),
+			ChatNotice.Removed(var item) => Text("Removed", NameOf(item)),
+			ChatNotice.Skipped(var item) => Text("Skipped", NameOf(item)),
+			_ => throw new ArgumentOutOfRangeException(nameof(notice), notice, null),
+		};
 
-	/// <summary>Titles are cut as far as it takes to fit.</summary>
-	private static string Format(ChatNotice.Queue queue)
-	{
-		if (queue.Next.Count == 0)
-			return "The queue is empty.";
-		var text = Format(queue, int.MaxValue);
-		if (text.Length <= MaxLength)
-			return text;
-		var room = (MaxLength - Format(queue, 0).Length) / queue.Next.Count;
-		return Format(queue, room);
-	}
+		private string Format(Refusal reason) => reason switch
+		{
+			Refusal.LinkNotAllowed => Text("Refusal.LinkNotAllowed"),
+			Refusal.MailboxFull or Refusal.NoAnswer => Text("Refusal.Busy"),
+			Refusal.Forbidden => Text("Refusal.Forbidden"),
+			Refusal.NothingPlaying => Text("Refusal.NothingPlaying"),
+			Refusal.QueueEmpty => Text("Refusal.QueueEmpty"),
+			Refusal.ItemNotFound => Text("Refusal.ItemNotFound"),
+			Refusal.InvalidVolume => Text("Refusal.InvalidVolume", PlayerView.MaxVolume),
+			Refusal.NotCurrent => Text("Refusal.NotCurrent"),
+			Refusal.ChatControlOff => Text("Refusal.ChatControlOff"),
+			Refusal.NotInChannel => Text("Refusal.NotInChannel"),
+			Refusal.NotOwnItem => Text("Refusal.NotOwnItem"),
+			Refusal.NotConnected => Text("Refusal.NotConnected"),
+			_ => Text("Refusal.Other"),
+		};
 
-	private static string Format(ChatNotice.Queue queue, int titleLength)
-	{
-		var more = queue.Total - queue.Next.Count;
-		return string.Join('\n', [
-			$"Queue ({queue.Total}):",
-			.. queue.Next.Select((item, index) => $"{index + 1}. {Line(item, titleLength)}"),
-			.. more > 0 ? [$"… and {more} more."] : Array.Empty<string>(),
-		]);
-	}
+		/// <summary>The detail is English; only of <see cref="MediaProblem.Unavailable"/> it is shown, as the source's own words.</summary>
+		private string Format(MediaFailure failure) => Text($"Problem.{failure.Problem}", failure.Detail);
 
-	/// <summary>Title, duration and requester.</summary>
-	private static string Line(QueueItem item, int titleLength)
-	{
-		var name = Cut(NameOf(item), titleLength);
-		return item.Track?.Duration is { } duration
-			? $"{name} ({Format(duration)}), requested by {item.RequestedBy.Name}"
-			: $"{name}, requested by {item.RequestedBy.Name}";
+		private string Format(PlayerView player) => player switch
+		{
+			{ Current: null } => Text("NothingPlaying"),
+			{ State: PlayerState.Paused, Current: var item } => Text("PausedAt", Line(item, int.MaxValue), item.Track?.Link ?? item.Link),
+			{ Current: var item } => Text("Playing", Line(item, int.MaxValue), item.Track?.Link ?? item.Link),
+		};
+
+		/// <summary>Titles are cut as far as it takes to fit.</summary>
+		private string Format(ChatNotice.Queue queue)
+		{
+			if (queue.Next.Count == 0)
+				return Text("QueueEmpty");
+			var text = Format(queue, int.MaxValue);
+			if (text.Length <= MaxLength)
+				return text;
+			var room = (MaxLength - Format(queue, 0).Length) / queue.Next.Count;
+			return Format(queue, room);
+		}
+
+		private string Format(ChatNotice.Queue queue, int titleLength)
+		{
+			var more = queue.Total - queue.Next.Count;
+			var writer = this;
+			return string.Join('\n', [
+				Text("QueueHeader", queue.Total),
+				.. queue.Next.Select((item, index) => $"{index + 1}. {writer.Line(item, titleLength)}"),
+				.. more > 0 ? [Text("QueueMore", more)] : Array.Empty<string>(),
+			]);
+		}
+
+		/// <summary>Title, duration and requester.</summary>
+		private string Line(QueueItem item, int titleLength)
+		{
+			var name = Cut(NameOf(item), titleLength);
+			return item.Track?.Duration is { } duration
+				? Text("Line", name, Duration(duration), item.RequestedBy.Name)
+				: Text("LineWithoutDuration", name, item.RequestedBy.Name);
+		}
+
+		private string Text(string key, params object[] arguments)
+		{
+			var text = texts.GetString(key, CultureInfo.InvariantCulture)
+				?? throw new InvalidOperationException($"The chat text {key} is missing.");
+			return string.Format(CultureInfo.InvariantCulture, text, arguments);
+		}
 	}
 
 	private static string Cut(string text, int length) =>
@@ -106,6 +134,6 @@ internal sealed class ChatTexts : IChatTexts
 	private static string NameOf(QueueItem item) => item.Track?.Title ?? item.Link;
 
 	/// <summary>3:45, or 1:02:03 from an hour on.</summary>
-	private static string Format(TimeSpan duration) => duration.ToString(
+	private static string Duration(TimeSpan duration) => duration.ToString(
 		duration >= TimeSpan.FromHours(1) ? @"h\:mm\:ss" : @"m\:ss", CultureInfo.InvariantCulture);
 }

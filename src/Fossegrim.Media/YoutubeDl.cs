@@ -59,7 +59,7 @@ internal sealed class YoutubeDl(IProcessRunner runner, MediaTools tools)
 	public static T ParseResponse<T>(string? json) where T : notnull
 	{
 		if (string.IsNullOrWhiteSpace(json))
-			throw new MediaException("yt-dlp gave no answer.");
+			throw new MediaException(MediaProblem.ToolFailed, "yt-dlp gave no answer.");
 
 		T? res;
 		try
@@ -68,26 +68,26 @@ internal sealed class YoutubeDl(IProcessRunner runner, MediaTools tools)
 		}
 		catch (JsonException ex)
 		{
-			throw new MediaException("yt-dlp gave an answer that cannot be read.", ex);
+			throw new MediaException(MediaProblem.ToolFailed, "yt-dlp gave an answer that cannot be read.", ex);
 		}
-		return res ?? throw new MediaException("yt-dlp gave no answer.");
+		return res ?? throw new MediaException(MediaProblem.ToolFailed, "yt-dlp gave no answer.");
 	}
 
 	private MediaException Failure(string error)
 	{
 		if (!YtDlpErrors.MeanTooOld(error))
-			return new MediaException(ErrorOf(error));
+			return ErrorOf(error);
 		tools.ReportYtDlpTooOld();
-		return new MediaException("yt-dlp is too old for YouTube.");
+		return new MediaException(MediaProblem.ToolTooOld, "yt-dlp is too old for YouTube.");
 	}
 
 	/// <summary>The last error yt-dlp printed, without its prefix: "ERROR: [youtube] id: This video is unavailable".</summary>
-	private static string ErrorOf(string error)
+	private static MediaException ErrorOf(string error)
 	{
 		var line = error.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
 			.LastOrDefault(line => line.StartsWith("ERROR:", StringComparison.Ordinal));
 		if (line is null)
-			return "yt-dlp could not find the video.";
+			return new MediaException(MediaProblem.ToolFailed, NoError);
 		var message = line["ERROR:".Length..].Trim();
 		if (message.StartsWith('[') && message.IndexOf("]", StringComparison.Ordinal) is var end and > 0)
 		{
@@ -96,8 +96,12 @@ internal sealed class YoutubeDl(IProcessRunner runner, MediaTools tools)
 			if (colon >= 0)
 				message = message[(colon + 2)..];
 		}
-		return message.Length == 0 ? "yt-dlp could not find the video." : message;
+		return message.Length == 0
+			? new MediaException(MediaProblem.ToolFailed, NoError)
+			: new MediaException(MediaProblem.Unavailable, message);
 	}
+
+	private const string NoError = "yt-dlp could not find the video.";
 }
 
 #pragma warning disable IDE1006

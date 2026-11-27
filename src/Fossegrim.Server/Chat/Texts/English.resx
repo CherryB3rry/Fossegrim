@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the bots write in chat, in English. Every key exists in each language. -->
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Added" xml:space="preserve">
+    <value>Added: {0} ({1}), position {2}</value>
+    <comment>{0} title, {1} duration, {2} position in the queue</comment>
+  </data>
+  <data name="AddedWithoutDuration" xml:space="preserve">
+    <value>Added: {0}, position {1}</value>
+    <comment>{0} title, {1} position in the queue</comment>
+  </data>
+  <data name="PlaylistAdded" xml:space="preserve">
+    <value>{0} tracks added (max. {1})</value>
+    <comment>{0} tracks added, {1} limit of a playlist</comment>
+  </data>
+  <data name="NowPlaying" xml:space="preserve">
+    <value>Now playing: {0}, requested by {1}</value>
+    <comment>{0} title, {1} name of the requester</comment>
+  </data>
+  <data name="NotFound" xml:space="preserve">
+    <value>Cannot play {0}: {1}</value>
+    <comment>{0} link or search, {1} one of the Problem texts</comment>
+  </data>
+  <data name="TrackFailed" xml:space="preserve">
+    <value>Skipped {0}: {1}</value>
+    <comment>{0} title, {1} one of the Problem texts</comment>
+  </data>
+  <data name="Playing" xml:space="preserve">
+    <value>Now playing: {0}: {1}</value>
+    <comment>Answer of !np. {0} queue line, {1} link</comment>
+  </data>
+  <data name="PausedAt" xml:space="preserve">
+    <value>Paused: {0}: {1}</value>
+    <comment>Answer of !np while paused. {0} queue line, {1} link</comment>
+  </data>
+  <data name="NothingPlaying" xml:space="preserve">
+    <value>Nothing is playing.</value>
+  </data>
+  <data name="QueueEmpty" xml:space="preserve">
+    <value>The queue is empty.</value>
+  </data>
+  <data name="QueueHeader" xml:space="preserve">
+    <value>Queue ({0}):</value>
+    <comment>{0} number of all items</comment>
+  </data>
+  <data name="QueueMore" xml:space="preserve">
+    <value>… and {0} more.</value>
+    <comment>{0} items that are not shown</comment>
+  </data>
+  <data name="Line" xml:space="preserve">
+    <value>{0} ({1}), requested by {2}</value>
+    <comment>One item. {0} title, {1} duration, {2} name of the requester</comment>
+  </data>
+  <data name="LineWithoutDuration" xml:space="preserve">
+    <value>{0}, requested by {1}</value>
+    <comment>One item. {0} title, {1} name of the requester</comment>
+  </data>
+  <data name="Help" xml:space="preserve">
+    <value>Commands:
+!play &lt;link or search&gt; – add a YouTube link, a playlist or the first search result
+!queue – show the next items
+!np – show what is playing
+!skip – skip the current track
+!remove &lt;number&gt; – remove an item, numbered as in !queue
+!pause, !resume – pause and go on
+!stop – stop and keep the queue
+!volume &lt;0-100&gt; – set the volume
+!help – show this list</value>
+    <comment>Answer of !help, at most 1024 characters</comment>
+  </data>
+  <data name="PlayUsage" xml:space="preserve">
+    <value>Usage: !play &lt;YouTube link or search&gt;</value>
+    <comment>Answer of !play without anything to play</comment>
+  </data>
+  <data name="Paused" xml:space="preserve">
+    <value>Paused.</value>
+  </data>
+  <data name="Resumed" xml:space="preserve">
+    <value>Resumed.</value>
+  </data>
+  <data name="Stopped" xml:space="preserve">
+    <value>Stopped.</value>
+  </data>
+  <data name="VolumeSet" xml:space="preserve">
+    <value>Volume: {0}.</value>
+    <comment>{0} new volume</comment>
+  </data>
+  <data name="Removed" xml:space="preserve">
+    <value>Removed: {0}.</value>
+    <comment>{0} title or link</comment>
+  </data>
+  <data name="Skipped" xml:space="preserve">
+    <value>Skipped: {0}.</value>
+    <comment>{0} title or link</comment>
+  </data>
+  <data name="Refusal.LinkNotAllowed" xml:space="preserve">
+    <value>Only YouTube links can be played.</value>
+  </data>
+  <data name="Refusal.Busy" xml:space="preserve">
+    <value>The bot is too busy. Try again later.</value>
+  </data>
+  <data name="Refusal.Forbidden" xml:space="preserve">
+    <value>You are not allowed to do this.</value>
+  </data>
+  <data name="Refusal.NothingPlaying" xml:space="preserve">
+    <value>Nothing is playing.</value>
+  </data>
+  <data name="Refusal.QueueEmpty" xml:space="preserve">
+    <value>The queue is empty.</value>
+  </data>
+  <data name="Refusal.ItemNotFound" xml:space="preserve">
+    <value>There is no such item in the queue. !queue shows the numbers.</value>
+  </data>
+  <data name="Refusal.InvalidVolume" xml:space="preserve">
+    <value>The volume goes from 0 to {0}.</value>
+    <comment>{0} highest volume</comment>
+  </data>
+  <data name="Refusal.NotCurrent" xml:space="preserve">
+    <value>That track is not playing any more.</value>
+  </data>
+  <data name="Refusal.ChatControlOff" xml:space="preserve">
+    <value>The bot is controlled in the app only. In chat, !np, !queue and !help work.</value>
+  </data>
+  <data name="Refusal.NotInChannel" xml:space="preserve">
+    <value>Only users in the channel of the bot may do this.</value>
+  </data>
+  <data name="Refusal.NotOwnItem" xml:space="preserve">
+    <value>You may only skip or remove what you asked for.</value>
+  </data>
+  <data name="Refusal.NotConnected" xml:space="preserve">
+    <value>The bot is not connected.</value>
+  </data>
+  <data name="Refusal.Other" xml:space="preserve">
+    <value>This did not work.</value>
+  </data>
+  <data name="Problem.NothingFound" xml:space="preserve">
+    <value>Nothing was found.</value>
+  </data>
+  <data name="Problem.Unavailable" xml:space="preserve">
+    <value>{0}</value>
+    <comment>{0} what YouTube said, in English</comment>
+  </data>
+  <data name="Problem.NotPlayable" xml:space="preserve">
+    <value>This cannot be played any more.</value>
+  </data>
+  <data name="Problem.ToolTooOld" xml:space="preserve">
+    <value>yt-dlp is too old for YouTube.</value>
+  </data>
+  <data name="Problem.ToolFailed" xml:space="preserve">
+    <value>yt-dlp or ffmpeg did not work.</value>
+  </data>
+  <data name="Problem.NoAudio" xml:space="preserve">
+    <value>The audio could not be read.</value>
+  </data>
+  <data name="Problem.StreamBroke" xml:space="preserve">
+    <value>The stream broke off.</value>
+  </data>
+  <data name="Problem.Unexpected" xml:space="preserve">
+    <value>Something unexpected went wrong.</value>
+  </data>
+</root>

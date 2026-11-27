@@ -96,13 +96,13 @@ internal sealed partial class Bot
 		StartIfIdle();
 	}
 
-	private void OnNotResolved(Guid id, string reason)
+	private void OnNotResolved(Guid id, MediaFailure failure)
 	{
 		if (state.Queue.Find(item => item.Id == id) is not { } item)
 			return;
 		Change(state with { Queue = state.Queue.Remove(item) });
 		if (origins.Remove(id, out var origin))
-			Tell(origin.Private, new ChatNotice.NotFound(item.Link, reason));
+			Tell(origin.Private, new ChatNotice.NotFound(item.Link, failure));
 		// The item may have kept the items behind it from starting.
 		StartIfIdle();
 	}
@@ -116,13 +116,13 @@ internal sealed partial class Bot
 		try
 		{
 			if (media.Find(item.Link) is not Result<SourceOfQuery>.Ok((var source, var query, var isSearch)))
-				throw new MediaException("This link cannot be played any more.");
+				throw new MediaException(MediaProblem.NotPlayable, "This link cannot be played any more.");
 			// Of a search, only the first result is used.
 			var limit = isSearch ? 1 : settings.Load().PlaylistLimit;
 			var tracks = await source.ResolveAsync(query, limit, stopping.Token);
 			result = tracks.Count > 0
 				? new BotMessage.Resolved(item.Id, tracks, limit)
-				: new BotMessage.NotResolved(item.Id, "Nothing was found.");
+				: new BotMessage.NotResolved(item.Id, new MediaFailure(MediaProblem.NothingFound, "Nothing was found."));
 		}
 		catch (OperationCanceledException) when (stopping.IsCancellationRequested)
 		{
@@ -130,39 +130,39 @@ internal sealed partial class Bot
 		}
 		catch (Exception e)
 		{
-			result = new BotMessage.NotResolved(item.Id, ReasonOf(e));
+			result = new BotMessage.NotResolved(item.Id, MediaFailure.Of(e));
 		}
 		await Post(result);
 	}
 
-	private static string ReasonOf(Exception e) =>
-		e is MediaException ? e.Message : $"Unexpected error ({e.GetType().Name}).";
-
+	/// <summary>In the language the server settings have when it is written.</summary>
 	/// <param name="target"><c>null</c> to tell nobody.</param>
 	private void Tell(ChatTarget? target, ChatNotice notice)
 	{
 		if (target is not null)
-			chatWork = SendAsync(chatWork, texts.Format(notice), (text, cancellation) => voice.SendChatAsync(target, text, cancellation));
+			chatWork = SendAsync(chatWork, cancellation =>
+				voice.SendChatAsync(target, texts.Format(notice, settings.Load().Language), cancellation));
 	}
 
 	/// <summary>Says in the channel what plays, unless an Owner turned that off.</summary>
 	private void Announce(ChatNotice.NowPlaying notice) =>
-		chatWork = SendAsync(chatWork, texts.Format(notice), async (text, cancellation) =>
+		chatWork = SendAsync(chatWork, async cancellation =>
 		{
-			if (settings.Load().NowPlayingMessage)
-				await voice.SendChatAsync(ChatTarget.Channel.Instance, text, cancellation);
+			if (settings.Load() is { NowPlayingMessage: true, Language: var language })
+				await voice.SendChatAsync(ChatTarget.Channel.Instance, texts.Format(notice, language), cancellation);
 		});
 
 	private void Describe(string text) =>
-		chatWork = SendAsync(chatWork, text, voice.SetDescriptionAsync);
+		chatWork = SendAsync(chatWork, cancellation => voice.SetDescriptionAsync(text, cancellation));
 
-	private async Task SendAsync(Task previous, string text, Func<string, CancellationToken, Task> send)
+	/// <summary>Runs off the loop, after what was sent before.</summary>
+	private async Task SendAsync(Task previous, Func<CancellationToken, Task> send)
 	{
 		await LeaveTheLoop(previous);
 		using var timeout = new CancellationTokenSource(ChatTimeout, time);
 		try
 		{
-			await send(text, timeout.Token);
+			await send(timeout.Token);
 		}
 		catch (Exception)
 		{

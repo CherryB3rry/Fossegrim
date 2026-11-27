@@ -56,6 +56,21 @@ public sealed class ChatCommandTests : PlayerTest
 		Assert.Equal([third], state.Queue.Select(item => item.Id));
 	}
 
+	[Theory]
+	[InlineData("!play")]
+	[InlineData("!play   ")]
+	public async Task PlayWithoutAnythingToPlayExplainsItselfPrivately(string message)
+	{
+		var (server, bot) = await StartWithBot();
+		var connection = server.Voice.Connection;
+
+		connection.Say(message);
+
+		Assert.Equal(new SentChat(Alice, "Usage: !play <YouTube link or search>"), await connection.NextChat());
+		Assert.Empty(await bot.Queue());
+		Assert.Empty(server.Media.Resolved);
+	}
+
 	[Fact]
 	public async Task SkipWhenNothingPlaysIsAnsweredPrivately()
 	{

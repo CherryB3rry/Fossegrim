@@ -81,7 +81,7 @@ internal sealed class FakeMedia : IMediaSource, IAudioSourceFactory
 	{
 		ImmutableInterlocked.Update(ref resolutions, all => all.Add((query, maxItems)));
 		if (!tracks.TryGetValue(query, out var found))
-			throw new MediaException("This video is unavailable.");
+			throw new MediaException(MediaProblem.Unavailable, "This video is unavailable.");
 		return await found(maxItems).WaitAsync(cancellationToken);
 	}
 
@@ -91,7 +91,7 @@ internal sealed class FakeMedia : IMediaSource, IAudioSourceFactory
 		if (heldStreams.TryRemove(track.Link, out var held))
 			await held.Wait(cancellationToken);
 		if (brokenStreams.TryGetValue(track.Link, out var reason))
-			throw new MediaException(reason);
+			throw new MediaException(MediaProblem.Unavailable, reason);
 		return new StreamInfo(new Uri($"https://stream.example/{Uri.EscapeDataString(track.Link)}"));
 	}
 

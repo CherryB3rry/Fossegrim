@@ -33,7 +33,7 @@ public sealed class FfmpegAudioSourceFactory(IProcessRunner runner, MediaTools t
 	{
 		var url = stream.Url;
 		if (url.Scheme != Uri.UriSchemeHttps && url.Scheme != Uri.UriSchemeHttp)
-			throw new MediaException("The stream is not a web address.");
+			throw new MediaException(MediaProblem.NoAudio, "The stream is not a web address.");
 
 		string[] seek = start > TimeSpan.Zero
 			? ["-ss", start.ToString(@"hh\:mm\:ss\.fff", CultureInfo.InvariantCulture)]
@@ -47,13 +47,13 @@ public sealed class FfmpegAudioSourceFactory(IProcessRunner runner, MediaTools t
 			var first = new byte[FirstReadSize];
 			var read = await process.Output.ReadAsync(first, cancellation.Token);
 			if (read == 0)
-				throw new MediaException(await FailureAsync(process, "ffmpeg could not read the stream"));
+				throw new MediaException(MediaProblem.NoAudio, await FailureAsync(process, "ffmpeg could not read the stream"));
 			return new FfmpegAudioSource(process, first.AsMemory(0, read));
 		}
 		catch (OperationCanceledException) when (timeout.IsCancellationRequested)
 		{
 			process.Dispose();
-			throw new MediaException($"ffmpeg delivered no audio within {StartTimeout.TotalSeconds:0} seconds.");
+			throw new MediaException(MediaProblem.NoAudio, $"ffmpeg delivered no audio within {StartTimeout.TotalSeconds:0} seconds.");
 		}
 		catch
 		{
@@ -107,7 +107,7 @@ internal sealed class FfmpegAudioSource(IRunningProcess process, ReadOnlyMemory<
 		if (process.Exited.Wait(TimeSpan.FromSeconds(1)) && process.Exited.Result == 0)
 			return 0;
 		var error = process.Error.Trim();
-		throw new MediaException(error.Length > 0 ? $"The stream broke off: {error}" : "The stream broke off.");
+		throw new MediaException(MediaProblem.StreamBroke, error.Length > 0 ? $"The stream broke off: {error}" : "The stream broke off.");
 	}
 
 	public void Dispose() => process.Dispose();

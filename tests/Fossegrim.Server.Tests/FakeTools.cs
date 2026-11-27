@@ -51,11 +51,11 @@ internal sealed class FakeTools : IProcessRunner, ISearchPath
 		ImmutableInterlocked.Update(ref runs, all => all.Add(request));
 		return programs.TryGetValue(request.FileName, out var program)
 			? Task.FromResult(program(request))
-			: Task.FromException<ProcessResult>(new MediaException($"{Path.GetFileName(request.FileName)} could not be started: No such file or directory"));
+			: Task.FromException<ProcessResult>(new MediaException(MediaProblem.ToolFailed, $"{Path.GetFileName(request.FileName)} could not be started: No such file or directory"));
 	}
 
 	public IRunningProcess Start(ProcessRequest request, int maxErrorBytes) =>
-		throw new MediaException($"{Path.GetFileName(request.FileName)} could not be started: No such file or directory");
+		throw new MediaException(MediaProblem.ToolFailed, $"{Path.GetFileName(request.FileName)} could not be started: No such file or directory");
 
 	/// <summary>Puts these fakes in place of what the server would run and download.</summary>
 	/// <param name="dataDirectory">Where the server keeps its own yt-dlp; <c>null</c> when it shall not download one.</param>

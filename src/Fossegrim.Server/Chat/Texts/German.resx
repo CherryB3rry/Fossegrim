@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the bots write in chat, in German. Every key exists in each language. -->
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Added" xml:space="preserve">
+    <value>Hinzugefügt: {0} ({1}), Platz {2}</value>
+  </data>
+  <data name="AddedWithoutDuration" xml:space="preserve">
+    <value>Hinzugefügt: {0}, Platz {1}</value>
+  </data>
+  <data name="PlaylistAdded" xml:space="preserve">
+    <value>{0} Titel hinzugefügt (max. {1})</value>
+  </data>
+  <data name="NowPlaying" xml:space="preserve">
+    <value>Jetzt läuft: {0}, gewünscht von {1}</value>
+  </data>
+  <data name="NotFound" xml:space="preserve">
+    <value>{0} kann ich nicht abspielen: {1}</value>
+  </data>
+  <data name="TrackFailed" xml:space="preserve">
+    <value>{0} übersprungen: {1}</value>
+  </data>
+  <data name="Playing" xml:space="preserve">
+    <value>Jetzt läuft: {0}: {1}</value>
+  </data>
+  <data name="PausedAt" xml:space="preserve">
+    <value>Pausiert: {0}: {1}</value>
+  </data>
+  <data name="NothingPlaying" xml:space="preserve">
+    <value>Gerade läuft nichts.</value>
+  </data>
+  <data name="QueueEmpty" xml:space="preserve">
+    <value>Die Warteschlange ist leer.</value>
+  </data>
+  <data name="QueueHeader" xml:space="preserve">
+    <value>Warteschlange ({0}):</value>
+  </data>
+  <data name="QueueMore" xml:space="preserve">
+    <value>… und {0} weitere.</value>
+  </data>
+  <data name="Line" xml:space="preserve">
+    <value>{0} ({1}), gewünscht von {2}</value>
+  </data>
+  <data name="LineWithoutDuration" xml:space="preserve">
+    <value>{0}, gewünscht von {1}</value>
+  </data>
+  <data name="Help" xml:space="preserve">
+    <value>Befehle:
+!play &lt;Link oder Suche&gt; – YouTube-Link, Playlist oder ersten Suchtreffer hinzufügen
+!queue – zeigt, was als Nächstes kommt
+!np – zeigt, was gerade läuft
+!skip – überspringt den aktuellen Titel
+!remove &lt;Nummer&gt; – nimmt einen Eintrag raus, Nummer wie bei !queue
+!pause, !resume – anhalten und weiterspielen
+!stop – hört auf, die Warteschlange bleibt
+!volume &lt;0-100&gt; – stellt die Lautstärke ein
+!help – zeigt diese Liste</value>
+  </data>
+  <data name="PlayUsage" xml:space="preserve">
+    <value>So geht's: !play &lt;YouTube-Link oder Suche&gt;</value>
+  </data>
+  <data name="Paused" xml:space="preserve">
+    <value>Pausiert.</value>
+  </data>
+  <data name="Resumed" xml:space="preserve">
+    <value>Weiter geht's.</value>
+  </data>
+  <data name="Stopped" xml:space="preserve">
+    <value>Gestoppt.</value>
+  </data>
+  <data name="VolumeSet" xml:space="preserve">
+    <value>Lautstärke: {0}.</value>
+  </data>
+  <data name="Removed" xml:space="preserve">
+    <value>Entfernt: {0}.</value>
+  </data>
+  <data name="Skipped" xml:space="preserve">
+    <value>Übersprungen: {0}.</value>
+  </data>
+  <data name="Refusal.LinkNotAllowed" xml:space="preserve">
+    <value>Ich spiele nur YouTube-Links ab.</value>
+  </data>
+  <data name="Refusal.Busy" xml:space="preserve">
+    <value>Ich hab gerade zu viel zu tun. Versuch's gleich noch mal.</value>
+  </data>
+  <data name="Refusal.Forbidden" xml:space="preserve">
+    <value>Das darfst du nicht.</value>
+  </data>
+  <data name="Refusal.NothingPlaying" xml:space="preserve">
+    <value>Gerade läuft nichts.</value>
+  </data>
+  <data name="Refusal.QueueEmpty" xml:space="preserve">
+    <value>Die Warteschlange ist leer.</value>
+  </data>
+  <data name="Refusal.ItemNotFound" xml:space="preserve">
+    <value>Das gibt's in der Warteschlange nicht. !queue zeigt die Nummern.</value>
+  </data>
+  <data name="Refusal.InvalidVolume" xml:space="preserve">
+    <value>Die Lautstärke geht von 0 bis {0}.</value>
+  </data>
+  <data name="Refusal.NotCurrent" xml:space="preserve">
+    <value>Der Titel läuft schon nicht mehr.</value>
+  </data>
+  <data name="Refusal.ChatControlOff" xml:space="preserve">
+    <value>Mich kannst du nur in der App steuern. Im Chat gehen !np, !queue und !help.</value>
+  </data>
+  <data name="Refusal.NotInChannel" xml:space="preserve">
+    <value>Dafür musst du in meinem Channel sein.</value>
+  </data>
+  <data name="Refusal.NotOwnItem" xml:space="preserve">
+    <value>Du kannst nur überspringen oder entfernen, was du dir selbst gewünscht hast.</value>
+  </data>
+  <data name="Refusal.NotConnected" xml:space="preserve">
+    <value>Ich bin gerade nicht verbunden.</value>
+  </data>
+  <data name="Refusal.Other" xml:space="preserve">
+    <value>Das hat nicht geklappt.</value>
+  </data>
+  <data name="Problem.NothingFound" xml:space="preserve">
+    <value>Nichts gefunden.</value>
+  </data>
+  <data name="Problem.Unavailable" xml:space="preserve">
+    <value>{0}</value>
+  </data>
+  <data name="Problem.NotPlayable" xml:space="preserve">
+    <value>Das lässt sich nicht mehr abspielen.</value>
+  </data>
+  <data name="Problem.ToolTooOld" xml:space="preserve">
+    <value>yt-dlp ist zu alt für YouTube.</value>
+  </data>
+  <data name="Problem.ToolFailed" xml:space="preserve">
+    <value>yt-dlp oder ffmpeg hat nicht funktioniert.</value>
+  </data>
+  <data name="Problem.NoAudio" xml:space="preserve">
+    <value>Den Ton konnte ich nicht lesen.</value>
+  </data>
+  <data name="Problem.StreamBroke" xml:space="preserve">
+    <value>Der Stream ist abgebrochen.</value>
+  </data>
+  <data name="Problem.Unexpected" xml:space="preserve">
+    <value>Da ist was Unerwartetes schiefgelaufen.</value>
+  </data>
+</root>

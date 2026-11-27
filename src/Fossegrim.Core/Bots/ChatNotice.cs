@@ -1,4 +1,5 @@
 using Fossegrim.Core.Media;
+using Fossegrim.Core.Settings;
 
 namespace Fossegrim.Core.Bots;
 
@@ -20,13 +21,11 @@ public abstract record ChatNotice
 	/// <summary>A request was not done.</summary>
 	public sealed record Refused(Refusal Reason) : ChatNotice;
 
-	/// <summary>Nothing could be found for a link that was accepted at first.</summary>
-	/// <param name="Reason">What the media source said.</param>
-	public sealed record NotFound(string Link, string Reason) : ChatNotice;
+	/// <summary>Nothing could be found for a link or search that was accepted at first.</summary>
+	public sealed record NotFound(string Link, MediaFailure Failure) : ChatNotice;
 
 	/// <summary>A track was skipped because it could not be played.</summary>
-	/// <param name="Reason">What the media source or the playback said.</param>
-	public sealed record TrackFailed(TrackInfo Track, string Reason) : ChatNotice;
+	public sealed record TrackFailed(TrackInfo Track, MediaFailure Failure) : ChatNotice;
 
 	/// <summary>What plays now, or that nothing does.</summary>
 	public sealed record Current(PlayerView Player) : ChatNotice;
@@ -38,6 +37,9 @@ public abstract record ChatNotice
 
 	/// <summary>The chat commands.</summary>
 	public sealed record Help : ChatNotice;
+
+	/// <summary>How <c>!play</c> is used, for one that names nothing to play.</summary>
+	public sealed record PlayUsage : ChatNotice;
 
 	/// <summary>The player was paused as asked.</summary>
 	public sealed record Paused : ChatNotice;
@@ -60,7 +62,7 @@ public abstract record ChatNotice
 /// <summary>Port: the words of the chat notices.</summary>
 public interface IChatTexts
 {
-	string Format(ChatNotice notice);
+	string Format(ChatNotice notice, Language language);
 }
 
 /// <summary>Where the bot answers a request that came in by chat, now or later.</summary>

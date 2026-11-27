@@ -51,10 +51,14 @@ internal sealed partial class ChatCommands(BotService bots, ILogger<ChatCommands
 	}
 
 	/// <summary>The bot confirms the item itself once it is resolved.</summary>
-	private async Task<Reply?> Play(Command command, string query) =>
-		await bots.Enqueue(command.Bot, query, command.By, command.Origin) is Result<Guid>.Refused(var reason)
+	private async Task<Reply?> Play(Command command, string query)
+	{
+		if (query.Length == 0)
+			return new Reply(command.Origin.Private, new ChatNotice.PlayUsage());
+		return await bots.Enqueue(command.Bot, query, command.By, command.Origin) is Result<Guid>.Refused(var reason)
 			? command.Refused(reason)
 			: null;
+	}
 
 	/// <summary>Answers from what plays and what follows.</summary>
 	private Task<Reply?> Show(Command command, Func<PlaybackView, Reply> answer) =>
