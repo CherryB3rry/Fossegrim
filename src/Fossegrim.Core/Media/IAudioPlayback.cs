@@ -2,8 +2,8 @@ namespace Fossegrim.Core.Media;
 
 /// <summary>
 /// Port: the audio pipeline of one bot. It reads the current source on its own thread and sends what it reads;
-/// the bot only says which source plays. No member blocks its caller, except that replacing or stopping a source waits for
-/// a read of it that is under way; disposing the source ends such a read.
+/// the bot only says which source plays. No member blocks its caller: a source that is replaced or stopped is disposed in
+/// the background, which also ends a read of it that is under way.
 /// </summary>
 public interface IAudioPlayback
 {
@@ -13,7 +13,9 @@ public interface IAudioPlayback
 	/// <summary>Plays the source instead of the one before, which is disposed. The source belongs to the playback from now on.</summary>
 	void Play(IAudioSource source);
 
-	/// <summary>Disposes the current source, if there is one, and sends nothing more. The source is not read afterwards.</summary>
+	/// <summary>
+	/// Sends nothing more of the current source, if there is one, and disposes it. No read of it begins afterwards.
+	/// </summary>
 	void Stop();
 
 	/// <summary>How loud the sources play, from 0 to 100 as users choose it. Stays for every source.</summary>

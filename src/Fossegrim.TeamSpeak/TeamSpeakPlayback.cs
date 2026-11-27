@@ -33,6 +33,22 @@ internal sealed class TeamSpeakPlayback : IAudioPlayback
 
 	public event Action<PlaybackEvent>? Changed;
 
+	/// <summary>
+	/// Done once every source that was stopped or replaced is disposed and no read of it is under way. Stopping does not
+	/// wait for it.
+	/// </summary>
+	internal Task Released
+	{
+		get
+		{
+			lock (gate)
+				return released;
+		}
+	}
+
+	// Guarded by the gate.
+	private Task released = Task.CompletedTask;
+
 	/// <summary>Where the encoded audio goes; <c>null</c> while not connected, when it is dropped.</summary>
 	public Action<ReadOnlySpan<byte>, Codec>? Target
 	{
@@ -41,17 +57,15 @@ internal sealed class TeamSpeakPlayback : IAudioPlayback
 
 	public void Play(IAudioSource source)
 	{
-		Track? previous;
 		lock (gate)
 		{
-			previous = current;
+			Release(current);
 			current = new Track(source, change => Changed?.Invoke(change));
 			timer ??= new PreciseTimedPipe(encoder.SampleInfo, Id.Null) { ReadBufferSize = encoder.PacketSize, OutStream = volume };
 			timer.InStream = current;
 			timer.AudioTimer.Reset();
 			timer.Paused = false;
 		}
-		previous?.Stop();
 	}
 
 	/// <summary>Read by the timer for each frame.</summary>
@@ -65,22 +79,23 @@ internal sealed class TeamSpeakPlayback : IAudioPlayback
 		set
 		{
 			lock (gate)
+			{
+				current?.Paused = value;
 				timer?.Paused = value;
+			}
 		}
 	}
 
 	public void Stop()
 	{
-		Track? stopped;
 		PreciseTimedPipe? stoppedTimer;
 		lock (gate)
 		{
-			stopped = current;
+			Release(current);
 			stoppedTimer = timer;
 			current = null;
 			timer = null;
 		}
-		stopped?.Stop();
 		if (stoppedTimer is not null)
 		{
 			stoppedTimer.Paused = true;
@@ -89,19 +104,27 @@ internal sealed class TeamSpeakPlayback : IAudioPlayback
 		}
 	}
 
-	/// <summary>One source as the timer reads it. Read on the thread of the timer only.</summary>
+	/// <summary>Stops the track at once; it is released in the background.</summary>
+	private void Release(Track? track)
+	{
+		if (track is null)
+			return;
+		var before = released;
+		var after = track.Stop();
+		released = Task.WhenAll(before, after);
+	}
+
 	/// <summary>
-	/// One source as the timer reads it. Read on the thread of the timer only. Once stopped, it is never read again and
-	/// reports nothing more.
+	/// One source as the timer reads it. Read on the thread of the timer only. Once stopped, no read of it begins and it
+	/// reports nothing more; it is disposed in the background, which also ends a read under way.
 	/// </summary>
 	private sealed class Track(IAudioSource source, Action<PlaybackEvent> changed) : IAudioPassiveProducer
 	{
-		/// <summary>How long stopping waits for a read that does not end when its source is disposed.</summary>
-		private static readonly TimeSpan ReadEndTimeout = TimeSpan.FromSeconds(1);
-
-		// Guards stopped and reading; waited on for the end of a read.
-		private readonly object gate = new();
+		// Guards stopped, paused and reading.
+		private readonly Lock gate = new();
+		private readonly TaskCompletionSource readsEnded = new(TaskCreationOptions.RunContinuationsAsynchronously);
 		private bool stopped;
+		private bool paused;
 		private bool reading;
 
 		// Used on the thread of the timer only.
@@ -109,12 +132,22 @@ internal sealed class TeamSpeakPlayback : IAudioPlayback
 		private bool ended;
 		private long sent;
 
+		/// <summary>No read begins while paused; the one under way may still end with audio.</summary>
+		public bool Paused
+		{
+			set
+			{
+				lock (gate)
+					paused = value;
+			}
+		}
+
 		public int Read(Span<byte> data, out Meta? meta)
 		{
 			meta = null;
 			lock (gate)
 			{
-				if (stopped || ended)
+				if (stopped || paused || ended)
 					return 0;
 				reading = true;
 			}
@@ -127,7 +160,8 @@ internal sealed class TeamSpeakPlayback : IAudioPlayback
 				lock (gate)
 				{
 					reading = false;
-					Monitor.PulseAll(gate);
+					if (stopped)
+						readsEnded.TrySetResult();
 				}
 			}
 		}
@@ -165,20 +199,22 @@ internal sealed class TeamSpeakPlayback : IAudioPlayback
 		}
 
 		/// <summary>
-		/// Disposes the source, which ends a read that waits for it, such as one of a stalled ffmpeg, and waits for that read
-		/// to end; usually it has already.
+		/// Lets no read begin and returns at once. In the background it disposes the source, which ends a read that waits
+		/// for it, such as one of a stalled ffmpeg; the task is done once that read has ended too.
 		/// </summary>
-		public void Stop()
+		public Task Stop()
 		{
 			lock (gate)
-				stopped = true;
-			source.Dispose();
-			lock (gate)
 			{
-				var deadline = Environment.TickCount64 + (long)ReadEndTimeout.TotalMilliseconds;
-				while (reading && Environment.TickCount64 < deadline)
-					Monitor.Wait(gate, TimeSpan.FromMilliseconds(Math.Max(1, deadline - Environment.TickCount64)));
+				stopped = true;
+				if (!reading)
+					readsEnded.TrySetResult();
 			}
+			return Task.Run(async () =>
+			{
+				source.Dispose();
+				await readsEnded.Task;
+			});
 		}
 
 		private void Report(PlaybackEvent change)
