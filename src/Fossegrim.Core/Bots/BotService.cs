@@ -61,6 +61,10 @@ public sealed class BotService(BotManager manager, IVoiceIdentities identities)
 	public Task<Result<PlayerView>> Stop(Guid id, Requester by) =>
 		Find(id, by, RequesterRole.DJ).Then(bot => bot.StopPlayer());
 
+	/// <param name="volume">From 0 to <see cref="PlayerView.MaxVolume"/>.</param>
+	public Task<Result<PlayerView>> SetVolume(Guid id, int volume, Requester by) =>
+		Find(id, by, RequesterRole.DJ).Then(bot => bot.SetVolume(volume));
+
 	/// <summary>Plays the next item, also when paused.</summary>
 	/// <param name="current">The item the requester saw playing; when another one plays by now, nothing is skipped.</param>
 	public Task<Result<PlayerView>> Skip(Guid id, Guid current, Requester by) =>

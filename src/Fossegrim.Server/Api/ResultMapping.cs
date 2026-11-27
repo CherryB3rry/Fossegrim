@@ -64,6 +64,8 @@ internal static class ResultMapping
 				"Nothing is playing."),
 			Refusal.QueueEmpty => (StatusCodes.Status409Conflict,
 				"The queue is empty."),
+			Refusal.InvalidVolume => (StatusCodes.Status400BadRequest,
+				$"The volume goes from 0 to {PlayerView.MaxVolume}."),
 			Refusal.NotCurrent => (StatusCodes.Status409Conflict,
 				"The item is no longer the current one. Nothing was done."),
 			_ => throw new ArgumentOutOfRangeException(nameof(reason), reason, null),

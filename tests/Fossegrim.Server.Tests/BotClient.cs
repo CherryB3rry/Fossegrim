@@ -38,6 +38,8 @@ internal sealed class BotClient(HttpClient client, Guid id, ObservedBotEvents? e
 
 	public Task<IReadOnlyList<QueueItem>> Queue() => client.Get<IReadOnlyList<QueueItem>>($"{Path}/queue");
 
+	public Task<HttpResponseMessage> Volume(object volume) => client.Put($"{Path}/player/volume", new { volume });
+
 	/// <summary>Play, pause, resume, skip or stop.</summary>
 	public Task<HttpResponseMessage> Player(string action, object? body = null) => client.Post($"{Path}/player/{action}", body);
 

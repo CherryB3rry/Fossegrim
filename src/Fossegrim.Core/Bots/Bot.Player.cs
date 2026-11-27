@@ -20,6 +20,9 @@ internal sealed partial class Bot
 
 	public async Task<Result<PlayerView>> StopPlayer() => (await Ask(new BotMessage.Stop())).Then(player => player);
 
+	public async Task<Result<PlayerView>> SetVolume(int volume) =>
+		(await Ask(new BotMessage.SetVolume(volume))).Then(player => player);
+
 	public async Task<Result<PlayerView>> Skip(Guid current) => (await Ask(new BotMessage.Skip(current))).Then(player => player);
 
 	/// <summary>Resumes what is paused, or starts the queue.</summary>
@@ -57,6 +60,15 @@ internal sealed partial class Bot
 		held = true;
 		if (state.Player.State != PlayerState.Idle)
 			GoIdle();
+		return state.Player;
+	}
+
+	private Result<PlayerView> HandleVolume(int volume)
+	{
+		if (volume is < 0 or > PlayerView.MaxVolume)
+			return Refusal.InvalidVolume;
+		Audio.Volume = volume;
+		Change(state with { Player = state.Player with { Volume = volume } });
 		return state.Player;
 	}
 
@@ -124,7 +136,7 @@ internal sealed partial class Bot
 		{
 			if (playing is not null)
 				StopAudio();
-			Change(state with { Queue = state.Queue.RemoveAt(0), Player = new PlayerView(PlayerState.Starting, next) });
+			Change(state with { Queue = state.Queue.RemoveAt(0), Player = state.Player with { State = PlayerState.Starting, Current = next } });
 			_ = OpenAsync(next);
 			return;
 		}
@@ -136,7 +148,7 @@ internal sealed partial class Bot
 	private void GoIdle()
 	{
 		StopAudio();
-		Change(state with { Player = PlayerView.Idle });
+		Change(state with { Player = state.Player.Idle });
 		Describe("");
 	}
 

@@ -29,6 +29,8 @@ public abstract record ChatNotice
 	/// <summary>The player was stopped as asked.</summary>
 	public sealed record Stopped : ChatNotice;
 
+	public sealed record VolumeSet(int Volume) : ChatNotice;
+
 	/// <summary>The item was skipped as asked.</summary>
 	public sealed record Skipped(QueueItem Item) : ChatNotice;
 }

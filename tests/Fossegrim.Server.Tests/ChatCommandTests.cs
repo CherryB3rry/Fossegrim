@@ -79,4 +79,34 @@ public sealed class ChatCommandTests : PlayerTest
 		Assert.Equal(new SentChat(Alice, "Stopped."), await connection.NextChat());
 		await bot.Plays(PlayerState.Idle);
 	}
+
+	[Fact]
+	public async Task VolumeIsConfirmedWhereItCameFrom()
+	{
+		var (server, bot) = await StartWithBot();
+		var connection = server.Voice.Connection;
+
+		connection.Say("!volume 40");
+
+		Assert.Equal(new SentChat(Channel, "Volume: 40."), await connection.NextChat());
+		Assert.Equal(40, (await bot.State()).Player.Volume);
+		Assert.Equal(40, connection.FakeAudio.Volume);
+	}
+
+	[Theory]
+	[InlineData("!volume")]
+	[InlineData("!volume loud")]
+	[InlineData("!volume 101")]
+	[InlineData("!volume -5")]
+	[InlineData("!volume 4.5")]
+	public async Task VolumeOutsideOfZeroTo100IsAnsweredPrivately(string message)
+	{
+		var (server, bot) = await StartWithBot();
+		var connection = server.Voice.Connection;
+
+		connection.Say(message);
+
+		Assert.Equal(new SentChat(Alice, "The volume goes from 0 to 100."), await connection.NextChat());
+		Assert.Equal(50, (await bot.State()).Player.Volume);
+	}
 }

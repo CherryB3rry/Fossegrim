@@ -1,3 +1,4 @@
+using System.Globalization;
 using Fossegrim.Core;
 using Fossegrim.Core.Bots;
 
@@ -32,6 +33,7 @@ internal sealed partial class ChatCommands(BotService bots, ILogger<ChatCommands
 			"pause" => Done(command, bots.Pause(bot, command.By), new ChatNotice.Paused()),
 			"resume" => Done(command, bots.Play(bot, command.By), new ChatNotice.Resumed()),
 			"skip" => Skip(command),
+			"volume" => Volume(command, argument),
 			"stop" => Done(command, bots.Stop(bot, command.By), new ChatNotice.Stopped()),
 			_ => null,
 		};
@@ -44,6 +46,11 @@ internal sealed partial class ChatCommands(BotService bots, ILogger<ChatCommands
 		await bots.Enqueue(command.Bot, query, command.By, command.Origin) is Result<Guid>.Refused(var reason)
 			? command.Refused(reason)
 			: null;
+
+	private Task<Reply?> Volume(Command command, string argument) =>
+		int.TryParse(argument, NumberStyles.None, CultureInfo.InvariantCulture, out var volume)
+			? Done(command, bots.SetVolume(command.Bot, volume, command.By), new ChatNotice.VolumeSet(volume))
+			: Task.FromResult<Reply?>(command.Refused(Refusal.InvalidVolume));
 
 	/// <summary>Skips what plays as the message arrives, so that two skips at once skip one track.</summary>
 	private Task<Reply?> Skip(Command command) => bots.Playback(command.Bot, command.By) switch

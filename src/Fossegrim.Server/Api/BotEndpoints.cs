@@ -49,6 +49,9 @@ internal static class BotEndpoints
 		player.MapPost("/stop", async (Guid id, BotService service, ClaimsPrincipal user) =>
 			(await service.Stop(id, user.ToRequester())).ToHttp(Player));
 
+		player.MapPut("/volume", async (Guid id, VolumeRequest request, BotService service, ClaimsPrincipal user) =>
+			(await service.SetVolume(id, request.Volume, user.ToRequester())).ToHttp(Player));
+
 		player.MapPost("/skip", async (Guid id, SkipRequest request, BotService service, ClaimsPrincipal user) =>
 			(await service.Skip(id, request.CurrentItemId, user.ToRequester())).ToHttp(Player));
 

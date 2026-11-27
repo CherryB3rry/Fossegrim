@@ -15,6 +15,9 @@ public interface IAudioPlayback
 	/// <summary>Disposes the current source, if there is one, and sends nothing more.</summary>
 	void Stop();
 
+	/// <summary>How loud the sources play, from 0 to 100 as users choose it. Stays for every source.</summary>
+	int Volume { set; }
+
 	/// <summary>Whether the current source waits where it is instead of being sent. Each source starts unpaused.</summary>
 	bool Paused { set; }
 }

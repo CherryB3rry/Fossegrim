@@ -105,7 +105,7 @@ public sealed class PlayerControlTests : PlayerTest
 
 		using var response = await bot.Player("stop");
 
-		Assert.Equal(new NowPlaying(PlayerState.Idle, null), await response.Read<NowPlaying>());
+		Assert.Equal(new NowPlaying(PlayerState.Idle, null, 50), await response.Read<NowPlaying>());
 		Assert.True(source.IsDisposed);
 		Assert.Null(connection.FakeAudio.Current);
 		Assert.Equal("", await connection.NextDescription());
@@ -141,5 +141,46 @@ public sealed class PlayerControlTests : PlayerTest
 		using var response = await bot.Player("play");
 
 		Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+	}
+
+	[Fact]
+	public async Task VolumeIsHalfUntilSomeoneChangesIt()
+	{
+		var (server, bot) = await StartWithBot();
+
+		var state = await bot.Has(state => state.Player.Volume == 50, "at half volume");
+
+		Assert.Equal(50, server.Voice.Connection.FakeAudio.Volume);
+		Assert.Equal(PlayerState.Idle, state.Player.State);
+	}
+
+	[Fact]
+	public async Task VolumeChangesWhatPlays()
+	{
+		var (server, bot) = await StartWithBot();
+		await Playing(server, bot);
+
+		using var response = await bot.Volume(30);
+
+		var player = await response.Read<NowPlaying>();
+		Assert.Equal(30, player.Volume);
+		Assert.Equal(PlayerState.Playing, player.State);
+		Assert.Equal(30, server.Voice.Connection.FakeAudio.Volume);
+		Assert.Equal(30, (await bot.State()).Player.Volume);
+	}
+
+	[Theory]
+	[InlineData(-1)]
+	[InlineData(101)]
+	[InlineData("loud")]
+	[InlineData(null)]
+	public async Task VolumeOutsideOfZeroTo100IsRefused(object? volume)
+	{
+		var (server, bot) = await StartWithBot();
+
+		using var response = await bot.Volume(volume!);
+
+		Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+		Assert.Equal(50, (await bot.State()).Player.Volume);
 	}
 }

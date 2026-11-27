@@ -162,10 +162,10 @@ public sealed class PlaybackTests : BotTest
 		Assert.Equal("Me at the zoo", await connection.NextDescription());
 		var playing = await bot.Plays(PlayerState.Playing);
 		var current = new QueueItem(itemId, Zoo, "Me at the zoo", ZooLength, "Test PC", QueueItemState.Ready);
-		Assert.Equal(new NowPlaying(PlayerState.Playing, current), playing.Player);
+		Assert.Equal(new NowPlaying(PlayerState.Playing, current, 50), playing.Player);
 		Assert.Empty(playing.Queue);
-		Assert.Equal(new NowPlaying(PlayerState.Starting, current), (await events.NextOf<NowPlayingChanged>()).Player);
-		Assert.Equal(new NowPlaying(PlayerState.Playing, current), (await events.NextOf<NowPlayingChanged>()).Player);
+		Assert.Equal(new NowPlaying(PlayerState.Starting, current, 50), (await events.NextOf<NowPlayingChanged>()).Player);
+		Assert.Equal(new NowPlaying(PlayerState.Playing, current, 50), (await events.NextOf<NowPlayingChanged>()).Player);
 	}
 
 	[Fact]

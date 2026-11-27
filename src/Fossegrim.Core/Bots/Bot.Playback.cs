@@ -32,6 +32,7 @@ internal sealed partial class Bot
 	/// <summary>Called by the loop when it starts, also after a crash.</summary>
 	private void StartPlayback()
 	{
+		Audio.Volume = state.Player.Volume;
 		if (!resolvingStoredItems)
 		{
 			resolvingStoredItems = true;
@@ -42,7 +43,7 @@ internal sealed partial class Bot
 		if (state.Player.Current is { } current)
 		{
 			StopAudio();
-			Change(state with { Queue = state.Queue.Insert(0, current), Player = PlayerView.Idle });
+			Change(state with { Queue = state.Queue.Insert(0, current), Player = state.Player.Idle });
 		}
 	}
 

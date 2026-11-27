@@ -78,7 +78,7 @@ internal sealed partial class Bot
 		configuring = Task.FromResult(configuration);
 		(shouldConnect, lastChannel) = storedRuntime = runtime;
 		state = new BotState(id, 1, configuration.Settings.Nickname, new BotConnection(ConnectionState.Stopped),
-			PlayerView.Idle, [.. queue]);
+			new PlayerView(PlayerState.Idle, null, PlayerView.DefaultVolume), [.. queue]);
 		storedQueue = (null, state.Queue);
 		voice.ConnectionChanged += OnConnectionChanged;
 		voice.MessageReceived += message => chatReceived(id, message);
@@ -252,6 +252,10 @@ internal sealed partial class Bot
 
 		case BotMessage.Stop stop:
 			stop.Reply.SetResult(HandleStop());
+			break;
+
+		case BotMessage.SetVolume(var volume) command:
+			command.Reply.SetResult(HandleVolume(volume));
 			break;
 
 		case BotMessage.Skip skip:

@@ -64,6 +64,9 @@ public enum Refusal
 	/// <summary>There is nothing to play.</summary>
 	QueueEmpty,
 
+	/// <summary>The volume goes from 0 to <see cref="Bots.PlayerView.MaxVolume"/>.</summary>
+	InvalidVolume,
+
 	/// <summary>The item the requester saw playing is no longer the current one.</summary>
 	NotCurrent,
 }

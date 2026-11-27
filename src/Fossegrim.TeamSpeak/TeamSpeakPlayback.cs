@@ -7,7 +7,7 @@ namespace Fossegrim.TeamSpeak;
 
 /// <summary>
 /// The audio pipeline of one bot, built from TSLib's pipes: a timer on its own thread reads 20 ms of PCM from the current
-/// source, encodes it with Opus and hands it to the connection, whichever one is open.
+/// source, makes it as loud as the volume says, encodes it with Opus and hands it to the connection, whichever one is open.
 /// </summary>
 internal sealed class TeamSpeakPlayback : IAudioPlayback
 {
@@ -15,13 +15,18 @@ internal sealed class TeamSpeakPlayback : IAudioPlayback
 
 	private readonly Lock gate = new();
 	private readonly EncoderPipe encoder = new(Codec.OpusMusic) { Bitrate = Bitrate };
+	private readonly VolumePipe volume = new();
 	private readonly VoiceSink sink = new();
 
 	// Both guarded by the gate. The timer runs only while there is something to play.
 	private Track? current;
 	private PreciseTimedPipe? timer;
 
-	public TeamSpeakPlayback() => encoder.OutStream = sink;
+	public TeamSpeakPlayback()
+	{
+		volume.OutStream = encoder;
+		encoder.OutStream = sink;
+	}
 
 	public event Action<PlaybackEvent>? Changed;
 
@@ -38,12 +43,18 @@ internal sealed class TeamSpeakPlayback : IAudioPlayback
 		{
 			previous = current;
 			current = new Track(source, change => Changed?.Invoke(change));
-			timer ??= new PreciseTimedPipe(encoder.SampleInfo, Id.Null) { ReadBufferSize = encoder.PacketSize, OutStream = encoder };
+			timer ??= new PreciseTimedPipe(encoder.SampleInfo, Id.Null) { ReadBufferSize = encoder.PacketSize, OutStream = volume };
 			timer.InStream = current;
 			timer.AudioTimer.Reset();
 			timer.Paused = false;
 		}
 		previous?.Stop();
+	}
+
+	/// <summary>Read by the timer for each frame.</summary>
+	public int Volume
+	{
+		set => volume.Volume = Loudness.FactorOf(value);
 	}
 
 	public bool Paused

@@ -37,9 +37,14 @@ public enum QueueItemState
 /// </param>
 public sealed record SkipRequest([property: JsonRequired] Guid CurrentItemId);
 
+/// <summary>Body of <c>PUT /api/v1/bots/{id}/player/volume</c>.</summary>
+/// <param name="Volume">From 0 to 100.</param>
+public sealed record VolumeRequest([property: JsonRequired] int Volume);
+
 /// <summary>What the player of a bot is doing.</summary>
 /// <param name="Current">The item that plays or is about to; <c>null</c> when idle.</param>
-public sealed record NowPlaying(PlayerState State, QueueItem? Current);
+/// <param name="Volume">From 0 to 100; 50 until someone changes it.</param>
+public sealed record NowPlaying(PlayerState State, QueueItem? Current, int Volume);
 
 [JsonConverter(typeof(JsonStringEnumConverter<PlayerState>))]
 public enum PlayerState

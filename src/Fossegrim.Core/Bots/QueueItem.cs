@@ -17,9 +17,14 @@ public sealed record RequestedBy(string Id, string Name);
 
 /// <summary>What the player is doing.</summary>
 /// <param name="Current">The item that plays or is about to; <c>null</c> when idle.</param>
-public sealed record PlayerView(PlayerState State, QueueItem? Current)
+/// <param name="Volume">From 0 to <see cref="MaxVolume"/>, as users choose it; the playback decides how loud that is.</param>
+public sealed record PlayerView(PlayerState State, QueueItem? Current, int Volume)
 {
-	public static PlayerView Idle { get; } = new(PlayerState.Idle, null);
+	public const int MaxVolume = 100;
+	public const int DefaultVolume = 50;
+
+	/// <summary>Nothing plays; the volume stays.</summary>
+	public PlayerView Idle => this with { State = PlayerState.Idle, Current = null };
 }
 
 /// <summary>What plays and what follows, as anyone who listens may know it.</summary>

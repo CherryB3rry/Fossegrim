@@ -92,6 +92,41 @@ public sealed class TeamSpeakAudioTests : IAsyncDisposable
 		Assert.Equal(new PlaybackEvent.Ended(source, TrackEndReason.Finished), await NextChange());
 	}
 
+	[Fact]
+	public async Task PausedSourceIsNotReadUntilItGoesOn()
+	{
+		await Connect();
+		var source = new PcmSource(frames: 1000);
+		connection.Audio.Play(source);
+		Assert.Equal(new PlaybackEvent.Started(source), await NextChange());
+
+		connection.Audio.Paused = true;
+
+		// The frame that was being read when it paused may still be sent.
+		await Task.Delay(50, TestContext.Current.CancellationToken);
+		var reads = source.Reads;
+		await Task.Delay(100, TestContext.Current.CancellationToken);
+		Assert.Equal(reads, source.Reads);
+		Assert.False(source.IsDisposed);
+
+		connection.Audio.Paused = false;
+
+		await Until(() => source.Reads > reads);
+	}
+
+	[Fact]
+	public async Task NextSourceStartsUnpaused()
+	{
+		await Connect();
+		connection.Audio.Play(new PcmSource(frames: 1000));
+		connection.Audio.Paused = true;
+		var next = new PcmSource(frames: 2);
+
+		connection.Audio.Play(next);
+
+		Assert.Equal(new PlaybackEvent.Started(next), await NextChangeAbout(next));
+	}
+
 	private async Task Connect()
 	{
 		using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
@@ -101,6 +136,14 @@ public sealed class TeamSpeakAudioTests : IAsyncDisposable
 
 	private async Task<PlaybackEvent> NextChange() =>
 		await changes.Reader.ReadAsync(TestContext.Current.CancellationToken).AsTask().WaitAsync(TimeSpan.FromSeconds(10));
+
+	/// <summary>The next change about this source; changes of others are skipped.</summary>
+	private async Task<PlaybackEvent> NextChangeAbout(IAudioSource source)
+	{
+		while (true)
+			if (await NextChange() is var change && change.Source == source)
+				return change;
+	}
 
 	private static async Task Until(Func<bool> condition)
 	{
