@@ -26,8 +26,30 @@ public sealed class TeamSpeakChatTests : IAsyncDisposable
 		server.Send(TextMessage(2, "!play https://youtu.be/x", 5, "Alice", "alice="));
 		server.Send(TextMessage(1, "hello bot", 6, "Bob", "bob="));
 
-		Assert.Equal(new ChatMessage(new ChatSender("5", "alice=", "Alice"), false, "!play https://youtu.be/x"), await NextMessage());
+		Assert.Equal(
+			new ChatMessage(new ChatSender("5", "alice=", "Alice") { InChannelOfBot = true }, false, "!play https://youtu.be/x"),
+			await NextMessage());
+		// The server did not tell where Bob is.
 		Assert.Equal(new ChatMessage(new ChatSender("6", "bob=", "Bob"), true, "hello bot"), await NextMessage());
+	}
+
+	[Fact]
+	public async Task SendersComeWithTheirServerGroupsAndWhetherTheyAreInTheChannelOfTheBot()
+	{
+		server.Channels = [new(1, 0, "Default Channel", IsDefault: true), new(2, 0, "Elsewhere")];
+		await Connect();
+		server.Send(EnterView(5, "Alice", "alice=", channel: 1, "6,8"));
+		server.Send(EnterView(6, "Bob", "bob=", channel: 2, "8"));
+
+		server.Send(TextMessage(1, "!pause", 5, "Alice", "alice="));
+		server.Send(TextMessage(1, "!skip", 6, "Bob", "bob="));
+
+		var alice = (await NextMessage()).Sender;
+		Assert.Equal(["6", "8"], alice.ServerGroups.Order());
+		Assert.True(alice.InChannelOfBot);
+		var bob = (await NextMessage()).Sender;
+		Assert.Equal(["8"], bob.ServerGroups);
+		Assert.False(bob.InChannelOfBot);
 	}
 
 	[Fact]
@@ -112,6 +134,16 @@ public sealed class TeamSpeakChatTests : IAsyncDisposable
 
 	private async Task<ChatMessage> NextMessage() =>
 		await messages.Reader.ReadAsync(TestContext.Current.CancellationToken).AsTask().WaitAsync(TimeSpan.FromSeconds(10));
+
+	private static string EnterView(ushort clientId, string nickname, string uniqueId, ulong channel, string serverGroups) =>
+		TsCommand.BuildToString("notifycliententerview",
+			new CommandParameter("reasonid", 0),
+			new CommandParameter("ctid", channel),
+			new CommandParameter("clid", clientId),
+			new CommandParameter("client_nickname", nickname),
+			new CommandParameter("client_unique_identifier", uniqueId),
+			new CommandParameter("client_type", 0),
+			new CommandParameter("client_servergroups", serverGroups));
 
 	private static string TextMessage(int targetMode, string text, ushort invokerId, string invokerName, string invokerUid) =>
 		TsCommand.BuildToString("notifytextmessage",

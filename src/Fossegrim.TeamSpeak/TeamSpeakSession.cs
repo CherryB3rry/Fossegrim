@@ -1,3 +1,4 @@
+using System.Globalization;
 using Fossegrim.Core.Bots;
 using TSLib;
 using TSLib.Full;
@@ -195,9 +196,20 @@ internal sealed class TeamSpeakSession
 		if (message.InvokerId == client.ClientId || message.InvokerUid is not { } uid
 			|| message.Target is not (TextMessageTargetMode.Private or TextMessageTargetMode.Channel))
 			return null;
+		// Only users who are in the channel of the bot can write into it.
+		var inChannel = message.Target == TextMessageTargetMode.Channel;
+		IReadOnlyList<string> groups = [];
+		if (client.Book.Clients.TryGetValue(message.InvokerId, out var sender))
+		{
+			inChannel |= client.Book.OwnClient is { } own && sender.Channel == own.Channel;
+			groups = [.. sender.ServerGroups.Select(group => group.Value.ToString(CultureInfo.InvariantCulture))];
+		}
 		return new ChatMessage(
-			new ChatSender(message.InvokerId.Value.ToString(System.Globalization.CultureInfo.InvariantCulture), uid.Value,
-				message.InvokerName),
+			new ChatSender(message.InvokerId.Value.ToString(CultureInfo.InvariantCulture), uid.Value, message.InvokerName)
+			{
+				ServerGroups = groups,
+				InChannelOfBot = inChannel,
+			},
 			message.Target == TextMessageTargetMode.Private,
 			ChatText.WithoutLinkMarkup(message.Message));
 	}
