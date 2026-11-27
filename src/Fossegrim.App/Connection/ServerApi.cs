@@ -55,6 +55,33 @@ internal sealed class ServerApi : IDisposable
 	public Task Volume(Guid bot, int volume, CancellationToken cancellationToken) =>
 		Send(HttpMethod.Put, $"api/v1/bots/{bot}/player/volume", new VolumeRequest(volume), cancellationToken);
 
+	public Task<BotState> Connect(Guid bot, CancellationToken cancellationToken) =>
+		Send<BotState>(HttpMethod.Post, $"api/v1/bots/{bot}/connect", null, cancellationToken);
+
+	public Task<BotState> Disconnect(Guid bot, CancellationToken cancellationToken) =>
+		Send<BotState>(HttpMethod.Post, $"api/v1/bots/{bot}/disconnect", null, cancellationToken);
+
+	/// <summary>Readable without a token.</summary>
+	public Task<StatusResponse> Status(CancellationToken cancellationToken) =>
+		Send<StatusResponse>(HttpMethod.Get, "api/v1/status", null, cancellationToken);
+
+	/// <summary>Has the server look for its tools now, and answers once it has.</summary>
+	public Task<ToolsStatus> CheckTools(CancellationToken cancellationToken) =>
+		Send<ToolsStatus>(HttpMethod.Post, "api/v1/server/tools/check", null, cancellationToken);
+
+	/// <summary>Creates a bot with a new identity.</summary>
+	public Task<BotState> CreateBot(BotSettingsRequest settings, CancellationToken cancellationToken) =>
+		Send<BotState>(HttpMethod.Post, "api/v1/bots", settings, cancellationToken);
+
+	public Task<BotSettings> Settings(Guid bot, CancellationToken cancellationToken) =>
+		Send<BotSettings>(HttpMethod.Get, $"api/v1/bots/{bot}/settings", null, cancellationToken);
+
+	public Task<BotSettings> ChangeSettings(Guid bot, BotSettingsRequest settings, CancellationToken cancellationToken) =>
+		Send<BotSettings>(HttpMethod.Put, $"api/v1/bots/{bot}/settings", settings, cancellationToken);
+
+	public Task ImportIdentity(Guid bot, ImportIdentityRequest identity, CancellationToken cancellationToken) =>
+		Send(HttpMethod.Put, $"api/v1/bots/{bot}/identity", identity, cancellationToken);
+
 	public void Dispose() => client.Dispose();
 
 	private Task Player(Guid bot, string action, object? body, CancellationToken cancellationToken) =>
@@ -71,6 +98,7 @@ internal sealed class ServerApi : IDisposable
 		using var response = await SendChecked(method, path, body, cancellationToken);
 	}
 
+	/// <returns>The answer, if it is no error.</returns>
 	private async Task<HttpResponseMessage> SendChecked(HttpMethod method, string path, object? body,
 		CancellationToken cancellationToken)
 	{

@@ -231,6 +231,37 @@ public sealed class ToolTests : BotTest
 		Assert.Equal(new ToolStatus(ToolState.TooOld, "2026.10.26"), (await server.Status()).Tools.YtDlp);
 	}
 
+	[Fact]
+	public async Task OwnerHasTheToolsCheckedAgainAfterInstallingOne()
+	{
+		var server = StartServer();
+		using var owner = await PairOwner(server);
+		await server.CheckedStatus();
+		server.Tools.Install("ffmpeg", Ffmpeg);
+
+		using var response = await owner.PostAsync("/api/v1/server/tools/check", null, TestContext.Current.CancellationToken);
+
+		Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+		var tools = JsonSerializer.Deserialize<ToolsStatus>(await response.Text(), JsonSerializerOptions.Web);
+		Assert.Equal(new ToolStatus(ToolState.Found, "9.1"), tools!.Ffmpeg);
+		Assert.Equal(new ToolStatus(ToolState.Found, "9.1"), (await server.Status()).Tools.Ffmpeg);
+	}
+
+	[Fact]
+	public async Task OperatorMayNotHaveTheToolsCheckedAgain()
+	{
+		var server = StartServer();
+		using var owner = await PairOwner(server);
+		using var operatorClient = await PairOperator(server);
+		await server.CheckedStatus();
+		server.Tools.Install("ffmpeg", Ffmpeg);
+
+		using var response = await operatorClient.PostAsync("/api/v1/server/tools/check", null, TestContext.Current.CancellationToken);
+
+		Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+		Assert.Equal(ToolState.Missing, (await server.Status()).Tools.Ffmpeg.State);
+	}
+
 	/// <summary>The fake copy prints the version that its file names, as the real program would.</summary>
 	private static ProcessResult AnswersWithItsVersion(ProcessRequest request) => File.Exists(request.FileName)
 		? new ProcessResult(0, File.ReadAllText(request.FileName).Split("echo ")[1], "")

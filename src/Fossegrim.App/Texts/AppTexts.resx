@@ -57,4 +57,57 @@
   <data name="PlaybackQueryPlaceholder" xml:space="preserve"><value>YouTube link or search term</value></data>
   <data name="PlaybackRemove" xml:space="preserve"><value>Remove</value></data>
   <data name="PlaybackResolving" xml:space="preserve"><value>looking it up…</value></data>
+  <data name="ConnectButton" xml:space="preserve"><value>Connect</value></data>
+  <data name="DisconnectButton" xml:space="preserve"><value>Disconnect</value></data>
+  <data name="ActionForbidden" xml:space="preserve"><value>The role of this device does not allow this.</value></data>
+  <data name="ActionRefused" xml:space="preserve"><value>The server refused: {0}</value></data>
+  <data name="ActionUnreachable" xml:space="preserve"><value>The server cannot be reached. Try again in a moment.</value></data>
+  <data name="ToolChecking" xml:space="preserve"><value>Checking…</value></data>
+  <data name="ToolFound" xml:space="preserve"><value>Found</value></data>
+  <data name="ToolFoundVersion" xml:space="preserve"><value>Found, version {0}</value></data>
+  <data name="ToolMissing" xml:space="preserve"><value>Missing</value></data>
+  <data name="ToolTooOld" xml:space="preserve"><value>Too old ({0})</value></data>
+  <data name="ToolFfmpegHint" xml:space="preserve"><value>Without ffmpeg the bot plays nothing. Install it on the machine the server runs on. Windows: winget install Gyan.FFmpeg · macOS: brew install ffmpeg · Debian/Ubuntu: sudo apt install ffmpeg · Fedora: sudo dnf install ffmpeg · Arch: sudo pacman -S ffmpeg. A server that runs as a service may need a restart to find it. Then check again.</value></data>
+  <data name="ToolYtDlpHint" xml:space="preserve"><value>The server downloads its own yt-dlp from GitHub and keeps it up to date. If it cannot, check that the server can reach github.com, or install yt-dlp yourself (Windows: winget install yt-dlp.yt-dlp · macOS: brew install yt-dlp · Linux: from your distribution or github.com/yt-dlp/yt-dlp) and let the server use it in the server settings. Then check again.</value></data>
+  <data name="ToolYtDlpTooOldHint" xml:space="preserve"><value>yt-dlp is too old for YouTube. The server's own copy is updated on its own; a yt-dlp you installed yourself needs an update by hand.</value></data>
+  <data name="ToolDenoHint" xml:space="preserve"><value>yt-dlp needs Deno for YouTube. Install it on the machine the server runs on. Windows: winget install DenoLand.Deno · macOS: brew install deno · Linux: from your distribution or deno.com. A server that runs as a service may need a restart to find it. Then check again.</value></data>
+  <data name="ToolDenoTooOldHint" xml:space="preserve"><value>This Deno is older than yt-dlp needs. Update it, then check again.</value></data>
+  <data name="SettingsInvalidAddress" xml:space="preserve"><value>Enter the address of the TeamSpeak server, without spaces, such as ts.example.net or ts.example.net:9987.</value></data>
+  <data name="SettingsInvalidNickname" xml:space="preserve"><value>The nickname must have {0} to {1} characters.</value></data>
+  <data name="SettingsIdentityEmpty" xml:space="preserve"><value>Paste the identity to import, or let the server create a new one.</value></data>
+  <data name="SettingsInvalidKeyOffset" xml:space="preserve"><value>The key offset is a whole number, as TS3AudioBot stores it next to the key.</value></data>
+  <data name="SecretSet" xml:space="preserve"><value>Set</value></data>
+  <data name="SecretNotSet" xml:space="preserve"><value>Not set</value></data>
+  <data name="NewBotButton" xml:space="preserve"><value>New bot</value></data>
+  <data name="SettingsButton" xml:space="preserve"><value>Settings</value></data>
+  <data name="SetupTitle" xml:space="preserve"><value>Set up a bot</value></data>
+  <data name="SetupToolsIntro" xml:space="preserve"><value>The server needs these programs to play music:</value></data>
+  <data name="SetupToolsMissingNote" xml:space="preserve"><value>You can go on now and install what is missing later.</value></data>
+  <data name="CheckAgainButton" xml:space="preserve"><value>Check again</value></data>
+  <data name="NextButton" xml:space="preserve"><value>Next</value></data>
+  <data name="BackButton" xml:space="preserve"><value>Back</value></data>
+  <data name="CancelButton" xml:space="preserve"><value>Cancel</value></data>
+  <data name="CreateButton" xml:space="preserve"><value>Create and connect</value></data>
+  <data name="SetupServerIntro" xml:space="preserve"><value>The TeamSpeak server the bot connects to:</value></data>
+  <data name="FieldServerAddress" xml:space="preserve"><value>Address of the TeamSpeak server, such as ts.example.net or ts.example.net:9987</value></data>
+  <data name="FieldServerPassword" xml:space="preserve"><value>Server password (optional)</value></data>
+  <data name="FieldNickname" xml:space="preserve"><value>Nickname of the bot</value></data>
+  <data name="FieldChannel" xml:space="preserve"><value>Channel (optional): a path such as Lobby/Music, or /5 for a channel ID. Empty for the default channel.</value></data>
+  <data name="FieldChannelPassword" xml:space="preserve"><value>Channel password (optional)</value></data>
+  <data name="SetupIdentityIntro" xml:space="preserve"><value>TeamSpeak recognizes the bot by its identity, for example for its server groups.</value></data>
+  <data name="IdentityNew" xml:space="preserve"><value>Create a new identity</value></data>
+  <data name="IdentityImport" xml:space="preserve"><value>Import an identity</value></data>
+  <data name="FieldIdentity" xml:space="preserve"><value>Identity as the TeamSpeak client exports it, or a key of TS3AudioBot</value></data>
+  <data name="FieldKeyOffset" xml:space="preserve"><value>Key offset (only for a key of TS3AudioBot)</value></data>
+  <data name="SettingsTitle" xml:space="preserve"><value>Bot settings</value></data>
+  <data name="SettingsTakeEffect" xml:space="preserve"><value>Changes take effect the next time the bot connects.</value></data>
+  <data name="SettingsServerPassword" xml:space="preserve"><value>Server password</value></data>
+  <data name="SettingsChannelPassword" xml:space="preserve"><value>Channel password</value></data>
+  <data name="SettingsIdentity" xml:space="preserve"><value>Identity</value></data>
+  <data name="FieldNewPassword" xml:space="preserve"><value>New password (empty keeps the current one)</value></data>
+  <data name="RemovePassword" xml:space="preserve"><value>Remove the password</value></data>
+  <data name="FieldNewIdentity" xml:space="preserve"><value>Import another identity (empty keeps the current one)</value></data>
+  <data name="SettingsAddressDropsPasswords" xml:space="preserve"><value>With a new address the server forgets the passwords. Enter them again to keep them.</value></data>
+  <data name="SaveButton" xml:space="preserve"><value>Save</value></data>
+  <data name="CloseButton" xml:space="preserve"><value>Close</value></data>
 </root>
