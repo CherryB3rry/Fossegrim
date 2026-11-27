@@ -25,6 +25,15 @@ public abstract class AppTest : IAsyncDisposable
 		return thing;
 	}
 
+	/// <summary>Pairs the app and closes it again, so that it loads the bots when it is started next.</summary>
+	private protected async Task PairAndClose(string link)
+	{
+		await using var app = await TestApp.Start(AppDirectory, KeyStore);
+		app.Read(() => app.Pairing.Link = link);
+		await app.Do(() => app.Pairing.PairWithLinkCommand.ExecuteAsync(null));
+		Assert.IsType<Bots.BotListViewModel>(app.Read(() => app.Main.Page));
+	}
+
 	/// <summary>The token of the only device the app paired.</summary>
 	private protected string Token => Assert.Single(KeyStore.Secrets).Value;
 

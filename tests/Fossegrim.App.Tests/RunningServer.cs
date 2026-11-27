@@ -28,14 +28,22 @@ internal sealed partial class RunningServer : IAsyncDisposable
 	private readonly WebApplication app;
 	private readonly StringWriter output;
 
-	private RunningServer(WebApplication app, StringWriter output, FakeVoice voice)
+	private RunningServer(WebApplication app, StringWriter output, FakeVoice voice, RequestLog requests)
 	{
 		this.app = app;
 		this.output = output;
 		Voice = voice;
+		this.requests = requests;
 	}
 
+	private readonly RequestLog requests;
+
 	public FakeVoice Voice { get; }
+
+	/// <summary>
+	/// The requests the server answered, as <c>GET /api/v1/bots by Test PC: 200</c>. Only while the server logs at Debug.
+	/// </summary>
+	public IReadOnlyList<string> Requests => requests.Entries;
 
 	/// <summary>Where the server can be reached: <c>https://127.0.0.1:port/</c>, or <c>http://</c> without network access.</summary>
 	public Uri Address => new(app.Urls.Single());
@@ -54,6 +62,7 @@ internal sealed partial class RunningServer : IAsyncDisposable
 	{
 		var output = new StringWriter();
 		var voice = new FakeVoice();
+		var requests = new RequestLog();
 		var app = ServerProgram.CreateApp(
 			[
 				$"--Fossegrim:DataDir={dataDirectory}",
@@ -69,12 +78,13 @@ internal sealed partial class RunningServer : IAsyncDisposable
 					new GitHubReleases(new Offline(), provider.GetRequiredService<TimeProvider>())));
 				// Nothing on the console of the test run.
 				services.RemoveAll<ILoggerProvider>();
+				services.AddSingleton<ILoggerProvider>(requests);
 				if (networkAccess)
 					services.Replace(ServiceDescriptor.Singleton<IConnectionListenerFactory>(new LoopbackTransport()));
 			});
 		ServerProgram.Prepare(app);
 		await app.StartAsync(TestContext.Current.CancellationToken);
-		return new RunningServer(app, output, voice);
+		return new RunningServer(app, output, voice, requests);
 	}
 
 	/// <summary>A client of the API with the token of a device.</summary>
@@ -107,6 +117,15 @@ internal sealed partial class RunningServer : IAsyncDisposable
 		Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
 	}
 
+	/// <summary>From now on the server logs every request.</summary>
+	public async Task LogRequests(string ownerToken)
+	{
+		using var client = ClientWith(ownerToken);
+		using var response = await client.PutAsJsonAsync("/api/v1/server/settings",
+			new { logging = new { level = "debug" } }, TestContext.Current.CancellationToken);
+		response.EnsureSuccessStatusCode();
+	}
+
 	public async Task<SetupState?> Setup()
 	{
 		using var client = ClientWith("none");
@@ -132,6 +151,28 @@ internal sealed partial class RunningServer : IAsyncDisposable
 
 		public ValueTask<IConnectionListener> BindAsync(EndPoint endpoint, CancellationToken cancellationToken = default) =>
 			sockets.BindAsync(new IPEndPoint(IPAddress.Loopback, 0), cancellationToken);
+	}
+
+	private sealed class RequestLog : ILoggerProvider
+	{
+		private readonly System.Collections.Concurrent.ConcurrentQueue<string> entries = new();
+
+		public IReadOnlyList<string> Entries => [.. entries];
+
+		public ILogger CreateLogger(string categoryName) =>
+			categoryName == "Fossegrim.Server.Logging.RequestLogging" ? new Logger(entries) : NullLogger.Instance;
+
+		public void Dispose() { }
+
+		private sealed class Logger(System.Collections.Concurrent.ConcurrentQueue<string> entries) : ILogger
+		{
+			public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+			public bool IsEnabled(LogLevel logLevel) => true;
+
+			public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+				Func<TState, Exception?, string> formatter) => entries.Enqueue(formatter(state, exception));
+		}
 	}
 
 	/// <summary>A machine without yt-dlp, ffmpeg and Deno.</summary>

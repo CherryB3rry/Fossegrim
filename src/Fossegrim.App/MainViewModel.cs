@@ -42,6 +42,12 @@ internal sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 			await page.DisposeAsync();
 	}
 
+	private async Task PairAgain(BotListViewModel bots)
+	{
+		await bots.DisposeAsync();
+		ShowPairing();
+	}
+
 	private void ShowPairing() => Page = new PairingViewModel(new Pairer(environment.DeviceName), Paired);
 
 	private async Task Paired(PairedServer server)
@@ -62,7 +68,8 @@ internal sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 
 	private void ShowBots(PairedServer server)
 	{
-		var bots = new BotListViewModel(server, environment);
+		BotListViewModel? bots = null;
+		bots = new BotListViewModel(server, environment, () => _ = PairAgain(bots!));
 		Page = bots;
 		bots.Start();
 	}
