@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Threading.Channels;
 using Fossegrim.Core.Media;
+using Fossegrim.Core.Settings;
 
 namespace Fossegrim.Core.Bots;
 
@@ -26,6 +27,7 @@ internal sealed partial class Bot
 	private readonly MediaSources media;
 	private readonly IAudioSourceFactory audioSources;
 	private readonly IChatTexts texts;
+	private readonly IServerSettingsStore settings;
 	private readonly TimeProvider time;
 	private readonly Channel<BotMessage> mailbox = Channel.CreateBounded<BotMessage>(
 		new BoundedChannelOptions(MailboxCapacity) { SingleReader = true });
@@ -74,7 +76,7 @@ internal sealed partial class Bot
 		this.configuration = configuration;
 		this.storage = storage;
 		this.voice = voice;
-		(events, errors, media, audioSources, texts, time) = dependencies;
+		(events, errors, media, audioSources, texts, settings, time) = dependencies;
 		configuring = Task.FromResult(configuration);
 		(shouldConnect, lastChannel) = storedRuntime = runtime;
 		state = new BotState(id, 1, configuration.Settings.Nickname, new BotConnection(ConnectionState.Stopped),
@@ -270,8 +272,8 @@ internal sealed partial class Bot
 			Tell(target, notice);
 			break;
 
-		case BotMessage.Resolved(var item, var tracks):
-			OnResolved(item, tracks);
+		case BotMessage.Resolved(var item, var tracks, var limit):
+			OnResolved(item, tracks, limit);
 			break;
 
 		case BotMessage.NotResolved(var item, var reason):

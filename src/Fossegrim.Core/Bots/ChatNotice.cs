@@ -10,6 +10,10 @@ public abstract record ChatNotice
 	/// <param name="Position">1 for the item that plays next.</param>
 	public sealed record Added(TrackInfo Track, int Position) : ChatNotice;
 
+	/// <summary>The tracks of a playlist were added.</summary>
+	/// <param name="Limit">How many tracks a playlist adds at most.</param>
+	public sealed record PlaylistAdded(int Count, int Limit) : ChatNotice;
+
 	/// <param name="RequestedBy">The name of whoever asked for it.</param>
 	public sealed record NowPlaying(TrackInfo Track, string RequestedBy) : ChatNotice;
 

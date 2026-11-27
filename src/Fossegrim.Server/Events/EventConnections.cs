@@ -60,7 +60,7 @@ internal sealed partial class EventConnections(
 			BotEvent.PositionChanged(var bot, var version, var item, var position) => Message(
 				new PlayerPositionChanged(bot, version, item, position), (client, message) => client.PlayerPositionChanged(message)),
 			BotEvent.TrackSkipped(var bot, var version, var item, var reason) => Message(
-				new Notification(bot, version, NotificationKind.TrackSkipped, item.ToContract(), reason),
+				new Notification(NotificationKind.TrackSkipped, $"Track skipped: {item.Track?.Title ?? item.Link}. {reason}", bot),
 				(client, message) => client.Notification(message)),
 			BotEvent.SettingsChanged(var bot, var version, var configuration) => Message(
 				new BotSettingsChanged(bot, version, configuration.ToContract()),
@@ -83,6 +83,14 @@ internal sealed partial class EventConnections(
 		// Devices belong to no bot, so every connection is told; the role decides when it is sent.
 		foreach (var connection in open.Values)
 			connection.Send(RequesterRole.Owner, send);
+	}
+
+	/// <summary>A notification of the whole server reaches every connection.</summary>
+	public void Notify(Notification notification)
+	{
+		Func<IEventClient, Task> send = client => client.Notification(notification);
+		foreach (var connection in open.Values)
+			connection.Send(RequesterRole.Operator, send);
 	}
 
 	public void Revoked(Guid deviceId)

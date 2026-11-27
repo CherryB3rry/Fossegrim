@@ -20,8 +20,11 @@ internal sealed class DataDirectory(ServerOptions options)
 
 	public string LogsDirectory { get; } = System.IO.Path.Combine(options.DataDirectory, "logs");
 
+	/// <summary>The server's own copy of yt-dlp.</summary>
+	public string ToolsDirectory { get; } = System.IO.Path.Combine(options.DataDirectory, "tools");
+
 	/// <summary>
-	/// Creates what is missing. Secrets, logs and database are made private on every start;
+	/// Creates what is missing. Secrets, logs, tools and database are made private on every start;
 	/// an existing data directory keeps its permissions, because others may share it on purpose.
 	/// </summary>
 	public void Create()
@@ -30,6 +33,7 @@ internal sealed class DataDirectory(ServerOptions options)
 			CreatePrivateDirectory(Path);
 		CreatePrivateDirectory(SecretsDirectory);
 		CreatePrivateDirectory(LogsDirectory);
+		CreatePrivateDirectory(ToolsDirectory);
 		CreatePrivateFile(DatabaseFile);
 	}
 

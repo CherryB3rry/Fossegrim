@@ -32,6 +32,12 @@ internal sealed partial class InMemoryServer(string dataDirectory, FakeTimeProvi
 	/// <summary>Where the bots find their tracks and audio.</summary>
 	public FakeMedia Media { get; } = new();
 
+	/// <summary>The programs of the machine and GitHub.</summary>
+	public FakeTools Tools { get; } = new();
+
+	/// <summary>Whether links are resolved by the real YouTube source, with yt-dlp from <see cref="Tools"/>.</summary>
+	public bool RealMedia { get; init; }
+
 	/// <summary>The events of the bots as the core publishes them.</summary>
 	public ObservedBotEvents BotEvents { get; } = new();
 
@@ -80,6 +86,20 @@ internal sealed partial class InMemoryServer(string dataDirectory, FakeTimeProvi
 		return pairing!;
 	}
 
+	/// <summary>The status once the first check of the tools has ended.</summary>
+	public async Task<StatusResponse> CheckedStatus()
+	{
+		using var patience = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+		patience.CancelAfter(TimeSpan.FromSeconds(10));
+		while (true)
+		{
+			var status = await Status();
+			if (status.Tools.YtDlp.State != ToolState.Checking)
+				return status;
+			await Task.Delay(10, patience.Token);
+		}
+	}
+
 	public async Task<StatusResponse> Status()
 	{
 		using var client = CreateClient();
@@ -119,10 +139,14 @@ internal sealed partial class InMemoryServer(string dataDirectory, FakeTimeProvi
 			services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock));
 			if (!RealVoice)
 				services.Replace(ServiceDescriptor.Singleton<IVoiceConnectionFactory>(Voice));
-			services.RemoveAll<IMediaSource>();
-			services.AddSingleton<IMediaSource>(Media);
-			services.RemoveAll<IAudioSourceFactory>();
-			services.AddSingleton<IAudioSourceFactory>(Media);
+			Tools.ReplaceIn(services, dataDirectory);
+			if (!RealMedia)
+			{
+				services.RemoveAll<IMediaSource>();
+				services.AddSingleton<IMediaSource>(Media);
+				services.RemoveAll<IAudioSourceFactory>();
+				services.AddSingleton<IAudioSourceFactory>(Media);
+			}
 			services.Replace(ServiceDescriptor.Singleton<IBotEventSink>(provider =>
 				BotEvents.Before(provider.GetRequiredService<EventConnections>())));
 			services.AddSingleton<ILoggerProvider>(Logs);

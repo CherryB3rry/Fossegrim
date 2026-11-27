@@ -60,7 +60,7 @@ internal sealed partial class Bot
 	private void Handle(BotMessage.Enqueue command)
 	{
 		var (query, by, origin) = command;
-		if (media.Find(query) is not Result<(IMediaSource, string Link)>.Ok((_, var link)))
+		if (media.Find(query) is not Result<SourceOfQuery>.Ok({ Query: var link }))
 		{
 			command.Reply.SetResult(Refusal.LinkNotAllowed);
 			return;
@@ -75,15 +75,23 @@ internal sealed partial class Bot
 		command.Reply.SetResult(item.Id);
 	}
 
-	private void OnResolved(Guid id, IReadOnlyList<TrackInfo> tracks)
+	/// <summary>One track takes the place of its item. The tracks of a playlist do so each with its own link.</summary>
+	private void OnResolved(Guid id, IReadOnlyList<TrackInfo> tracks, int limit)
 	{
 		var index = state.Queue.FindIndex(item => item.Id == id);
 		if (index < 0)
 			return;
-		var resolved = state.Queue[index] with { Track = tracks[0] };
-		Change(state with { Queue = state.Queue.SetItem(index, resolved) });
+		var requested = state.Queue[index];
+		var resolved = tracks.Count == 1
+			? [requested with { Track = tracks[0] }]
+			: tracks.Take(limit)
+				.Select((track, number) => requested with { Id = number == 0 ? id : Guid.NewGuid(), Link = track.Link, Track = track })
+				.ToList();
+		Change(state with { Queue = state.Queue.RemoveAt(index).InsertRange(index, resolved) });
 		if (origins.Remove(id, out var origin))
-			Tell(origin.Answer, new ChatNotice.Added(resolved.Track!, index + 1));
+			Tell(origin.Answer, resolved.Count == 1
+				? new ChatNotice.Added(resolved[0].Track!, index + 1)
+				: new ChatNotice.PlaylistAdded(resolved.Count, limit));
 		StartIfIdle();
 	}
 
@@ -106,10 +114,14 @@ internal sealed partial class Bot
 		BotMessage result;
 		try
 		{
-			if (media.Find(item.Link) is not Result<(IMediaSource Source, string)>.Ok((var source, _)))
+			if (media.Find(item.Link) is not Result<SourceOfQuery>.Ok((var source, var query, var isSearch)))
 				throw new MediaException("This link cannot be played any more.");
-			var tracks = await source.ResolveAsync(item.Link, 1, stopping.Token);
-			result = tracks.Count > 0 ? new BotMessage.Resolved(item.Id, tracks) : new BotMessage.NotResolved(item.Id, "Nothing was found.");
+			// Of a search, only the first result is used.
+			var limit = isSearch ? 1 : settings.Load().PlaylistLimit;
+			var tracks = await source.ResolveAsync(query, limit, stopping.Token);
+			result = tracks.Count > 0
+				? new BotMessage.Resolved(item.Id, tracks, limit)
+				: new BotMessage.NotResolved(item.Id, "Nothing was found.");
 		}
 		catch (OperationCanceledException) when (stopping.IsCancellationRequested)
 		{

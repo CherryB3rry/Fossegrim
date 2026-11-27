@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Fossegrim.Core.Media;
+using Fossegrim.Core.Settings;
 
 namespace Fossegrim.Core.Bots;
 
@@ -13,12 +14,13 @@ public sealed class BotManager(
 	MediaSources media,
 	IAudioSourceFactory audioSources,
 	IChatTexts texts,
+	IServerSettingsStore settings,
 	TimeProvider time)
 {
 	private const int CrashLimit = 5;
 	private static readonly TimeSpan CrashWindow = TimeSpan.FromMinutes(5);
 
-	private readonly BotDependencies dependencies = new(events, errors, media, audioSources, texts, time);
+	private readonly BotDependencies dependencies = new(events, errors, media, audioSources, texts, settings, time);
 
 	private ImmutableList<Bot> bots = [];
 	private ImmutableList<Task> loops = [];

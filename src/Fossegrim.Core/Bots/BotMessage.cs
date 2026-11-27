@@ -53,8 +53,9 @@ internal abstract record BotMessage
 	/// <summary>Write in chat, after what the bot is writing already.</summary>
 	public sealed record Answer(ChatTarget Target, ChatNotice Notice) : BotMessage;
 
-	/// <summary>The media source found what an item stands for.</summary>
-	public sealed record Resolved(Guid Item, IReadOnlyList<TrackInfo> Tracks) : BotMessage;
+	/// <summary>The media source found what an item stands for: one track, or the tracks of a playlist.</summary>
+	/// <param name="Limit">How many tracks the media source was allowed to find.</param>
+	public sealed record Resolved(Guid Item, IReadOnlyList<TrackInfo> Tracks, int Limit) : BotMessage;
 
 	/// <summary>The media source found nothing for an item.</summary>
 	public sealed record NotResolved(Guid Item, string Reason) : BotMessage;

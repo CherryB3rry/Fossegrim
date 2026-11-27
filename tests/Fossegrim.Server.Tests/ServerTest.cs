@@ -14,9 +14,12 @@ public abstract class ServerTest : IDisposable
 
 	/// <param name="prepare">Sets up the fakes of the server before it starts.</param>
 	private protected InMemoryServer StartServer(string? listen = null, string? publicAddress = null, bool realVoice = false,
-		Action<InMemoryServer>? prepare = null)
+		Action<InMemoryServer>? prepare = null, bool realMedia = false)
 	{
-		var server = new InMemoryServer(DataDirectory, Clock) { Listen = listen, PublicAddress = publicAddress, RealVoice = realVoice };
+		var server = new InMemoryServer(DataDirectory, Clock)
+		{
+			Listen = listen, PublicAddress = publicAddress, RealVoice = realVoice, RealMedia = realMedia,
+		};
 		servers.Add(server);
 		prepare?.Invoke(server);
 		server.StartServer();

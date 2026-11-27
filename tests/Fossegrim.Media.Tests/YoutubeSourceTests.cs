@@ -7,6 +7,7 @@ namespace Fossegrim.Media.Tests;
 public sealed class YoutubeSourceTests
 {
 	private const string Zoo = "https://www.youtube.com/watch?v=jNQXAC9IVRw";
+	private const string Playlist = "https://www.youtube.com/playlist?list=PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI";
 
 	private readonly FakeProcessRunner runner = new();
 	private readonly YoutubeSource source;
@@ -61,15 +62,158 @@ public sealed class YoutubeSourceTests
 	}
 
 	[Theory]
-	[InlineData("-exec=rm -rf /")]
-	[InlineData("--exec rm")]
 	[InlineData("https://example.com/video")]
-	[InlineData("some search words")]
-	public async Task QueryThatIsNoLinkToYouTubeNeverReachesYtDlp(string query)
+	[InlineData("ftp://www.youtube.com/watch?v=jNQXAC9IVRw")]
+	[InlineData("https://www.youtube.com:8080/watch?v=jNQXAC9IVRw")]
+	[InlineData("https://exa mple.com/video")]
+	public async Task LinkToAnotherHostNeverReachesYtDlp(string query)
 	{
 		await Assert.ThrowsAsync<MediaException>(() => source.ResolveAsync(query, 1, TestContext.Current.CancellationToken));
 
 		Assert.Empty(runner.Runs);
+	}
+
+	[Fact]
+	public async Task SearchTermAsksYtDlpForTheFirstResultAfterTheOptions()
+	{
+		runner.AnswerWith("search.json");
+
+		await source.ResolveAsync("me at the zoo", 1, TestContext.Current.CancellationToken);
+
+		var (request, limits) = Assert.Single(runner.Runs);
+		Assert.Equal("/opt/yt-dlp", request.FileName);
+		Assert.Equal(
+			["--ignore-config", "--no-warnings", "--no-playlist", "--flat-playlist", "--dump-single-json", "--", "ytsearch1:me at the zoo"],
+			request.Arguments);
+		Assert.Equal(TimeSpan.FromSeconds(30), limits?.Timeout);
+	}
+
+	[Fact]
+	public async Task SearchResultIsReadFromTheRecordedOutput()
+	{
+		runner.AnswerWith("search.json");
+
+		var tracks = await source.ResolveAsync("me at the zoo", 1, TestContext.Current.CancellationToken);
+
+		Assert.Equal([new TrackInfo("youtube", Zoo, "Me at the zoo", TimeSpan.FromSeconds(19))], tracks);
+	}
+
+	[Theory]
+	[InlineData("--exec rm -rf /")]
+	[InlineData("-x")]
+	[InlineData("javascript:alert(1)")]
+	[InlineData("/etc/passwd")]
+	public async Task SearchTermThatLooksLikeAnOptionStaysPartOfTheSearch(string term)
+	{
+		runner.AnswerWith("search.json");
+
+		await source.ResolveAsync(term, 1, TestContext.Current.CancellationToken);
+
+		Assert.Equal(["--", $"ytsearch1:{term}"], runner.Request.Arguments.TakeLast(2));
+	}
+
+	[Fact]
+	public async Task SearchWithoutResultFindsNothing()
+	{
+		runner.AnswerWith("search-empty.json");
+
+		var tracks = await source.ResolveAsync("qzxjvkqwpz", 1, TestContext.Current.CancellationToken);
+
+		Assert.Empty(tracks);
+	}
+
+	[Theory]
+	[InlineData("")]
+	[InlineData("   ")]
+	public async Task EmptySearchTermNeverReachesYtDlp(string term)
+	{
+		await Assert.ThrowsAsync<MediaException>(() => source.ResolveAsync(term, 1, TestContext.Current.CancellationToken));
+
+		Assert.Empty(runner.Runs);
+	}
+
+	[Theory]
+	[InlineData(Playlist)]
+	[InlineData("https://music.youtube.com/playlist?list=OLAK5uy_example")]
+	[InlineData("https://www.youtube.com/@jawed")]
+	[InlineData("https://www.youtube.com/watch?list=PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI")]
+	public async Task LinkThatIsNoVideoIsListedAsAPlaylistUpToTheLimitWithin120Seconds(string link)
+	{
+		runner.AnswerWith("playlist.json");
+
+		await source.ResolveAsync(link, 5, TestContext.Current.CancellationToken);
+
+		var (request, limits) = Assert.Single(runner.Runs);
+		Assert.Equal(
+			["--ignore-config", "--no-warnings", "--no-playlist", "--flat-playlist", "--playlist-end", "5", "--dump-single-json", "--", link],
+			request.Arguments);
+		Assert.Equal(TimeSpan.FromSeconds(120), limits?.Timeout);
+	}
+
+	[Theory]
+	[InlineData("https://www.youtube.com/watch?v=fOT0BUpITw8&list=PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI")]
+	[InlineData("https://youtu.be/fOT0BUpITw8?list=PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI")]
+	[InlineData("https://www.youtube.com/shorts/fOT0BUpITw8")]
+	public async Task LinkToAVideoInAPlaylistIsOneTrack(string link)
+	{
+		runner.AnswerWith("track.json");
+
+		await source.ResolveAsync(link, 100, TestContext.Current.CancellationToken);
+
+		Assert.Equal(["--ignore-config", "--no-warnings", "--no-playlist", "--dump-single-json", "--", link], runner.Request.Arguments);
+	}
+
+	[Fact]
+	public async Task PlaylistIsReadFromTheRecordedOutput()
+	{
+		runner.AnswerWith("playlist.json");
+
+		var tracks = await source.ResolveAsync(Playlist, 100, TestContext.Current.CancellationToken);
+
+		Assert.Equal(5, tracks.Count);
+		Assert.Equal(
+			new TrackInfo("youtube", "https://www.youtube.com/watch?v=fOT0BUpITw8", "BELLAKEO (Video Oficial) - Peso Pluma, Anitta",
+				TimeSpan.FromSeconds(235)),
+			tracks[0]);
+		Assert.Equal(new TrackInfo("youtube", "https://www.youtube.com/watch?v=s6cdjJvGM2o", "La Diabla", TimeSpan.FromSeconds(173)), tracks[4]);
+	}
+
+	[Fact]
+	public async Task PlaylistNeverGivesMoreThanTheLimit()
+	{
+		runner.AnswerWith("playlist.json");
+
+		var tracks = await source.ResolveAsync(Playlist, 2, TestContext.Current.CancellationToken);
+
+		Assert.Equal(["fOT0BUpITw8", "NFvDHYMzj9U"], tracks.Select(track => track.Link[^11..]));
+	}
+
+	[Fact]
+	public async Task EntriesThatAreNoVideosOfYouTubeAreLeftOut()
+	{
+		runner.AnswerWith("""
+			{"_type": "playlist", "entries": [
+				{"url": "https://www.youtube.com/watch?v=jNQXAC9IVRw", "title": "Me at the zoo", "duration": 19},
+				{"url": "https://example.com/watch?v=jNQXAC9IVRw", "title": "Elsewhere"},
+				{"url": "https://www.youtube.com/@jawed/shorts", "title": "jawed - Shorts"},
+				{"url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"},
+				null
+			]}
+			""");
+
+		var tracks = await source.ResolveAsync(Playlist, 100, TestContext.Current.CancellationToken);
+
+		Assert.Equal([new TrackInfo("youtube", Zoo, "Me at the zoo", TimeSpan.FromSeconds(19))], tracks);
+	}
+
+	[Fact]
+	public async Task MissingPlaylistIsAnError()
+	{
+		runner.AnswerWith("", exitCode: 1, recordedError: "playlist-missing.stderr.txt");
+
+		var error = await Assert.ThrowsAsync<MediaException>(() => source.ResolveAsync(Playlist, 100, TestContext.Current.CancellationToken));
+
+		Assert.StartsWith("Unable to download API page", error.Message);
 	}
 
 	[Fact]
@@ -91,6 +235,49 @@ public sealed class YoutubeSourceTests
 		var error = await Assert.ThrowsAsync<MediaException>(() => source.ResolveAsync(Zoo, 1, TestContext.Current.CancellationToken));
 
 		Assert.Equal("This video is unavailable", error.Message);
+	}
+
+	[Fact]
+	public async Task YtDlpIsGivenTheCheckedDenoAsItsJavaScriptRuntime()
+	{
+		runner.AnswerWith("track.json");
+		var withDeno = new YoutubeSource(runner, new MediaTools("/opt/yt-dlp", "/opt/ffmpeg", "/opt/deno/deno"));
+
+		await withDeno.ResolveAsync(Zoo, 1, TestContext.Current.CancellationToken);
+		await withDeno.GetStreamAsync(new TrackInfo("youtube", Zoo, "Me at the zoo", null), TestContext.Current.CancellationToken);
+
+		Assert.All(runner.Runs, run => Assert.Equal(["--js-runtimes", "deno:/opt/deno/deno"], run.Request.Arguments.Take(2)));
+	}
+
+	[Theory]
+	[InlineData("too-old.stderr.txt")]
+	[InlineData("unknown-js-runtimes-option.stderr.txt")]
+	public async Task ErrorThatMeansYtDlpIsTooOldIsReported(string recordedError)
+	{
+		var tools = new MediaTools("/opt/yt-dlp", "/opt/ffmpeg");
+		var reports = 0;
+		tools.YtDlpTooOld += () => reports++;
+		runner.AnswerWith("", exitCode: 1, recordedError: recordedError);
+
+		var error = await Assert.ThrowsAsync<MediaException>(() =>
+			new YoutubeSource(runner, tools).ResolveAsync(Zoo, 1, TestContext.Current.CancellationToken));
+
+		Assert.Equal("yt-dlp is too old for YouTube.", error.Message);
+		Assert.Equal(1, reports);
+	}
+
+	[Fact]
+	public async Task OtherErrorsAreNotTakenForAnOldYtDlp()
+	{
+		var tools = new MediaTools("/opt/yt-dlp", "/opt/ffmpeg");
+		var reports = 0;
+		tools.YtDlpTooOld += () => reports++;
+		runner.AnswerWith("", exitCode: 1, recordedError: "unavailable.stderr.txt");
+
+		await Assert.ThrowsAsync<MediaException>(() =>
+			new YoutubeSource(runner, tools).ResolveAsync(Zoo, 1, TestContext.Current.CancellationToken));
+
+		Assert.Equal(0, reports);
 	}
 
 	[Theory]

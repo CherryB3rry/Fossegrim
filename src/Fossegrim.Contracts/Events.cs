@@ -31,14 +31,14 @@ public interface IEventClient
 	/// <summary>At most about once per second while an item plays. The app moves its progress bar on in between.</summary>
 	Task PlayerPositionChanged(PlayerPositionChanged change);
 
-	/// <summary>A short message to show, such as that a track was skipped because it could not be played.</summary>
-	Task Notification(Notification notification);
-
 	/// <summary>Only for Owners.</summary>
 	Task SettingsChanged(BotSettingsChanged change);
 
 	/// <summary>Only for Owners, whether they have joined a bot or not.</summary>
 	Task DevicesChanged(DevicesChanged change);
+
+	/// <summary>A short message to show. Those of no bot reach every connection.</summary>
+	Task Notification(Notification notification);
 }
 
 /// <summary>The connection state of a bot.</summary>
@@ -54,19 +54,6 @@ public sealed record NowPlayingChanged(Guid BotId, long Version, NowPlaying Play
 /// <param name="ItemId">The current item.</param>
 public sealed record PlayerPositionChanged(Guid BotId, long Version, Guid ItemId, TimeSpan Position);
 
-/// <summary>Something happened to a bot that the app shows for a moment. Carries no state; the version is that of the bot.</summary>
-/// <param name="Item">The item it is about, if any.</param>
-/// <param name="Reason">Why, in English as the server or the media source said it.</param>
-public sealed record Notification(Guid BotId, long Version, NotificationKind Kind, QueueItem? Item, string Reason);
-
-[JsonConverter(typeof(JsonStringEnumConverter<NotificationKind>))]
-public enum NotificationKind
-{
-	/// <summary>The item could not be played and was skipped.</summary>
-	[JsonStringEnumMemberName("trackSkipped")]
-	TrackSkipped,
-}
-
 /// <summary>The settings of a bot as <c>GET /api/v1/bots/{id}/settings</c> shows them, without secrets.</summary>
 public sealed record BotSettingsChanged(Guid BotId, long Version, BotSettings Settings);
 
@@ -75,3 +62,20 @@ public sealed record BotSettingsChanged(Guid BotId, long Version, BotSettings Se
 /// a device that is only seen again sends nothing. The version is that of the device list, not of a bot.
 /// </summary>
 public sealed record DevicesChanged(long Version, IReadOnlyList<PairedDevice> Devices);
+
+/// <summary>Something the app shows for a moment. It is no state, so it has no version.</summary>
+/// <param name="Text">The message in English; an app in another language shows its own text for the kind.</param>
+/// <param name="BotId">The bot it is about; <c>null</c> for the whole server.</param>
+public sealed record Notification(NotificationKind Kind, string Text, Guid? BotId);
+
+[JsonConverter(typeof(JsonStringEnumConverter<NotificationKind>))]
+public enum NotificationKind
+{
+	/// <summary>yt-dlp failed in a way that means it is too old for YouTube. <c>GET /api/v1/status</c> shows it as well.</summary>
+	[JsonStringEnumMemberName("ytDlpTooOld")]
+	YtDlpTooOld,
+
+	/// <summary>A track of the bot could not be played and was skipped. Only connections that joined the bot get it.</summary>
+	[JsonStringEnumMemberName("trackSkipped")]
+	TrackSkipped,
+}

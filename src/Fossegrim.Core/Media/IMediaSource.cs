@@ -1,6 +1,9 @@
 namespace Fossegrim.Core.Media;
 
-/// <summary>Port: one place music comes from, such as YouTube. The core asks the first source that accepts a link.</summary>
+/// <summary>
+/// Port: one place music comes from, such as YouTube. The core asks the first source that accepts a link, and the
+/// first source of all for a search term.
+/// </summary>
 public interface IMediaSource
 {
 	/// <summary>Stays the same across versions, because stored tracks name their source by it.</summary>
@@ -9,7 +12,11 @@ public interface IMediaSource
 	/// <summary>Whether the link points to a host of this source. Every other link is refused.</summary>
 	bool Accepts(Uri link);
 
-	/// <summary>The tracks a query stands for, at most <paramref name="maxItems"/>. Takes its time.</summary>
+	/// <summary>
+	/// The tracks a query stands for, at most <paramref name="maxItems"/>: one for a link to a track, those of a playlist,
+	/// or the first results of a search term. Takes its time.
+	/// </summary>
+	/// <param name="query">A link the source accepts, or a search term (see <see cref="MediaSources.IsLink"/>).</param>
 	/// <exception cref="MediaException">Nothing could be found, or the source did not answer in time.</exception>
 	Task<IReadOnlyList<TrackInfo>> ResolveAsync(string query, int maxItems, CancellationToken cancellationToken);
 

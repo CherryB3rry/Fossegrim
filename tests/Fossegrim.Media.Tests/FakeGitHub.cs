@@ -1,0 +1,65 @@
+using System.Collections.Immutable;
+using System.Net;
+using System.Security.Cryptography;
+
+namespace Fossegrim.Media.Tests;
+
+/// <summary>
+/// Answers in place of GitHub with the recorded release of yt-dlp. Downloads nothing: the program files are a few bytes
+/// that the test gives, and the checksum file lists what the test says.
+/// </summary>
+internal sealed class FakeGitHub : HttpMessageHandler
+{
+	public const string RecordedVersion = "2026.11.23";
+	public const string LatestRelease = "https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest";
+
+	private ImmutableDictionary<string, Func<HttpResponseMessage>> answers = ImmutableDictionary<string, Func<HttpResponseMessage>>.Empty;
+	private ImmutableList<HttpRequestMessage> requests = [];
+
+	/// <summary>The recorded checksum file of the release 2026.11.23.</summary>
+	public static string RecordedChecksums => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Recorded", "yt-dlp-release", "SHA2-256SUMS"));
+
+	/// <summary>Every request, in order.</summary>
+	public IReadOnlyList<HttpRequestMessage> Requests => requests;
+
+	public IEnumerable<string> RequestedAddresses => requests.Select(request => request.RequestUri!.AbsoluteUri);
+
+	/// <summary>
+	/// Makes <paramref name="version"/> the latest release, as recorded for 2026.11.23. Its file for Linux on x64 has the
+	/// given content, and the checksum file lists the checksum of that content, unless <paramref name="checksums"/> is given.
+	/// </summary>
+	public void Release(string version, byte[] program, string? checksums = null)
+	{
+		var recorded = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Recorded", "yt-dlp-release", "latest.json"));
+		Answer(LatestRelease, () => Text(recorded.Replace(RecordedVersion, version)));
+		var download = $"https://github.com/yt-dlp/yt-dlp/releases/download/{version}/";
+		Answer(download + "SHA2-256SUMS", () => Text(checksums ?? ChecksumsWith("yt-dlp_linux", program)));
+		Answer(download + "yt-dlp_linux", () => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(program) });
+	}
+
+	/// <summary>The recorded checksum file, with the line of <paramref name="asset"/> changed to the checksum of <paramref name="content"/>.</summary>
+	public static string ChecksumsWith(string asset, byte[] content) =>
+		string.Join('\n', RecordedChecksums.Split('\n').Select(line =>
+			line.EndsWith("  " + asset, StringComparison.Ordinal)
+				? $"{Convert.ToHexStringLower(SHA256.HashData(content))}  {asset}"
+				: line));
+
+	public void Answer(string address, Func<HttpResponseMessage> answer) =>
+		ImmutableInterlocked.Update(ref answers, all => all.SetItem(address, answer));
+
+	/// <summary>From now on GitHub cannot be reached.</summary>
+	public void GoOffline() =>
+		ImmutableInterlocked.Update(ref answers, _ => ImmutableDictionary<string, Func<HttpResponseMessage>>.Empty);
+
+	public static HttpResponseMessage Text(string text) => new(HttpStatusCode.OK) { Content = new StringContent(text) };
+
+	protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+	{
+		ImmutableInterlocked.Update(ref requests, all => all.Add(request));
+		if (answers.Count == 0)
+			throw new HttpRequestException("Name or service not known (api.github.com:443)");
+		return Task.FromResult(answers.TryGetValue(request.RequestUri!.AbsoluteUri, out var answer)
+			? answer()
+			: new HttpResponseMessage(HttpStatusCode.NotFound));
+	}
+}

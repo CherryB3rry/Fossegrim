@@ -4,6 +4,7 @@ using Fossegrim.Core.Devices;
 using Fossegrim.Core.Media;
 using Fossegrim.Media;
 using Fossegrim.Media.Processes;
+using Fossegrim.Media.Tools;
 using Fossegrim.Core.Settings;
 using Fossegrim.Server.Api;
 using Fossegrim.Server.Authentication;
@@ -250,6 +251,12 @@ internal static partial class ServerProgram
 	{
 		services.AddSingleton<IProcessRunner, ProcessRunner>();
 		services.AddSingleton(new MediaTools());
+		services.AddSingleton<ISearchPath, SystemSearchPath>();
+		services.AddSingleton(provider => new GitHubReleases(new SocketsHttpHandler(), provider.GetRequiredService<TimeProvider>()));
+		services.AddSingleton(provider => ManagedYtDlp.OnThisMachine(provider.GetRequiredService<DataDirectory>().ToolsDirectory));
+		services.AddSingleton<ToolManager>();
+		services.AddSingleton<IMediaToolSwitch>(provider => provider.GetRequiredService<ToolManager>());
+		services.AddHostedService<ToolChecks>();
 		services.AddSingleton<IMediaSource, YoutubeSource>();
 		services.AddSingleton<IAudioSourceFactory, FfmpegAudioSourceFactory>();
 	}

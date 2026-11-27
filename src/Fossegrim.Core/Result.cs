@@ -72,4 +72,10 @@ public enum Refusal
 
 	/// <summary>The item the requester saw playing is no longer the current one.</summary>
 	NotCurrent,
+
+	/// <summary>A playlist must be allowed to add 1 to <see cref="Settings.ServerSettings.MaxPlaylistLimit"/> tracks.</summary>
+	InvalidPlaylistLimit,
+
+	/// <summary>The path of a tool must be complete, see <see cref="Settings.ToolSettings.IsValid"/>.</summary>
+	InvalidToolPath,
 }

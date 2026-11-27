@@ -12,7 +12,7 @@ internal sealed class ChatTexts : IChatTexts
 
 	private const string Help = """
 		Commands:
-		!play <link> – add a YouTube link to the queue
+		!play <link or search> – add a YouTube link, a playlist or the first search result
 		!queue – show the next items
 		!np – show what is playing
 		!skip – skip the current track
@@ -28,6 +28,7 @@ internal sealed class ChatTexts : IChatTexts
 		ChatNotice.Added(var track, var position) => track.Duration is { } duration
 			? $"Added: {track.Title} ({Format(duration)}), position {position}"
 			: $"Added: {track.Title}, position {position}",
+		ChatNotice.PlaylistAdded(var count, var limit) => $"{count} tracks added (max. {limit})",
 		ChatNotice.NowPlaying(var track, var requestedBy) => $"Now playing: {track.Title}, requested by {requestedBy}",
 		ChatNotice.Refused(var reason) => Format(reason),
 		ChatNotice.NotFound(var link, var reason) => $"Cannot play {link}: {reason}",
