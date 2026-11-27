@@ -252,6 +252,10 @@ public sealed class YoutubeSourceTests
 	[Theory]
 	[InlineData("too-old.stderr.txt")]
 	[InlineData("unknown-js-runtimes-option.stderr.txt")]
+	[InlineData("ERROR: [youtube] dQw4w9WgXcQ: nsig extraction failed: Some formats may be missing")]
+	[InlineData("ERROR: [youtube] dQw4w9WgXcQ: Signature extraction failed: Some formats may be missing")]
+	[InlineData("ERROR: Your yt-dlp version (2025.06.30) is older than 90 days!")]
+	[InlineData("ERROR: [jsc] Challenge solver lib script version 0.1.0 is not supported (source: python package, supported version: 0.3.1)")]
 	public async Task ErrorThatMeansYtDlpIsTooOldIsReported(string recordedError)
 	{
 		var tools = new MediaTools("/opt/yt-dlp", "/opt/ffmpeg");
@@ -266,13 +270,18 @@ public sealed class YoutubeSourceTests
 		Assert.Equal(1, reports);
 	}
 
-	[Fact]
-	public async Task OtherErrorsAreNotTakenForAnOldYtDlp()
+	[Theory]
+	[InlineData("unavailable.stderr.txt")]
+	// What yt-dlp adds to every error it did not expect, also to its own bugs.
+	[InlineData("ERROR: [youtube] dQw4w9WgXcQ: Unable to extract initial player response; please report this issue on  "
+		+ "https://github.com/yt-dlp/yt-dlp/issues?q= , filling out the appropriate issue template. "
+		+ "Confirm you are on the latest version using  yt-dlp -U")]
+	public async Task OtherErrorsAreNotTakenForAnOldYtDlp(string recordedError)
 	{
 		var tools = new MediaTools("/opt/yt-dlp", "/opt/ffmpeg");
 		var reports = 0;
 		tools.YtDlpTooOld += () => reports++;
-		runner.AnswerWith("", exitCode: 1, recordedError: "unavailable.stderr.txt");
+		runner.AnswerWith("", exitCode: 1, recordedError: recordedError);
 
 		await Assert.ThrowsAsync<MediaException>(() =>
 			new YoutubeSource(runner, tools).ResolveAsync(Zoo, 1, TestContext.Current.CancellationToken));
