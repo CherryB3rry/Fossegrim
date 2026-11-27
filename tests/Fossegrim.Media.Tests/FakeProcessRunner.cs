@@ -64,11 +64,11 @@ internal sealed class FakeProcessRunner : IProcessRunner
 	}
 }
 
-/// <summary>A program that writes what it is given and then ends, unless it is told to hang.</summary>
+/// <summary>A program that writes what it is given and then ends, unless it is told to hang after it.</summary>
 internal sealed class FakeRunningProcess(byte[] output, int exitCode = 0, string error = "", bool hangs = false) : IRunningProcess
 {
 	private readonly TaskCompletionSource<int> exited = new(TaskCreationOptions.RunContinuationsAsynchronously);
-	private readonly Stream stream = hangs ? new HangingStream() : new MemoryStream(output);
+	private readonly Stream stream = hangs ? new HangingStream(output) : new MemoryStream(output);
 
 	public Stream Output => stream;
 
@@ -78,6 +78,9 @@ internal sealed class FakeRunningProcess(byte[] output, int exitCode = 0, string
 
 	public bool IsKilled { get; private set; }
 
+	/// <summary>Completes once a read waits for more than the program wrote; only for one that hangs.</summary>
+	public Task Waits => ((HangingStream)stream).Waits.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
 	public void Dispose()
 	{
 		IsKilled = true;
@@ -85,10 +88,14 @@ internal sealed class FakeRunningProcess(byte[] output, int exitCode = 0, string
 		exited.TrySetResult(-1);
 	}
 
-	/// <summary>Never has anything to read until it is disposed.</summary>
-	private sealed class HangingStream : Stream
+	/// <summary>Has nothing more to read after what it was given, until it is disposed.</summary>
+	private sealed class HangingStream(byte[] output) : Stream
 	{
 		private readonly TaskCompletionSource closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+		private readonly TaskCompletionSource waits = new(TaskCreationOptions.RunContinuationsAsynchronously);
+		private int position;
+
+		public Task Waits => waits.Task;
 
 		public override bool CanRead => true;
 		public override bool CanSeek => false;
@@ -96,16 +103,32 @@ internal sealed class FakeRunningProcess(byte[] output, int exitCode = 0, string
 		public override long Length => throw new NotSupportedException();
 		public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
 
-		public override int Read(byte[] buffer, int offset, int count)
+		public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));
+
+		public override int Read(Span<byte> buffer)
 		{
+			if (Given(buffer) is > 0 and var given)
+				return given;
+			waits.TrySetResult();
 			closed.Task.Wait();
 			return 0;
 		}
 
 		public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
 		{
+			if (Given(buffer.Span) is > 0 and var given)
+				return given;
+			waits.TrySetResult();
 			await closed.Task.WaitAsync(cancellationToken);
 			return 0;
+		}
+
+		private int Given(Span<byte> buffer)
+		{
+			var count = Math.Min(buffer.Length, output.Length - position);
+			output.AsSpan(position, count).CopyTo(buffer);
+			position += count;
+			return count;
 		}
 
 		public override void Flush() { }

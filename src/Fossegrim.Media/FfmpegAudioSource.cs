@@ -22,6 +22,12 @@ public sealed class FfmpegAudioSourceFactory(IProcessRunner runner, MediaTools t
 	/// <summary>How long ffmpeg may take to deliver the first audio.</summary>
 	public static readonly TimeSpan StartTimeout = TimeSpan.FromSeconds(30);
 
+	/// <summary>How long a read may wait for more audio before the stream counts as broken.</summary>
+	public static readonly TimeSpan StallTimeout = TimeSpan.FromSeconds(30);
+
+	/// <summary>How long ffmpeg may take to exit after it closed its output.</summary>
+	internal static readonly TimeSpan ExitTimeout = TimeSpan.FromSeconds(1);
+
 	private const int MaxErrorBytes = 16 * 1024;
 	private const int FirstReadSize = 3840;
 
@@ -48,7 +54,7 @@ public sealed class FfmpegAudioSourceFactory(IProcessRunner runner, MediaTools t
 			var read = await process.Output.ReadAsync(first, cancellation.Token);
 			if (read == 0)
 				throw new MediaException(MediaProblem.NoAudio, await FailureAsync(process, "ffmpeg could not read the stream"));
-			return new FfmpegAudioSource(process, first.AsMemory(0, read));
+			return new FfmpegAudioSource(process, first.AsMemory(0, read), time);
 		}
 		catch (OperationCanceledException) when (timeout.IsCancellationRequested)
 		{
@@ -65,18 +71,35 @@ public sealed class FfmpegAudioSourceFactory(IProcessRunner runner, MediaTools t
 	/// <summary>What ffmpeg said when it ended without audio.</summary>
 	private async Task<string> FailureAsync(IRunningProcess process, string what)
 	{
-		var exited = await Task.WhenAny(process.Exited, Task.Delay(TimeSpan.FromSeconds(1), time)) == process.Exited;
+		var exited = await Task.WhenAny(process.Exited, Task.Delay(ExitTimeout, time)) == process.Exited;
 		var error = process.Error.Trim();
 		return exited && error.Length > 0 ? $"{what}: {error}" : $"{what}.";
 	}
 }
 
-/// <summary>The output of one ffmpeg process. Disposing it kills ffmpeg.</summary>
-internal sealed class FfmpegAudioSource(IRunningProcess process, ReadOnlyMemory<byte> first) : IAudioSource
+/// <summary>
+/// The output of one ffmpeg process. Disposing it kills ffmpeg. A read that waits longer than
+/// <see cref="FfmpegAudioSourceFactory.StallTimeout"/> kills it too, and the stream breaks off; time between reads, such as
+/// a pause, does not count.
+/// </summary>
+internal sealed class FfmpegAudioSource : IAudioSource
 {
+	private readonly IRunningProcess process;
+	private readonly TimeProvider time;
+	private readonly ITimer stall;
+
 	// What was read already while opening, and is handed out first.
-	private ReadOnlyMemory<byte> pending = first;
+	private ReadOnlyMemory<byte> pending;
 	private bool ended;
+	private volatile bool stalled;
+
+	public FfmpegAudioSource(IRunningProcess process, ReadOnlyMemory<byte> first, TimeProvider time)
+	{
+		this.process = process;
+		this.time = time;
+		pending = first;
+		stall = time.CreateTimer(_ => Stall(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+	}
 
 	public int Read(Span<byte> pcm)
 	{
@@ -93,22 +116,54 @@ internal sealed class FfmpegAudioSource(IRunningProcess process, ReadOnlyMemory<
 		int read;
 		try
 		{
+			stall.Change(FfmpegAudioSourceFactory.StallTimeout, Timeout.InfiniteTimeSpan);
 			read = process.Output.Read(pcm);
 		}
 		catch (Exception e) when (e is IOException or ObjectDisposedException)
 		{
 			read = 0;
 		}
-		if (read > 0)
+		finally
+		{
+			stall.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+		}
+		if (read > 0 && !stalled)
 			return read;
 
 		ended = true;
+		if (stalled)
+			throw new MediaException(
+				MediaProblem.StreamBroke,
+				$"The stream broke off: ffmpeg delivered no audio for {FfmpegAudioSourceFactory.StallTimeout.TotalSeconds:0} seconds.");
 		// ffmpeg closes its output just before it exits.
-		if (process.Exited.Wait(TimeSpan.FromSeconds(1)) && process.Exited.Result == 0)
+		if (ExitCode() == 0)
 			return 0;
 		var error = process.Error.Trim();
 		throw new MediaException(MediaProblem.StreamBroke, error.Length > 0 ? $"The stream broke off: {error}" : "The stream broke off.");
 	}
 
-	public void Dispose() => process.Dispose();
+	public void Dispose()
+	{
+		stall.Dispose();
+		process.Dispose();
+	}
+
+	/// <summary>The exit code, or <c>null</c> when ffmpeg does not exit in time.</summary>
+	private int? ExitCode()
+	{
+		try
+		{
+			return process.Exited.WaitAsync(FfmpegAudioSourceFactory.ExitTimeout, time).GetAwaiter().GetResult();
+		}
+		catch (TimeoutException)
+		{
+			return null;
+		}
+	}
+
+	private void Stall()
+	{
+		stalled = true;
+		process.Dispose();
+	}
 }

@@ -114,6 +114,39 @@ public sealed class FfmpegAudioSourceTests
 	}
 
 	[Fact]
+	public async Task StreamThatStallsFor30SecondsBreaksOff()
+	{
+		var process = new FakeRunningProcess([1, 2, 3, 4], hangs: true);
+		runner.Started = _ => process;
+		using var source = await factory.OpenAsync(Stream, TimeSpan.Zero, TestContext.Current.CancellationToken);
+		var buffer = new byte[4];
+		source.Read(buffer);
+
+		var reading = Task.Run(() => source.Read(buffer), TestContext.Current.CancellationToken);
+		await process.Waits;
+		clock.Advance(TimeSpan.FromSeconds(29));
+		Assert.False(reading.IsCompleted);
+		clock.Advance(TimeSpan.FromSeconds(1));
+
+		var error = await Assert.ThrowsAsync<MediaException>(() => reading.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+		Assert.Equal(MediaProblem.StreamBroke, error.Problem);
+		Assert.True(process.IsKilled);
+	}
+
+	[Fact]
+	public async Task TimeBetweenReadsIsNoStall()
+	{
+		runner.Started = _ => new FakeRunningProcess([1, 2, 3, 4, 5, 6]);
+		using var source = await factory.OpenAsync(Stream, TimeSpan.Zero, TestContext.Current.CancellationToken);
+		var buffer = new byte[4];
+		source.Read(buffer);
+
+		clock.Advance(TimeSpan.FromMinutes(5));
+
+		Assert.Equal(2, source.Read(buffer));
+	}
+
+	[Fact]
 	public async Task DisposingTheSourceKillsFfmpeg()
 	{
 		var process = new FakeRunningProcess([1, 2, 3, 4]);
