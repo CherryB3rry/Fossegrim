@@ -46,14 +46,11 @@ internal sealed class Pairer(string deviceName)
 
 	/// <summary>
 	/// The server at a typed address, with the certificate it presents now. Only its fingerprint is looked at; nothing
-	/// is sent. A server on this machine has no certificate.
+	/// is sent. A server on this machine without network access speaks plain HTTP and has no certificate.
 	/// </summary>
 	/// <exception cref="PairingException"/>
 	public async Task<ServerEndpoint> Inspect(string host, int port, CancellationToken cancellationToken)
 	{
-		if (ServerEndpoint.IsLoopback(host))
-			return ServerEndpoint.Local(host, port);
-
 		using var patience = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
 		patience.CancelAfter(Patience);
 		X509Certificate? presented = null;
@@ -71,6 +68,12 @@ internal sealed class Pairer(string deviceName)
 					return presented is not null;
 				},
 			}, patience.Token);
+		}
+		catch (Exception e) when (e is IOException or System.Security.Authentication.AuthenticationException
+			&& ServerEndpoint.IsLoopback(host))
+		{
+			// No TLS: the server listens on this machine only.
+			return ServerEndpoint.Local(host, port);
 		}
 		catch (Exception e) when (e is SocketException or IOException or System.Security.Authentication.AuthenticationException
 			|| (e is OperationCanceledException && !cancellationToken.IsCancellationRequested))
