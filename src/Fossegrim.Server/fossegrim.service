@@ -1,4 +1,4 @@
-# Example systemd unit for Fossegrim on a server.
+# Example systemd unit for Fossegrim on a server. INSTALL.md next to it explains the installation.
 #
 # fossegrim-server install-service sets this up in one step:
 #   sudo ./fossegrim-server install-service --listen 0.0.0.0:5443 --public-address bot.example.net

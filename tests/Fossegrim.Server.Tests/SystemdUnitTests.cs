@@ -18,6 +18,17 @@ public sealed class SystemdUnitTests
 	}
 
 	[Fact]
+	public void InstallGuideShipsWithTheProgramAndNamesThePortForTheFirewall()
+	{
+		var guide = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "INSTALL.md"));
+
+		Assert.Contains("install-service --listen 0.0.0.0:5443 --public-address bot.example.net", guide);
+		Assert.Contains("TCP port of `--listen`, 5443", guide);
+		Assert.Contains("fossegrim.service", guide);
+		Assert.Contains("ProtectHome=true", guide);
+	}
+
+	[Fact]
 	public void SystemdCreatesADataDirectoryInVarLib()
 	{
 		var unit = SystemdUnit.Text(Example);
