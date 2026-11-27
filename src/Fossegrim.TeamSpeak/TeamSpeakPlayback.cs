@@ -13,6 +13,9 @@ internal sealed class TeamSpeakPlayback : IAudioPlayback
 {
 	private const int Bitrate = 48_000;
 
+	/// <summary>48 kHz, 16-bit stereo.</summary>
+	private const int BytesPerSecond = 48_000 * 2 * 2;
+
 	private readonly Lock gate = new();
 	private readonly EncoderPipe encoder = new(Codec.OpusMusic) { Bitrate = Bitrate };
 	private readonly VolumePipe volume = new();
@@ -93,6 +96,7 @@ internal sealed class TeamSpeakPlayback : IAudioPlayback
 		private bool stopped;
 		private bool started;
 		private bool ended;
+		private long sent;
 
 		public int Read(Span<byte> data, out Meta? meta)
 		{
@@ -117,6 +121,10 @@ internal sealed class TeamSpeakPlayback : IAudioPlayback
 					started = true;
 					Report(new PlaybackEvent.Started(source));
 				}
+				var seconds = sent / BytesPerSecond;
+				sent += read;
+				if (sent / BytesPerSecond > seconds)
+					Report(new PlaybackEvent.Progressed(source, TimeSpan.FromSeconds(sent / BytesPerSecond)));
 				return read;
 			}
 			ended = true;

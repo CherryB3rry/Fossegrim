@@ -105,7 +105,7 @@ public sealed class PlayerControlTests : PlayerTest
 
 		using var response = await bot.Player("stop");
 
-		Assert.Equal(new NowPlaying(PlayerState.Idle, null, 50), await response.Read<NowPlaying>());
+		Assert.Equal(new NowPlaying(PlayerState.Idle, null, 50, TimeSpan.Zero), await response.Read<NowPlaying>());
 		Assert.True(source.IsDisposed);
 		Assert.Null(connection.FakeAudio.Current);
 		Assert.Equal("", await connection.NextDescription());
@@ -222,5 +222,32 @@ public sealed class PlayerControlTests : PlayerTest
 		var state = await bot.State();
 		Assert.Equal(second, state.Player.Current?.Id);
 		Assert.Empty(state.Queue);
+	}
+
+	[Fact]
+	public async Task PositionIsSentAtMostAboutOncePerSecond()
+	{
+		var (server, bot, token) = await StartWithEvents();
+		var audio = server.Voice.Connection.FakeAudio;
+		var item = await Playing(server, bot);
+		await using var events = await EventClient.Connect(server, token);
+		await events.Join(bot.Id);
+
+		audio.Progress(TimeSpan.FromSeconds(1));
+		var first = await events.NextOf<PlayerPositionChanged>();
+		audio.Progress(TimeSpan.FromSeconds(1.5));
+		// Once the bot has answered, it has handled what came before.
+		using (await bot.Volume(60))
+		{
+		}
+		Clock.Advance(TimeSpan.FromSeconds(1));
+		audio.Progress(TimeSpan.FromSeconds(2));
+
+		Assert.Equal((bot.Id, item, TimeSpan.FromSeconds(1)), (first.BotId, first.ItemId, first.Position));
+		Assert.Equal(60, (await events.Next<NowPlayingChanged>()).Player.Volume);
+		var second = await events.Next<PlayerPositionChanged>();
+		Assert.Equal(TimeSpan.FromSeconds(2), second.Position);
+		Assert.True(second.Version > first.Version);
+		Assert.Equal(TimeSpan.FromSeconds(2), (await bot.State()).Player.Position);
 	}
 }

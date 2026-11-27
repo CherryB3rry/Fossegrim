@@ -43,6 +43,16 @@ public abstract record BotEvent
 		public override RequesterRole Audience => RequesterRole.Operator;
 	}
 
+	/// <summary>The current item played on; nothing else of the player changed. Sent at most about once per second.</summary>
+	public sealed record PositionChanged(Guid BotId, long Version, Guid Item, TimeSpan Position) : BotEvent
+	{
+		public override Guid BotId { get; } = BotId;
+
+		public override long Version { get; } = Version;
+
+		public override RequesterRole Audience => RequesterRole.Operator;
+	}
+
 	/// <summary>The settings changed.</summary>
 	public sealed record SettingsChanged(Guid BotId, long Version, BotConfigurationView Configuration) : BotEvent
 	{

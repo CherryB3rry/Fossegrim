@@ -27,6 +27,10 @@ public abstract record PlaybackEvent(IAudioSource Source)
 	/// <summary>The first audio of the source was sent.</summary>
 	public sealed record Started(IAudioSource Source) : PlaybackEvent(Source);
 
+	/// <summary>Raised about once per second while the source plays.</summary>
+	/// <param name="Played">How much of the source was sent so far.</param>
+	public sealed record Progressed(IAudioSource Source, TimeSpan Played) : PlaybackEvent(Source);
+
 	/// <summary>The source has nothing more to play. It is disposed already.</summary>
 	public sealed record Ended(IAudioSource Source, TrackEndReason Reason) : PlaybackEvent(Source);
 }

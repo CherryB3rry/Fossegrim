@@ -8,8 +8,17 @@ namespace Fossegrim.Core.Bots;
 /// </summary>
 internal sealed partial class Bot
 {
+	/// <summary>"At most about once per second", with room for the playback to report a little early.</summary>
+	private static readonly TimeSpan PositionInterval = TimeSpan.FromMilliseconds(900);
+
 	// What was given to the playback last; null when nothing plays.
 	private IAudioSource? playing;
+
+	// Where in its track the source that plays began.
+	private TimeSpan playingFrom;
+
+	// When the position was published last, as a timestamp of the clock.
+	private long? positionPublishedAt;
 
 	// Whether someone stopped the player. Then nothing starts by itself until someone plays or adds something.
 	private bool held;
@@ -107,6 +116,7 @@ internal sealed partial class Bot
 			return;
 		}
 		playing = source;
+		playingFrom = TimeSpan.Zero;
 		Audio.Play(source);
 	}
 
@@ -128,6 +138,13 @@ internal sealed partial class Bot
 			Change(state with { Player = state.Player with { State = PlayerState.Playing } });
 			Tell(ChatTarget.Channel.Instance, new ChatNotice.NowPlaying(track, current.RequestedBy.Name));
 			Describe(track.Title);
+			break;
+
+		case PlaybackEvent.Progressed(_, var played) when state.Player.State == PlayerState.Playing:
+			if (positionPublishedAt is { } published && time.GetElapsedTime(published) < PositionInterval)
+				break;
+			positionPublishedAt = time.GetTimestamp();
+			Change(state with { Player = state.Player with { Position = playingFrom + played } });
 			break;
 
 		case PlaybackEvent.Ended(_, var reason):

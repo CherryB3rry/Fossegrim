@@ -377,8 +377,11 @@ internal sealed partial class Bot
 		}
 		if (next.Player != state.Player)
 		{
+			var moved = next.Player with { Position = state.Player.Position } == state.Player;
 			state = state with { Player = next.Player, Version = state.Version + 1 };
-			events.Publish(new BotEvent.NowPlayingChanged(Id, state.Version, state.Player));
+			events.Publish(moved && state.Player.Current is { } current
+				? new BotEvent.PositionChanged(Id, state.Version, current.Id, state.Player.Position)
+				: new BotEvent.NowPlayingChanged(Id, state.Version, state.Player));
 		}
 	}
 

@@ -36,6 +36,19 @@ public sealed class TeamSpeakAudioTests : IAsyncDisposable
 	}
 
 	[Fact]
+	public async Task EverySecondThatWasSentIsReported()
+	{
+		await Connect();
+		var source = new PcmSource(frames: 60);
+
+		connection.Audio.Play(source);
+
+		Assert.Equal(new PlaybackEvent.Started(source), await NextChange());
+		Assert.Equal(new PlaybackEvent.Progressed(source, TimeSpan.FromSeconds(1)), await NextChange());
+		Assert.Equal(new PlaybackEvent.Ended(source, TrackEndReason.Finished), await NextChange());
+	}
+
+	[Fact]
 	public async Task SourceThatBreaksOffEndsWithAnError()
 	{
 		await Connect();

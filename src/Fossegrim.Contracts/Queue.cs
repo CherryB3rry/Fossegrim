@@ -44,7 +44,8 @@ public sealed record VolumeRequest([property: JsonRequired] int Volume);
 /// <summary>What the player of a bot is doing.</summary>
 /// <param name="Current">The item that plays or is about to; <c>null</c> when idle.</param>
 /// <param name="Volume">From 0 to 100; 50 until someone changes it.</param>
-public sealed record NowPlaying(PlayerState State, QueueItem? Current, int Volume);
+/// <param name="Position">How far the current item got. <c>PlayerPositionChanged</c> tells while it plays.</param>
+public sealed record NowPlaying(PlayerState State, QueueItem? Current, int Volume, TimeSpan Position);
 
 [JsonConverter(typeof(JsonStringEnumConverter<PlayerState>))]
 public enum PlayerState

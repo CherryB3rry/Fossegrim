@@ -58,7 +58,7 @@ internal static class ContractMapping
 		queue.Select(ToContract).ToList();
 
 	public static Contracts.NowPlaying ToContract(this Core.Bots.PlayerView player) =>
-		new(player.State.ToContract(), player.Current?.ToContract(), player.Volume);
+		new(player.State.ToContract(), player.Current?.ToContract(), player.Volume, player.Position);
 
 	private static Contracts.QueueItem ToContract(this Core.Bots.QueueItem item) => new(
 		item.Id,

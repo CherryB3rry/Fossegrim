@@ -33,6 +33,7 @@ internal sealed class EventClient : IAsyncDisposable
 		Receive<BotStateChanged>(nameof(IEventClient.BotStateChanged));
 		Receive<QueueChanged>(nameof(IEventClient.QueueChanged));
 		Receive<NowPlayingChanged>(nameof(IEventClient.NowPlayingChanged));
+		Receive<PlayerPositionChanged>(nameof(IEventClient.PlayerPositionChanged));
 		Receive<BotSettingsChanged>(nameof(IEventClient.SettingsChanged));
 		Receive<DevicesChanged>(nameof(IEventClient.DevicesChanged));
 	}

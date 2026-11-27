@@ -26,6 +26,9 @@ public interface IEventClient
 
 	Task NowPlayingChanged(NowPlayingChanged change);
 
+	/// <summary>At most about once per second while an item plays. The app moves its progress bar on in between.</summary>
+	Task PlayerPositionChanged(PlayerPositionChanged change);
+
 	/// <summary>Only for Owners.</summary>
 	Task SettingsChanged(BotSettingsChanged change);
 
@@ -41,6 +44,10 @@ public sealed record QueueChanged(Guid BotId, long Version, IReadOnlyList<QueueI
 
 /// <summary>The player of a bot changed its state or its current item.</summary>
 public sealed record NowPlayingChanged(Guid BotId, long Version, NowPlaying Player);
+
+/// <summary>The current item of a bot played on; nothing else of its player changed.</summary>
+/// <param name="ItemId">The current item.</param>
+public sealed record PlayerPositionChanged(Guid BotId, long Version, Guid ItemId, TimeSpan Position);
 
 /// <summary>The settings of a bot as <c>GET /api/v1/bots/{id}/settings</c> shows them, without secrets.</summary>
 public sealed record BotSettingsChanged(Guid BotId, long Version, BotSettings Settings);

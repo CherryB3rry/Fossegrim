@@ -23,8 +23,11 @@ public sealed record PlayerView(PlayerState State, QueueItem? Current, int Volum
 	public const int MaxVolume = 100;
 	public const int DefaultVolume = 50;
 
+	/// <summary>How far the current item got, as far as it is known.</summary>
+	public TimeSpan Position { get; init; }
+
 	/// <summary>Nothing plays; the volume stays.</summary>
-	public PlayerView Idle => this with { State = PlayerState.Idle, Current = null };
+	public PlayerView Idle => this with { State = PlayerState.Idle, Current = null, Position = TimeSpan.Zero };
 }
 
 /// <summary>What plays and what follows, as anyone who listens may know it.</summary>

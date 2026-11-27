@@ -31,6 +31,9 @@ internal sealed class FakeAudioPlayback : IAudioPlayback
 	/// <summary>The first audio of the current source was sent.</summary>
 	public void Start() => Changed?.Invoke(new PlaybackEvent.Started(Current!));
 
+	/// <summary>So much of the current source was sent.</summary>
+	public void Progress(TimeSpan played) => Changed?.Invoke(new PlaybackEvent.Progressed(Current!, played));
+
 	/// <summary>The current source has nothing more.</summary>
 	public void End(TrackEndReason reason = TrackEndReason.Finished)
 	{
