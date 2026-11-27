@@ -61,6 +61,11 @@ public sealed class BotService(BotManager manager, IVoiceIdentities identities)
 	public Task<Result<PlayerView>> Stop(Guid id, Requester by) =>
 		Find(id, by, RequesterRole.DJ).Then(bot => bot.StopPlayer());
 
+	/// <summary>Takes an item out of the queue. When it is the current item, the next one plays.</summary>
+	/// <returns>The item as it was removed.</returns>
+	public Task<Result<QueueItem>> Remove(Guid id, Guid item, Requester by) =>
+		Find(id, by, RequesterRole.DJ).Then(bot => bot.Remove(item));
+
 	/// <param name="volume">From 0 to <see cref="PlayerView.MaxVolume"/>.</param>
 	public Task<Result<PlayerView>> SetVolume(Guid id, int volume, Requester by) =>
 		Find(id, by, RequesterRole.DJ).Then(bot => bot.SetVolume(volume));

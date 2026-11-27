@@ -19,6 +19,7 @@ internal sealed class ChatTexts : IChatTexts
 		ChatNotice.Resumed => "Resumed.",
 		ChatNotice.Stopped => "Stopped.",
 		ChatNotice.VolumeSet(var volume) => $"Volume: {volume}.",
+		ChatNotice.Removed(var item) => $"Removed: {NameOf(item)}.",
 		ChatNotice.Skipped(var item) => $"Skipped: {NameOf(item)}.",
 		_ => throw new ArgumentOutOfRangeException(nameof(notice), notice, null),
 	};
@@ -30,6 +31,7 @@ internal sealed class ChatTexts : IChatTexts
 		Refusal.Forbidden => "You are not allowed to do this.",
 		Refusal.NothingPlaying => "Nothing is playing.",
 		Refusal.QueueEmpty => "The queue is empty.",
+		Refusal.ItemNotFound => "There is no such item in the queue. !queue shows the numbers.",
 		Refusal.InvalidVolume => $"The volume goes from 0 to {PlayerView.MaxVolume}.",
 		Refusal.NotCurrent => "That track is not playing any more.",
 		_ => "This did not work.",

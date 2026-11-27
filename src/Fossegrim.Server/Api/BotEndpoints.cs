@@ -34,6 +34,9 @@ internal static class BotEndpoints
 			(await service.Enqueue(id, request.Query ?? "", user.ToRequester()))
 			.ToHttp(item => TypedResults.Accepted($"/api/v1/bots/{id}/queue", new EnqueueResponse(item))));
 
+		bots.MapDelete("/{id:guid}/queue/{itemId:guid}", async (Guid id, Guid itemId, BotService service, ClaimsPrincipal user) =>
+			(await service.Remove(id, itemId, user.ToRequester())).ToHttp(_ => TypedResults.NoContent()));
+
 		var player = bots.MapGroup("/{id:guid}/player");
 
 		// Resuming what is paused starts the queue when nothing plays, and the other way round.

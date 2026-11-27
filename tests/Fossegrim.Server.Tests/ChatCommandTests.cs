@@ -109,4 +109,38 @@ public sealed class ChatCommandTests : PlayerTest
 		Assert.Equal(new SentChat(Alice, "The volume goes from 0 to 100."), await connection.NextChat());
 		Assert.Equal(50, (await bot.State()).Player.Volume);
 	}
+
+	[Fact]
+	public async Task RemoveTakesTheNumberOfTheQueue()
+	{
+		var (server, bot) = await StartWithBot();
+		var connection = server.Voice.Connection;
+		await Playing(server, bot);
+		var second = await Queued(server, bot, Next, "Never Gonna Give You Up");
+		await Queued(server, bot, Third, "Gangnam Style");
+
+		connection.Say("!remove 2");
+
+		Assert.Equal(new SentChat(Channel, "Removed: Gangnam Style."), await connection.NextChat());
+		var state = await bot.State();
+		Assert.Equal("Me at the zoo", state.Player.Current?.Title);
+		Assert.Equal([second], state.Queue.Select(item => item.Id));
+	}
+
+	[Theory]
+	[InlineData("!remove")]
+	[InlineData("!remove 0")]
+	[InlineData("!remove 2")]
+	[InlineData("!remove first")]
+	public async Task RemoveOfANumberThatIsNotQueuedIsAnsweredPrivately(string message)
+	{
+		var (server, bot) = await StartWithBot();
+		var connection = server.Voice.Connection;
+		await Queued(server, bot, Zoo, "Me at the zoo");
+
+		connection.Say(message);
+
+		Assert.Equal(new SentChat(Alice, "There is no such item in the queue. !queue shows the numbers."), await connection.NextChat());
+		Assert.Single(await bot.Queue());
+	}
 }

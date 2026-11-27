@@ -183,4 +183,44 @@ public sealed class PlayerControlTests : PlayerTest
 		Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 		Assert.Equal(50, (await bot.State()).Player.Volume);
 	}
+
+	[Fact]
+	public async Task RemovedItemLeavesTheQueue()
+	{
+		var (server, bot) = await StartWithBot();
+		var first = await Queued(server, bot, Zoo, "Me at the zoo");
+		var second = await Queued(server, bot, Next, "Never Gonna Give You Up");
+
+		using var response = await bot.Remove(first);
+
+		Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+		Assert.Equal([second], (await bot.Queue()).Select(item => item.Id));
+	}
+
+	[Fact]
+	public async Task RemovingAnItemThatIsNotQueuedAnswers404()
+	{
+		var (server, bot) = await StartWithBot();
+		await Queued(server, bot, Zoo, "Me at the zoo");
+
+		using var response = await bot.Remove(Guid.NewGuid());
+
+		Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+		Assert.Single(await bot.Queue());
+	}
+
+	[Fact]
+	public async Task RemovingTheCurrentItemSkipsIt()
+	{
+		var (server, bot) = await StartWithBot();
+		var first = await Playing(server, bot);
+		var second = await Queued(server, bot, Next, "Never Gonna Give You Up");
+
+		using var response = await bot.Remove(first);
+
+		Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+		var state = await bot.State();
+		Assert.Equal(second, state.Player.Current?.Id);
+		Assert.Empty(state.Queue);
+	}
 }

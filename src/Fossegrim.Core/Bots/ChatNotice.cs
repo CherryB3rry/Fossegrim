@@ -31,6 +31,9 @@ public abstract record ChatNotice
 
 	public sealed record VolumeSet(int Volume) : ChatNotice;
 
+	/// <summary>The item was taken out of the queue as asked.</summary>
+	public sealed record Removed(QueueItem Item) : ChatNotice;
+
 	/// <summary>The item was skipped as asked.</summary>
 	public sealed record Skipped(QueueItem Item) : ChatNotice;
 }

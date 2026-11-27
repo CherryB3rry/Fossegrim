@@ -254,6 +254,10 @@ internal sealed partial class Bot
 			stop.Reply.SetResult(HandleStop());
 			break;
 
+		case BotMessage.Remove(var item) remove:
+			remove.Reply.SetResult(HandleRemove(item));
+			break;
+
 		case BotMessage.SetVolume(var volume) command:
 			command.Reply.SetResult(HandleVolume(volume));
 			break;

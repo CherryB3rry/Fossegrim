@@ -34,6 +34,7 @@ internal sealed partial class ChatCommands(BotService bots, ILogger<ChatCommands
 			"resume" => Done(command, bots.Play(bot, command.By), new ChatNotice.Resumed()),
 			"skip" => Skip(command),
 			"volume" => Volume(command, argument),
+			"remove" => Remove(command, argument),
 			"stop" => Done(command, bots.Stop(bot, command.By), new ChatNotice.Stopped()),
 			_ => null,
 		};
@@ -46,6 +47,17 @@ internal sealed partial class ChatCommands(BotService bots, ILogger<ChatCommands
 		await bots.Enqueue(command.Bot, query, command.By, command.Origin) is Result<Guid>.Refused(var reason)
 			? command.Refused(reason)
 			: null;
+
+	/// <summary>Numbered as <c>!queue</c> shows the queue, from 1 for the item that plays next.</summary>
+	private Task<Reply?> Remove(Command command, string argument) => bots.Playback(command.Bot, command.By) switch
+	{
+		Result<PlaybackView>.Refused(var reason) => Task.FromResult<Reply?>(command.Refused(reason)),
+		Result<PlaybackView>.Ok({ Queue: var queue })
+			when int.TryParse(argument, NumberStyles.None, CultureInfo.InvariantCulture, out var number)
+			&& number >= 1 && number <= queue.Count
+			=> Done(command, bots.Remove(command.Bot, queue[number - 1].Id, command.By), new ChatNotice.Removed(queue[number - 1])),
+		_ => Task.FromResult<Reply?>(command.Refused(Refusal.ItemNotFound)),
+	};
 
 	private Task<Reply?> Volume(Command command, string argument) =>
 		int.TryParse(argument, NumberStyles.None, CultureInfo.InvariantCulture, out var volume)

@@ -20,6 +20,8 @@ internal sealed partial class Bot
 
 	public async Task<Result<PlayerView>> StopPlayer() => (await Ask(new BotMessage.Stop())).Then(player => player);
 
+	public async Task<Result<QueueItem>> Remove(Guid item) => (await Ask(new BotMessage.Remove(item))).Then(removed => removed);
+
 	public async Task<Result<PlayerView>> SetVolume(int volume) =>
 		(await Ask(new BotMessage.SetVolume(volume))).Then(player => player);
 
@@ -61,6 +63,21 @@ internal sealed partial class Bot
 		if (state.Player.State != PlayerState.Idle)
 			GoIdle();
 		return state.Player;
+	}
+
+	private Result<QueueItem> HandleRemove(Guid id)
+	{
+		if (state.Player.Current is { } current && current.Id == id)
+		{
+			HandleSkip(id);
+			return current;
+		}
+		if (state.Queue.Find(item => item.Id == id) is not { } removed)
+			return Refusal.ItemNotFound;
+		// Whatever it is resolved to later is dropped.
+		origins.Remove(id);
+		Change(state with { Queue = state.Queue.Remove(removed) });
+		return removed;
 	}
 
 	private Result<PlayerView> HandleVolume(int volume)

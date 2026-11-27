@@ -64,6 +64,8 @@ internal static class ResultMapping
 				"Nothing is playing."),
 			Refusal.QueueEmpty => (StatusCodes.Status409Conflict,
 				"The queue is empty."),
+			Refusal.ItemNotFound => (StatusCodes.Status404NotFound,
+				"The item is neither queued nor playing."),
 			Refusal.InvalidVolume => (StatusCodes.Status400BadRequest,
 				$"The volume goes from 0 to {PlayerView.MaxVolume}."),
 			Refusal.NotCurrent => (StatusCodes.Status409Conflict,
