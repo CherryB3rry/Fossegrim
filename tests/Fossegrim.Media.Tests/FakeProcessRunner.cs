@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Fossegrim.Core.Media;
 using Fossegrim.Media.Processes;
 
 namespace Fossegrim.Media.Tests;
@@ -7,6 +8,8 @@ namespace Fossegrim.Media.Tests;
 internal sealed class FakeProcessRunner : IProcessRunner
 {
 	private ImmutableList<(ProcessRequest Request, ProcessLimits? Limits)> runs = [];
+	private ImmutableDictionary<string, Func<ProcessRequest, ProcessResult>> programs =
+		ImmutableDictionary<string, Func<ProcessRequest, ProcessResult>>.Empty;
 
 	/// <summary>Every program it was asked to run, in order; the limits are <c>null</c> for started ones.</summary>
 	public IReadOnlyList<(ProcessRequest Request, ProcessLimits? Limits)> Runs => runs;
@@ -24,6 +27,22 @@ internal sealed class FakeProcessRunner : IProcessRunner
 	/// <summary>Answers every run with recorded output.</summary>
 	public void AnswerWith(string recordedOutput, int exitCode = 0, string recordedError = "") =>
 		Answer = _ => Task.FromResult(new ProcessResult(exitCode, Recorded(recordedOutput), recordedError.Length == 0 ? "" : Recorded(recordedError)));
+
+	/// <summary>
+	/// From now on runs are answered by the programs that are installed; every other program cannot be started.
+	/// </summary>
+	public void Install(string fileName, Func<ProcessRequest, ProcessResult> program)
+	{
+		ImmutableInterlocked.Update(ref programs, all => all.SetItem(fileName, program));
+		Answer = request => programs.TryGetValue(request.FileName, out var installed)
+			? Task.FromResult(installed(request))
+			: throw new MediaException($"{Path.GetFileName(request.FileName)} could not be started: No such file or directory");
+	}
+
+	/// <summary>A program that prints <paramref name="version"/> whatever it is asked.</summary>
+	public void Install(string fileName, string version) => Install(fileName, _ => new ProcessResult(0, version, ""));
+
+	public void Uninstall(string fileName) => ImmutableInterlocked.Update(ref programs, all => all.Remove(fileName));
 
 	public Task<ProcessResult> RunAsync(ProcessRequest request, ProcessLimits limits, CancellationToken cancellationToken)
 	{
