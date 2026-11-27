@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Fossegrim.Server.Configuration;
+using Fossegrim.Server.Storage;
 
 namespace Fossegrim.Server.Tests;
 
@@ -26,5 +27,19 @@ public sealed class DataDirectoryTests
 	public void ThereIsNoDefaultWithoutAUserFolder()
 	{
 		Assert.Null(DefaultDataDirectory.For(new HostSystem(OSPlatform.Linux, false, null, "", "")));
+	}
+
+	// The permissions of Windows cannot be observed here, so what the administrators of a service may open is tested directly.
+	[Fact]
+	public void AdministratorsOfAWindowsServiceMayOpenAllButTheSecrets()
+	{
+		var directory = new DataDirectory(new ServerOptions("/var/lib/fossegrim", null, null));
+
+		var shared = directory.PrivateEntries.Where(entry => entry.Administrators).Select(entry => entry.Path);
+		var own = directory.PrivateEntries.Where(entry => !entry.Administrators).Select(entry => entry.Path);
+
+		// pair and install-service read the database, which also holds the fingerprint of the certificate.
+		Assert.Contains(directory.DatabaseFile, shared);
+		Assert.Equal([directory.SecretsDirectory], own);
 	}
 }
