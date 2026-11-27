@@ -42,6 +42,7 @@ internal sealed class FakeAudioPlayback : IAudioPlayback
 	{
 		Current?.Dispose();
 		Current = source;
+		Paused = false;
 		played.Writer.TryWrite(source);
 	}
 

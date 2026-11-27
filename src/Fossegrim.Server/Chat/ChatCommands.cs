@@ -31,6 +31,7 @@ internal sealed partial class ChatCommands(BotService bots, ILogger<ChatCommands
 			"play" => Play(command, argument),
 			"pause" => Done(command, bots.Pause(bot, command.By), new ChatNotice.Paused()),
 			"resume" => Done(command, bots.Play(bot, command.By), new ChatNotice.Resumed()),
+			"skip" => Skip(command),
 			_ => null,
 		};
 		if (handling is not null)
@@ -42,6 +43,15 @@ internal sealed partial class ChatCommands(BotService bots, ILogger<ChatCommands
 		await bots.Enqueue(command.Bot, query, command.By, command.Origin) is Result<Guid>.Refused(var reason)
 			? command.Refused(reason)
 			: null;
+
+	/// <summary>Skips what plays as the message arrives, so that two skips at once skip one track.</summary>
+	private Task<Reply?> Skip(Command command) => bots.Playback(command.Bot, command.By) switch
+	{
+		Result<PlaybackView>.Refused(var reason) => Task.FromResult<Reply?>(command.Refused(reason)),
+		Result<PlaybackView>.Ok({ Player.Current: { } current }) =>
+			Done(command, bots.Skip(command.Bot, current.Id, command.By), new ChatNotice.Skipped(current)),
+		_ => Task.FromResult<Reply?>(command.Refused(Refusal.NothingPlaying)),
+	};
 
 	/// <summary>Confirms a command where it came from.</summary>
 	private static async Task<Reply?> Done<T>(Command command, Task<Result<T>> running, ChatNotice confirmation) =>

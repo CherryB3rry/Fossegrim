@@ -30,6 +30,13 @@ public enum QueueItemState
 	Ready,
 }
 
+/// <summary>Body of <c>POST /api/v1/bots/{id}/player/skip</c>.</summary>
+/// <param name="CurrentItemId">
+/// The item the client saw playing. When another one plays by now, nothing is skipped and the answer is <c>409</c>, so that
+/// two clients that skip at the same time skip one track.
+/// </param>
+public sealed record SkipRequest([property: JsonRequired] Guid CurrentItemId);
+
 /// <summary>What the player of a bot is doing.</summary>
 /// <param name="Current">The item that plays or is about to; <c>null</c> when idle.</param>
 public sealed record NowPlaying(PlayerState State, QueueItem? Current);

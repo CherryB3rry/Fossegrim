@@ -26,4 +26,71 @@ public sealed class PlayerControlTests : PlayerTest
 		Assert.False(audio.Paused);
 		Assert.Equal(item, (await bot.State()).Player.Current?.Id);
 	}
+
+	[Fact]
+	public async Task SkipStopsTheCurrentTrackAndPlaysTheNext()
+	{
+		var (server, bot) = await StartWithBot();
+		var audio = server.Voice.Connection.FakeAudio;
+		var first = await Playing(server, bot);
+		var firstSource = Assert.IsType<FakeAudioSource>(audio.Current);
+		var second = await Queued(server, bot, Next, "Never Gonna Give You Up");
+
+		using var response = await bot.Player("skip", new { currentItemId = first });
+
+		var player = await response.Read<NowPlaying>();
+		Assert.Equal(PlayerState.Starting, player.State);
+		Assert.Equal(second, player.Current?.Id);
+		Assert.True(firstSource.IsDisposed);
+		Assert.NotSame(firstSource, await audio.NextPlayed());
+	}
+
+	[Fact]
+	public async Task TwoSkipsOfTheSameTrackSkipOneTrack()
+	{
+		var (server, bot) = await StartWithBot();
+		var first = await Playing(server, bot);
+		var second = await Queued(server, bot, Next, "Never Gonna Give You Up");
+		var third = await Queued(server, bot, Third, "Gangnam Style");
+
+		var responses = await Task.WhenAll(
+			bot.Player("skip", new { currentItemId = first }), bot.Player("skip", new { currentItemId = first }));
+
+		Assert.Equal([HttpStatusCode.OK, HttpStatusCode.Conflict], responses.Select(response => response.StatusCode).Order());
+		var state = await bot.State();
+		Assert.Equal(second, state.Player.Current?.Id);
+		Assert.Equal([third], state.Queue.Select(item => item.Id));
+	}
+
+	[Fact]
+	public async Task SkipWhilePausedPlaysTheNextTrack()
+	{
+		var (server, bot) = await StartWithBot();
+		var audio = server.Voice.Connection.FakeAudio;
+		var first = await Playing(server, bot);
+		await Queued(server, bot, Next, "Never Gonna Give You Up");
+		using (await bot.Player("pause"))
+		{
+		}
+
+		using var response = await bot.Player("skip", new { currentItemId = first });
+
+		await audio.NextPlayed();
+		Assert.False(audio.Paused);
+		audio.Start();
+		var state = await bot.Plays(PlayerState.Playing);
+		Assert.Equal("Never Gonna Give You Up", state.Player.Current?.Title);
+	}
+
+	[Fact]
+	public async Task SkipWithoutTheCurrentItemIsRefused()
+	{
+		var (server, bot) = await StartWithBot();
+		await Playing(server, bot);
+
+		using var response = await bot.Player("skip");
+
+		Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+		Assert.Equal(PlayerState.Playing, (await bot.State()).Player.State);
+	}
 }

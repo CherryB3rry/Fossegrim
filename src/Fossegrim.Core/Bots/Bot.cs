@@ -250,6 +250,10 @@ internal sealed partial class Bot
 			pause.Reply.SetResult(HandlePause());
 			break;
 
+		case BotMessage.Skip skip:
+			skip.Reply.SetResult(HandleSkip(skip.Current));
+			break;
+
 		case BotMessage.Answer(var target, var notice):
 			Tell(target, notice);
 			break;

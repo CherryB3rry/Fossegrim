@@ -63,4 +63,7 @@ public enum Refusal
 
 	/// <summary>There is nothing to play.</summary>
 	QueueEmpty,
+
+	/// <summary>The item the requester saw playing is no longer the current one.</summary>
+	NotCurrent,
 }

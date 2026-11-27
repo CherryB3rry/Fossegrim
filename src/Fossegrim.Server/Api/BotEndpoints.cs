@@ -46,6 +46,9 @@ internal static class BotEndpoints
 		player.MapPost("/pause", async (Guid id, BotService service, ClaimsPrincipal user) =>
 			(await service.Pause(id, user.ToRequester())).ToHttp(Player));
 
+		player.MapPost("/skip", async (Guid id, SkipRequest request, BotService service, ClaimsPrincipal user) =>
+			(await service.Skip(id, request.CurrentItemId, user.ToRequester())).ToHttp(Player));
+
 		bots.MapGet("/{id:guid}/settings", (Guid id, BotService service, ClaimsPrincipal user) =>
 			service.Configuration(id, user.ToRequester()).ToHttp(current => TypedResults.Ok(current.ToContract())));
 

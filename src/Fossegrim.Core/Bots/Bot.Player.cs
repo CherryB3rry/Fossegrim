@@ -15,6 +15,8 @@ internal sealed partial class Bot
 
 	public async Task<Result<PlayerView>> Pause() => (await Ask(new BotMessage.Pause())).Then(player => player);
 
+	public async Task<Result<PlayerView>> Skip(Guid current) => (await Ask(new BotMessage.Skip(current))).Then(player => player);
+
 	/// <summary>Resumes what is paused, or starts the queue.</summary>
 	private Result<PlayerView> HandlePlay()
 	{
@@ -41,6 +43,15 @@ internal sealed partial class Bot
 			return Refusal.NothingPlaying;
 		Audio.Paused = true;
 		Change(state with { Player = state.Player with { State = PlayerState.Paused } });
+		return state.Player;
+	}
+
+	/// <summary>Also when paused: the next item plays.</summary>
+	private Result<PlayerView> HandleSkip(Guid current)
+	{
+		if (state.Player.Current?.Id != current)
+			return Refusal.NotCurrent;
+		PlayNext();
 		return state.Player;
 	}
 
@@ -95,6 +106,8 @@ internal sealed partial class Bot
 	{
 		if (state.Connection.State == ConnectionState.Connected && state.Queue.FirstOrDefault() is { IsResolved: true } next)
 		{
+			if (playing is not null)
+				StopAudio();
 			Change(state with { Queue = state.Queue.RemoveAt(0), Player = new PlayerView(PlayerState.Starting, next) });
 			_ = OpenAsync(next);
 			return;

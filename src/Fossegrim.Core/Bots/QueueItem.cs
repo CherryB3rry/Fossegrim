@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Fossegrim.Core.Media;
 
 namespace Fossegrim.Core.Bots;
@@ -20,6 +21,10 @@ public sealed record PlayerView(PlayerState State, QueueItem? Current)
 {
 	public static PlayerView Idle { get; } = new(PlayerState.Idle, null);
 }
+
+/// <summary>What plays and what follows, as anyone who listens may know it.</summary>
+/// <param name="Queue">What plays after the current item, in this order.</param>
+public sealed record PlaybackView(PlayerView Player, ImmutableList<QueueItem> Queue);
 
 public enum PlayerState
 {

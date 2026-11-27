@@ -45,6 +45,10 @@ public sealed class BotService(BotManager manager, IVoiceIdentities identities)
 	public Task<Result<Guid>> Enqueue(Guid id, string query, Requester by, ChatOrigin? origin = null) =>
 		Find(id, by, RequesterRole.Listener).Then(bot => bot.Enqueue(query, by, origin));
 
+	/// <summary>What plays and what follows. Anyone who may listen may know it.</summary>
+	public Result<PlaybackView> Playback(Guid id, Requester by) =>
+		Find(id, by, RequesterRole.Listener).Then<PlaybackView>(bot => new PlaybackView(bot.State.Player, bot.State.Queue));
+
 	/// <summary>Resumes what is paused, or starts the queue when nothing plays.</summary>
 	public Task<Result<PlayerView>> Play(Guid id, Requester by) =>
 		Find(id, by, RequesterRole.DJ).Then(bot => bot.Play());
@@ -52,6 +56,11 @@ public sealed class BotService(BotManager manager, IVoiceIdentities identities)
 	/// <summary>Holds the current item where it is.</summary>
 	public Task<Result<PlayerView>> Pause(Guid id, Requester by) =>
 		Find(id, by, RequesterRole.DJ).Then(bot => bot.Pause());
+
+	/// <summary>Plays the next item, also when paused.</summary>
+	/// <param name="current">The item the requester saw playing; when another one plays by now, nothing is skipped.</param>
+	public Task<Result<PlayerView>> Skip(Guid id, Guid current, Requester by) =>
+		Find(id, by, RequesterRole.DJ).Then(bot => bot.Skip(current));
 
 	/// <summary>
 	/// Lets the bot write in chat, after what it is writing already. For answers to chat commands; nothing happens for a bot
