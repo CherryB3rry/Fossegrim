@@ -25,8 +25,11 @@ internal interface IOperatingSystem
 	/// <summary>Where install-service puts the program.</summary>
 	string InstalledProgramFile { get; }
 
-	/// <summary>Runs a command and waits for its end. Its output contains standard output and standard error.</summary>
-	/// <exception cref="CommandException">The command does not exist.</exception>
+	/// <summary>
+	/// Runs a command and waits for its end. Its output contains standard output and standard error. A command that runs
+	/// too long or prints too much is killed.
+	/// </summary>
+	/// <exception cref="CommandException">The command does not exist, ran too long or printed too much.</exception>
 	CommandResult Run(string program, params string[] arguments);
 
 	/// <summary>Writes a file that everybody may read and only an administrator may change.</summary>

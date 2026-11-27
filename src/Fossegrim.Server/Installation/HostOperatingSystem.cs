@@ -1,12 +1,15 @@
-using System.ComponentModel;
-using System.Diagnostics;
 using System.Runtime.InteropServices;
+using Fossegrim.Core.Media;
+using Fossegrim.Media.Processes;
 
 namespace Fossegrim.Server.Installation;
 
 /// <summary>The operating system this process runs on.</summary>
-internal sealed class HostOperatingSystem : IOperatingSystem
+internal sealed class HostOperatingSystem(TimeProvider time) : IOperatingSystem
 {
+	/// <summary>A system command that runs longer or prints more is killed.</summary>
+	internal static readonly ProcessLimits CommandLimits = new(TimeSpan.FromMinutes(2), 64 * 1024, 64 * 1024);
+
 	private const UnixFileMode Readable = UnixFileMode.UserRead | UnixFileMode.UserWrite
 		| UnixFileMode.GroupRead | UnixFileMode.OtherRead;
 
@@ -28,31 +31,18 @@ internal sealed class HostOperatingSystem : IOperatingSystem
 
 	public CommandResult Run(string program, params string[] arguments)
 	{
-		var start = new ProcessStartInfo(program)
-		{
-			RedirectStandardOutput = true,
-			RedirectStandardError = true,
-			UseShellExecute = false,
-		};
-		foreach (var argument in arguments)
-			start.ArgumentList.Add(argument);
-
-		Process process;
+		ProcessResult result;
 		try
 		{
-			process = Process.Start(start)!;
+			result = new ProcessRunner(time).RunAsync(new ProcessRequest(program, arguments), CommandLimits, CancellationToken.None)
+				.GetAwaiter().GetResult();
 		}
-		catch (Win32Exception)
+		catch (MediaException e)
 		{
-			throw new CommandException($"The command {program} was not found.");
+			// It could not be started, took too long or printed too much.
+			throw new CommandException(e.Message);
 		}
-		using (process)
-		{
-			var error = process.StandardError.ReadToEndAsync();
-			var output = process.StandardOutput.ReadToEnd();
-			process.WaitForExit();
-			return new CommandResult(process.ExitCode, (output + error.Result).Trim());
-		}
+		return new CommandResult(result.ExitCode, (result.Output + result.Error).Trim());
 	}
 
 	public void WriteFile(string path, string content)
