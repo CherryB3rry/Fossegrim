@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="WindowTitle" xml:space="preserve"><value>Fossegrim</value></data>
+  <data name="PairingTitle" xml:space="preserve"><value>Mit einem Server koppeln</value></data>
+  <data name="PairingLinkLabel" xml:space="preserve"><value>Füge den Kopplungslink ein, den der Server ausgegeben hat:</value></data>
+  <data name="PairingLinkWatermark" xml:space="preserve"><value>fossegrim://…/pair?code=…</value></data>
+  <data name="PairingPairButton" xml:space="preserve"><value>Koppeln</value></data>
+  <data name="PairingTypeInstead" xml:space="preserve"><value>Oder gib Adresse und Code ein:</value></data>
+  <data name="PairingAddressLabel" xml:space="preserve"><value>Adresse des Servers (Host oder Host:Port)</value></data>
+  <data name="PairingCodeLabel" xml:space="preserve"><value>Kopplungscode</value></data>
+  <data name="PairingDeviceNameLabel" xml:space="preserve"><value>Name dieses Geräts</value></data>
+  <data name="PairingCheckButton" xml:space="preserve"><value>Server prüfen</value></data>
+  <data name="PairingCompareFingerprint" xml:space="preserve"><value>Vergleiche: Der Link, den der Server ausgegeben hat, enthält nach fp=sha256: diese Zeichen</value></data>
+  <data name="PairingLocalServer" xml:space="preserve"><value>Dieser Server läuft auf diesem Rechner und braucht kein Zertifikat.</value></data>
+  <data name="PairingConfirmButton" xml:space="preserve"><value>Die Zeichen stimmen überein: koppeln</value></data>
+  <data name="PairingInvalidLink" xml:space="preserve"><value>Das ist kein Kopplungslink von Fossegrim. Er beginnt mit fossegrim:// und enthält einen Code, für einen Server auf einem anderen Rechner auch den Fingerabdruck seines Zertifikats.</value></data>
+  <data name="PairingInvalidAddress" xml:space="preserve"><value>Gib die Adresse als Host oder Host:Port ein und prüfe dann den Server.</value></data>
+  <data name="PairingCertificateMismatch" xml:space="preserve"><value>Der Server hat ein anderes Zertifikat vorgelegt als erwartet. Es wurde nichts an ihn gesendet. Vielleicht gibt sich jemand als dein Server aus.</value></data>
+  <data name="PairingUnreachable" xml:space="preserve"><value>Der Server ist nicht erreichbar. Prüfe die Adresse und ob der Server läuft.</value></data>
+  <data name="PairingCodeRefused" xml:space="preserve"><value>Der Code ist falsch, schon benutzt oder nicht mehr gültig. Erzeuge auf dem Server einen neuen.</value></data>
+  <data name="PairingPaused" xml:space="preserve"><value>Zu viele falsche Codes. Versuche es gleich noch einmal.</value></data>
+  <data name="PairingRejected" xml:space="preserve"><value>Der Server hat dieses Gerät nicht gekoppelt: {0}</value></data>
+  <data name="PairingTokenNotStored" xml:space="preserve"><value>Gekoppelt, aber der Token konnte nicht gespeichert werden. Kopple erneut mit einem neuen Code.</value></data>
+  <data name="TokenInPrivateFile" xml:space="preserve"><value>Dieser Rechner hat keinen Schlüsselspeicher, daher liegt der Token dieses Geräts in einer Datei, die nur du lesen kannst.</value></data>
+  <data name="NoticeDismiss" xml:space="preserve"><value>OK</value></data>
+  <data name="BotsTitle" xml:space="preserve"><value>Bots</value></data>
+  <data name="BotsNone" xml:space="preserve"><value>Der Server hat noch keinen Bot.</value></data>
+  <data name="LinkConnecting" xml:space="preserve"><value>Verbinde mit dem Server…</value></data>
+  <data name="LinkLive" xml:space="preserve"><value>Mit dem Server verbunden</value></data>
+  <data name="LinkReconnecting" xml:space="preserve"><value>Verbindung zum Server verloren. Versuche es erneut…</value></data>
+  <data name="LinkCertificateRefused" xml:space="preserve"><value>Der Server hat ein anderes Zertifikat vorgelegt als beim Koppeln dieses Geräts. Die Verbindung wurde abgelehnt, es wurde nichts gesendet.</value></data>
+  <data name="LinkNotPaired" xml:space="preserve"><value>Der Server kennt dieses Gerät nicht mehr. Kopple es erneut.</value></data>
+  <data name="PairAgainButton" xml:space="preserve"><value>Erneut koppeln</value></data>
+  <data name="TryAgainButton" xml:space="preserve"><value>Erneut versuchen</value></data>
+  <data name="BotStopped" xml:space="preserve"><value>Gestoppt</value></data>
+  <data name="BotConnecting" xml:space="preserve"><value>Verbindet</value></data>
+  <data name="BotConnected" xml:space="preserve"><value>Verbunden</value></data>
+  <data name="BotBackoff" xml:space="preserve"><value>Wartet auf neuen Verbindungsversuch</value></data>
+  <data name="BotFailed" xml:space="preserve"><value>Fehlgeschlagen</value></data>
+</root>

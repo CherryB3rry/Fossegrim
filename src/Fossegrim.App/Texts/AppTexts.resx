@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="WindowTitle" xml:space="preserve"><value>Fossegrim</value></data>
+  <data name="PairingTitle" xml:space="preserve"><value>Pair with a server</value></data>
+  <data name="PairingLinkLabel" xml:space="preserve"><value>Paste the pairing link the server printed:</value></data>
+  <data name="PairingLinkWatermark" xml:space="preserve"><value>fossegrim://…/pair?code=…</value></data>
+  <data name="PairingPairButton" xml:space="preserve"><value>Pair</value></data>
+  <data name="PairingTypeInstead" xml:space="preserve"><value>Or type the address and the code:</value></data>
+  <data name="PairingAddressLabel" xml:space="preserve"><value>Address of the server (host or host:port)</value></data>
+  <data name="PairingCodeLabel" xml:space="preserve"><value>Pairing code</value></data>
+  <data name="PairingDeviceNameLabel" xml:space="preserve"><value>Name of this device</value></data>
+  <data name="PairingCheckButton" xml:space="preserve"><value>Check the server</value></data>
+  <data name="PairingCompareFingerprint" xml:space="preserve"><value>Compare: the link the server printed has these characters after fp=sha256:</value></data>
+  <data name="PairingLocalServer" xml:space="preserve"><value>This server runs on this machine and needs no certificate.</value></data>
+  <data name="PairingConfirmButton" xml:space="preserve"><value>The characters match: pair</value></data>
+  <data name="PairingInvalidLink" xml:space="preserve"><value>This is no pairing link of Fossegrim. It starts with fossegrim:// and contains a code; for a server on another machine also the fingerprint of its certificate.</value></data>
+  <data name="PairingInvalidAddress" xml:space="preserve"><value>Type the address as host or host:port, then check the server.</value></data>
+  <data name="PairingCertificateMismatch" xml:space="preserve"><value>The server presented another certificate than expected. Nothing was sent to it. Someone may be posing as your server.</value></data>
+  <data name="PairingUnreachable" xml:space="preserve"><value>The server cannot be reached. Check the address and that the server runs.</value></data>
+  <data name="PairingCodeRefused" xml:space="preserve"><value>The code is wrong, already used or no longer valid. Create a new one on the server.</value></data>
+  <data name="PairingPaused" xml:space="preserve"><value>Too many wrong codes. Try again in a moment.</value></data>
+  <data name="PairingRejected" xml:space="preserve"><value>The server did not pair this device: {0}</value></data>
+  <data name="PairingTokenNotStored" xml:space="preserve"><value>Paired, but the token could not be stored. Pair again with a new code.</value></data>
+  <data name="TokenInPrivateFile" xml:space="preserve"><value>This machine has no key store, so the token of this device is in a file only you can read.</value></data>
+  <data name="NoticeDismiss" xml:space="preserve"><value>OK</value></data>
+  <data name="BotsTitle" xml:space="preserve"><value>Bots</value></data>
+  <data name="BotsNone" xml:space="preserve"><value>The server has no bot yet.</value></data>
+  <data name="LinkConnecting" xml:space="preserve"><value>Connecting to the server…</value></data>
+  <data name="LinkLive" xml:space="preserve"><value>Connected to the server</value></data>
+  <data name="LinkReconnecting" xml:space="preserve"><value>Connection to the server lost. Trying again…</value></data>
+  <data name="LinkCertificateRefused" xml:space="preserve"><value>The server presented another certificate than when this device was paired. The connection was refused; nothing was sent.</value></data>
+  <data name="LinkNotPaired" xml:space="preserve"><value>The server no longer knows this device. Pair it again.</value></data>
+  <data name="PairAgainButton" xml:space="preserve"><value>Pair again</value></data>
+  <data name="TryAgainButton" xml:space="preserve"><value>Try again</value></data>
+  <data name="BotStopped" xml:space="preserve"><value>Stopped</value></data>
+  <data name="BotConnecting" xml:space="preserve"><value>Connecting</value></data>
+  <data name="BotConnected" xml:space="preserve"><value>Connected</value></data>
+  <data name="BotBackoff" xml:space="preserve"><value>Waiting to connect again</value></data>
+  <data name="BotFailed" xml:space="preserve"><value>Failed</value></data>
+</root>

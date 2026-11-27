@@ -32,6 +32,7 @@
 
     <ItemGroup>
         <InternalsVisibleTo Include="Fossegrim.Server.Tests"/>
+        <InternalsVisibleTo Include="Fossegrim.App.Tests"/>
     </ItemGroup>
 
 </Project>

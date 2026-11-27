@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- The control app. A client of the server like any other: it references only the contracts. -->
+    <PropertyGroup>
+        <OutputType>WinExe</OutputType>
+        <AssemblyName>fossegrim</AssemblyName>
+        <RootNamespace>Fossegrim.App</RootNamespace>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <IsPackable>false</IsPackable>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+        <Version>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/../../version.txt').Trim())</Version>
+        <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Avalonia" Version="12.1.6"/>
+        <PackageReference Include="Avalonia.Desktop" Version="12.1.6"/>
+        <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.6"/>
+        <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.6"/>
+        <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2"/>
+        <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.15"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="../Fossegrim.Contracts/Fossegrim.Contracts.csproj"/>
+    </ItemGroup>
+
+    <!-- Every text of the app, in English and German. The class is generated on build. -->
+    <ItemGroup>
+        <EmbeddedResource Update="Texts/AppTexts.resx">
+            <StronglyTypedFileName>$(IntermediateOutputPath)AppTexts.Designer.cs</StronglyTypedFileName>
+            <StronglyTypedLanguage>CSharp</StronglyTypedLanguage>
+            <StronglyTypedNamespace>Fossegrim.App.Texts</StronglyTypedNamespace>
+            <StronglyTypedClassName>AppTexts</StronglyTypedClassName>
+            <PublicClass>true</PublicClass>
+        </EmbeddedResource>
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="Fossegrim.App.Tests"/>
+    </ItemGroup>
+
+</Project>

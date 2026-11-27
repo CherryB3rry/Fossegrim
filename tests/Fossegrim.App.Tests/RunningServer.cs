@@ -1,0 +1,154 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.RegularExpressions;
+using Fossegrim.Contracts;
+using BotState = Fossegrim.Contracts.BotState;
+using Fossegrim.Core.Bots;
+using Fossegrim.Media.Processes;
+using Fossegrim.Media.Tools;
+using Fossegrim.Server;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Connections;
+using Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+
+namespace Fossegrim.App.Tests;
+
+/// <summary>
+/// The real server on a loopback socket, as the app reaches it over the network: with network access it serves HTTPS
+/// with its own certificate. Voice servers, programs and GitHub are fakes.
+/// </summary>
+internal sealed partial class RunningServer : IAsyncDisposable
+{
+	private readonly WebApplication app;
+	private readonly StringWriter output;
+
+	private RunningServer(WebApplication app, StringWriter output, FakeVoice voice)
+	{
+		this.app = app;
+		this.output = output;
+		Voice = voice;
+	}
+
+	public FakeVoice Voice { get; }
+
+	/// <summary>Where the server can be reached: <c>https://127.0.0.1:port/</c>, or <c>http://</c> without network access.</summary>
+	public Uri Address => new(app.Urls.Single());
+
+	/// <summary>The pairing link the server printed on its first start.</summary>
+	public string PrintedLink => PairingLink().Match(output.ToString()).Value;
+
+	/// <summary>The printed link, with the address where the server can really be reached.</summary>
+	public string LinkTo(int port) => Regex.Replace(PrintedLink, "^fossegrim://[^/]+/", $"fossegrim://127.0.0.1:{port}/");
+
+	/// <inheritdoc cref="LinkTo(int)"/>
+	public string Link => LinkTo(Address.Port);
+
+	/// <param name="networkAccess">Whether others can reach the server, which then serves HTTPS only.</param>
+	public static async Task<RunningServer> Start(string dataDirectory, bool networkAccess = true)
+	{
+		var output = new StringWriter();
+		var voice = new FakeVoice();
+		var app = ServerProgram.CreateApp(
+			[
+				$"--Fossegrim:DataDir={dataDirectory}",
+				$"--Fossegrim:Listen={(networkAccess ? "192.0.2.1:5443" : "127.0.0.1:0")}",
+			],
+			output,
+			services =>
+			{
+				services.Replace(ServiceDescriptor.Singleton<IVoiceConnectionFactory>(voice));
+				services.Replace(ServiceDescriptor.Singleton<IProcessRunner>(new NoPrograms()));
+				services.Replace(ServiceDescriptor.Singleton<ISearchPath>(new NoPrograms()));
+				services.Replace(ServiceDescriptor.Singleton(provider =>
+					new GitHubReleases(new Offline(), provider.GetRequiredService<TimeProvider>())));
+				// Nothing on the console of the test run.
+				services.RemoveAll<ILoggerProvider>();
+				if (networkAccess)
+					services.Replace(ServiceDescriptor.Singleton<IConnectionListenerFactory>(new LoopbackTransport()));
+			});
+		ServerProgram.Prepare(app);
+		await app.StartAsync(TestContext.Current.CancellationToken);
+		return new RunningServer(app, output, voice);
+	}
+
+	/// <summary>A client of the API with the token of a device.</summary>
+	public HttpClient ClientWith(string token)
+	{
+		var handler = new SocketsHttpHandler();
+		// The test knows that it talks to its own server.
+		handler.SslOptions.RemoteCertificateValidationCallback = (_, _, _, _) => true;
+		var client = new HttpClient(handler) { BaseAddress = Address };
+		client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+		return client;
+	}
+
+	/// <summary>Creates a bot as the device of the token and connects it.</summary>
+	public async Task<Guid> CreateConnectedBot(string token, string nickname = "Music")
+	{
+		using var client = ClientWith(token);
+		using var created = await client.PostAsJsonAsync("/api/v1/bots",
+			new BotSettingsRequest("ts.example.net", nickname, null, null, null), TestContext.Current.CancellationToken);
+		created.EnsureSuccessStatusCode();
+		var bot = (await created.Content.ReadFromJsonAsync<BotState>(TestContext.Current.CancellationToken))!;
+		await Connect(token, bot.Id);
+		return bot.Id;
+	}
+
+	public async Task Connect(string token, Guid bot)
+	{
+		using var client = ClientWith(token);
+		using var response = await client.PostAsync($"/api/v1/bots/{bot}/connect", null, TestContext.Current.CancellationToken);
+		Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+	}
+
+	public async Task<SetupState?> Setup()
+	{
+		using var client = ClientWith("none");
+		var status = await client.GetFromJsonAsync<StatusResponse>("/api/v1/status", TestContext.Current.CancellationToken);
+		return status!.Setup;
+	}
+
+	public async ValueTask DisposeAsync()
+	{
+		await app.StopAsync(CancellationToken.None);
+		await app.DisposeAsync();
+		output.Dispose();
+	}
+
+	[GeneratedRegex(@"fossegrim://\S+/pair\?\S+")]
+	private static partial Regex PairingLink();
+
+	/// <summary>Whatever the server listens on becomes a free loopback port, so that nothing is opened to the network.</summary>
+	private sealed class LoopbackTransport : IConnectionListenerFactory
+	{
+		private readonly SocketTransportFactory sockets = new(
+			Options.Create(new SocketTransportOptions()), NullLoggerFactory.Instance);
+
+		public ValueTask<IConnectionListener> BindAsync(EndPoint endpoint, CancellationToken cancellationToken = default) =>
+			sockets.BindAsync(new IPEndPoint(IPAddress.Loopback, 0), cancellationToken);
+	}
+
+	/// <summary>A machine without yt-dlp, ffmpeg and Deno.</summary>
+	private sealed class NoPrograms : IProcessRunner, ISearchPath
+	{
+		public string? Find(string program) => null;
+
+		public Task<ProcessResult> RunAsync(ProcessRequest request, ProcessLimits limits, CancellationToken cancellationToken) =>
+			Task.FromException<ProcessResult>(new Core.Media.MediaException(Core.Media.MediaProblem.ToolFailed, "not installed"));
+
+		public IRunningProcess Start(ProcessRequest request, int maxErrorBytes) =>
+			throw new Core.Media.MediaException(Core.Media.MediaProblem.ToolFailed, "not installed");
+	}
+
+	private sealed class Offline : HttpMessageHandler
+	{
+		protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+			throw new HttpRequestException("offline");
+	}
+}
