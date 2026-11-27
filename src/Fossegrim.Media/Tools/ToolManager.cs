@@ -64,7 +64,7 @@ public sealed partial class ToolManager : IMediaToolSwitch, IAsyncDisposable
 	public event Action<bool>? YtDlpTooOld;
 
 	/// <summary>Takes effect with the next check, which starts at once if the checks run.</summary>
-	public void Use(ToolSettings changed)
+	public void ApplySettings(ToolSettings changed)
 	{
 		lock (gate)
 		{

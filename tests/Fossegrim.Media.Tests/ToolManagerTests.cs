@@ -155,7 +155,7 @@ public sealed class ToolManagerTests : IAsyncDisposable
 	public async Task WithoutUpdatesGitHubIsNeverAsked()
 	{
 		gitHub.Release(Version, Program);
-		manager.Use(ToolSettings.Default with { YtDlpUpdates = false });
+		manager.ApplySettings(ToolSettings.Default with { YtDlpUpdates = false });
 
 		await Check();
 
@@ -185,7 +185,7 @@ public sealed class ToolManagerTests : IAsyncDisposable
 	{
 		gitHub.Release(Version, Program);
 		runner.Install(searchPath.Add("yt-dlp"), "2026.10.26\n");
-		manager.Use(ToolSettings.Default with { YtDlp = YtDlpSource.System });
+		manager.ApplySettings(ToolSettings.Default with { YtDlp = YtDlpSource.System });
 
 		await Check();
 
@@ -200,7 +200,7 @@ public sealed class ToolManagerTests : IAsyncDisposable
 	public async Task SystemYtDlpCanHaveItsOwnPath()
 	{
 		runner.Install("/opt/yt-dlp/yt-dlp", "2026.11.23\n");
-		manager.Use(ToolSettings.Default with { YtDlp = YtDlpSource.System, YtDlpPath = "/opt/yt-dlp/yt-dlp" });
+		manager.ApplySettings(ToolSettings.Default with { YtDlp = YtDlpSource.System, YtDlpPath = "/opt/yt-dlp/yt-dlp" });
 
 		await Check();
 
@@ -211,7 +211,7 @@ public sealed class ToolManagerTests : IAsyncDisposable
 	[Fact]
 	public async Task MissingSystemYtDlpIsReported()
 	{
-		manager.Use(ToolSettings.Default with { YtDlp = YtDlpSource.System });
+		manager.ApplySettings(ToolSettings.Default with { YtDlp = YtDlpSource.System });
 
 		await Check();
 
@@ -272,7 +272,7 @@ public sealed class ToolManagerTests : IAsyncDisposable
 	public async Task DenoCanHaveItsOwnPath()
 	{
 		runner.Install("/opt/deno/deno", "deno 2.9.8 (stable, release, x86_64-unknown-linux-gnu)\n");
-		manager.Use(ToolSettings.Default with { DenoPath = "/opt/deno/deno" });
+		manager.ApplySettings(ToolSettings.Default with { DenoPath = "/opt/deno/deno" });
 
 		await Check();
 
@@ -293,11 +293,11 @@ public sealed class ToolManagerTests : IAsyncDisposable
 	public async Task ChangedSettingsAreCheckedAtOnce()
 	{
 		runner.Install(searchPath.Add("yt-dlp"), "2026.10.26\n");
-		manager.Use(ToolSettings.Default with { YtDlpUpdates = false });
+		manager.ApplySettings(ToolSettings.Default with { YtDlpUpdates = false });
 		manager.Start();
 		await Until(() => manager.Status.YtDlp.State == ToolState.Missing);
 
-		manager.Use(ToolSettings.Default with { YtDlp = YtDlpSource.System, YtDlpUpdates = false });
+		manager.ApplySettings(ToolSettings.Default with { YtDlp = YtDlpSource.System, YtDlpUpdates = false });
 
 		await Until(() => manager.Status.YtDlp.State == ToolState.Found);
 		Assert.Equal("/usr/bin/yt-dlp", tools.YtDlp);
@@ -339,7 +339,7 @@ public sealed class ToolManagerTests : IAsyncDisposable
 	public async Task SystemYtDlpThatIsTooOldIsReportedWithoutAnUpdate()
 	{
 		runner.Install(searchPath.Add("yt-dlp"), "2025.09.26\n");
-		manager.Use(ToolSettings.Default with { YtDlp = YtDlpSource.System });
+		manager.ApplySettings(ToolSettings.Default with { YtDlp = YtDlpSource.System });
 		await Check();
 		var reports = new List<bool>();
 		manager.YtDlpTooOld += reports.Add;

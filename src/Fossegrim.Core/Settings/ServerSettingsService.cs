@@ -12,7 +12,7 @@ public sealed class ServerSettingsService(IServerSettingsStore store, ILogLevelS
 		{
 			var settings = store.Load();
 			logLevel.Set(settings.LogLevel);
-			tools.Use(settings.Tools);
+			tools.ApplySettings(settings.Tools);
 		}
 	}
 
@@ -32,7 +32,7 @@ public sealed class ServerSettingsService(IServerSettingsStore store, ILogLevelS
 			var settings = change.AppliedTo(store.Load());
 			store.Save(settings);
 			logLevel.Set(settings.LogLevel);
-			tools.Use(settings.Tools);
+			tools.ApplySettings(settings.Tools);
 			return settings;
 		}
 	}
