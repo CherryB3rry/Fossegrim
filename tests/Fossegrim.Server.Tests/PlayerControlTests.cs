@@ -250,4 +250,25 @@ public sealed class PlayerControlTests : PlayerTest
 		Assert.True(second.Version > first.Version);
 		Assert.Equal(TimeSpan.FromSeconds(2), (await bot.State()).Player.Position);
 	}
+
+	[Fact]
+	public async Task TrackThatWasPausedJustBeforeItsFirstAudioIsAnnouncedAndGoesOnWhenResumed()
+	{
+		var (server, bot) = await StartWithBot();
+		var connection = server.Voice.Connection;
+		server.Media.Add(Zoo, "Me at the zoo");
+		await ConnectSuccessfully(server, bot);
+		using (await bot.Enqueue(Zoo))
+			await connection.FakeAudio.NextPlayed();
+		using (await bot.Player("pause"))
+			Assert.True(connection.FakeAudio.Paused);
+
+		connection.FakeAudio.Start();
+
+		Assert.StartsWith("Now playing: Me at the zoo", (await connection.NextChat()).Text);
+		Assert.Equal(PlayerState.Paused, (await bot.State()).Player.State);
+		using var resumed = await bot.Player("resume");
+		Assert.Equal(PlayerState.Playing, (await resumed.Read<NowPlaying>()).State);
+		Assert.False(connection.FakeAudio.Paused);
+	}
 }

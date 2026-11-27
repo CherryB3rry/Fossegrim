@@ -167,8 +167,10 @@ internal sealed partial class Bot
 			return;
 		switch (change)
 		{
-		case PlaybackEvent.Started when state.Player.State == PlayerState.Starting:
-			Change(state with { Player = state.Player with { State = PlayerState.Playing } });
+		case PlaybackEvent.Started:
+			// It may have been paused right before its first audio was sent.
+			if (state.Player.State == PlayerState.Starting)
+				Change(state with { Player = state.Player with { State = PlayerState.Playing } });
 			if (!announced)
 			{
 				announced = true;
