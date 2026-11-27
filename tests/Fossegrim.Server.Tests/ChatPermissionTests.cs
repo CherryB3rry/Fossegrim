@@ -222,6 +222,50 @@ public sealed class ChatPermissionTests : PlayerTest
 		Assert.Equal(before.Queue, after.Queue);
 	}
 
+	/// <summary>Commands that are wrong in themselves, whoever sends them.</summary>
+	public static TheoryData<string> WrongCommands => ["!play", "!remove 9", "!remove first", "!volume loud", "!skip"];
+
+	[Theory]
+	[MemberData(nameof(WrongCommands))]
+	public async Task OutsideTheChannelThatComesBeforeWhatIsWrongWithTheCommand(string command)
+	{
+		var (server, bot) = await StartWithBot();
+		var connection = server.Voice.Connection;
+		await ConnectSuccessfully(server, bot);
+
+		connection.Say(command, Otto, isPrivate: true);
+
+		Assert.Equal(new SentChat(Private(Otto), NotInChannel), await connection.NextChat());
+	}
+
+	[Theory]
+	[MemberData(nameof(WrongCommands))]
+	public async Task InModeNobodyThatComesBeforeWhatIsWrongWithTheCommand(string command)
+	{
+		var (server, bot) = await StartWithBot();
+		await bot.SetRoles("nobody");
+		var connection = server.Voice.Connection;
+		await ConnectSuccessfully(server, bot);
+
+		connection.Say(command);
+
+		Assert.Equal(new SentChat(Private(FakeVoiceConnection.Alice), ControlOff), await connection.NextChat());
+	}
+
+	[Theory]
+	[InlineData("!play")]
+	[InlineData("!volume loud")]
+	public async Task NotAllowedComesBeforeWhatIsWrongWithTheCommand(string command)
+	{
+		var (server, bot) = await Selected(listenersMayPlay: false);
+		var connection = server.Voice.Connection;
+		await ConnectSuccessfully(server, bot);
+
+		connection.Say(command, Lena);
+
+		Assert.Equal(new SentChat(Private(Lena), NotAllowed), await connection.NextChat());
+	}
+
 	[Theory]
 	[MemberData(nameof(Queries))]
 	public async Task QueriesWorkFromAnywhere(string query)

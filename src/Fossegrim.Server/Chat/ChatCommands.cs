@@ -54,7 +54,9 @@ internal sealed partial class ChatCommands(BotService bots, ILogger<ChatCommands
 	private async Task<Reply?> Play(Command command, string query)
 	{
 		if (query.Length == 0)
-			return new Reply(command.Origin.Private, new ChatNotice.PlayUsage());
+			return bots.MayEnqueue(command.Bot, command.By) is { } refusal
+				? command.Refused(refusal)
+				: new Reply(command.Origin.Private, new ChatNotice.PlayUsage());
 		return await bots.Enqueue(command.Bot, query, command.By, command.Origin) is Result<Guid>.Refused(var reason)
 			? command.Refused(reason)
 			: null;
@@ -69,38 +71,36 @@ internal sealed partial class ChatCommands(BotService bots, ILogger<ChatCommands
 			_ => null,
 		});
 
-	/// <summary>Numbered as <c>!queue</c> shows the queue, from 1 for the item that plays next.</summary>
-	private Task<Reply?> Remove(Command command, string argument) => bots.Playback(command.Bot, command.By) switch
-	{
-		Result<PlaybackView>.Refused(var reason) => Task.FromResult<Reply?>(command.Refused(reason)),
-		Result<PlaybackView>.Ok({ Queue: var queue })
-			when int.TryParse(argument, NumberStyles.None, CultureInfo.InvariantCulture, out var number)
-			&& number >= 1 && number <= queue.Count
-			=> Done(command, bots.Remove(command.Bot, queue[number - 1].Id, command.By), new ChatNotice.Removed(queue[number - 1])),
-		_ => Task.FromResult<Reply?>(command.Refused(Refusal.ItemNotFound)),
-	};
+	/// <summary>Numbered as <c>!queue</c> shows the queue. What is no number is not found either.</summary>
+	private Task<Reply?> Remove(Command command, string argument) =>
+		Done(command, bots.RemoveAt(command.Bot, NumberOr(argument, 0), command.By), removed => new ChatNotice.Removed(removed));
 
-	private Task<Reply?> Volume(Command command, string argument) =>
-		int.TryParse(argument, NumberStyles.None, CultureInfo.InvariantCulture, out var volume)
-			? Done(command, bots.SetVolume(command.Bot, volume, command.By), new ChatNotice.VolumeSet(volume))
-			: Task.FromResult<Reply?>(command.Refused(Refusal.InvalidVolume));
-
-	/// <summary>Skips what plays as the message arrives, so that two skips at once skip one track.</summary>
-	private Task<Reply?> Skip(Command command) => bots.Playback(command.Bot, command.By) switch
+	/// <summary>What is no number is refused like any volume outside the range, once the requester may set it.</summary>
+	private Task<Reply?> Volume(Command command, string argument)
 	{
-		Result<PlaybackView>.Refused(var reason) => Task.FromResult<Reply?>(command.Refused(reason)),
-		Result<PlaybackView>.Ok({ Player.Current: { } current }) =>
-			Done(command, bots.Skip(command.Bot, current.Id, command.By), new ChatNotice.Skipped(current)),
-		_ => Task.FromResult<Reply?>(command.Refused(Refusal.NothingPlaying)),
-	};
+		var volume = NumberOr(argument, -1);
+		return Done(command, bots.SetVolume(command.Bot, volume, command.By), new ChatNotice.VolumeSet(volume));
+	}
+
+	private Task<Reply?> Skip(Command command) =>
+		Done(command, bots.SkipCurrent(command.Bot, command.By), skipped => new ChatNotice.Skipped(skipped));
 
 	/// <summary>Confirms a command where it came from.</summary>
-	private static async Task<Reply?> Done<T>(Command command, Task<Result<T>> running, ChatNotice confirmation) =>
+	private static Task<Reply?> Done<T>(Command command, Task<Result<T>> running, ChatNotice confirmation) =>
+		Done(command, running, _ => confirmation);
+
+	/// <inheritdoc cref="Done{T}(Command, Task{Result{T}}, ChatNotice)"/>
+	private static async Task<Reply?> Done<T>(Command command, Task<Result<T>> running, Func<T, ChatNotice> confirmation) =>
 		await running switch
 		{
+			Result<T>.Ok(var value) => new Reply(command.Origin.Answer, confirmation(value)),
 			Result<T>.Refused(var reason) => command.Refused(reason),
-			_ => new Reply(command.Origin.Answer, confirmation),
+			_ => null,
 		};
+
+	/// <summary>A whole number of digits only, or the fallback.</summary>
+	private static int NumberOr(string argument, int fallback) =>
+		int.TryParse(argument, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : fallback;
 
 	/// <summary>The name of the command in lower case and the rest of the message.</summary>
 	private static (string Command, string Argument)? Parse(string text)

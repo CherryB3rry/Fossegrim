@@ -44,10 +44,10 @@ public sealed class BotService(BotManager manager, IVoiceIdentities identities)
 	/// <param name="origin">Where to answer in chat; <c>null</c> for a request that did not come by chat.</param>
 	/// <returns>The ID of the new item.</returns>
 	public Task<Result<Guid>> Enqueue(Guid id, string query, Requester by, ChatOrigin? origin = null) =>
-		Find(id, by, RequesterRole.Listener).Then(bot =>
-			by.IsAtLeast(RequesterRole.DJ) || bot.Configuration.Roles.ListenersMayPlay
-				? bot.Enqueue(query, by, origin)
-				: Task.FromResult<Result<Guid>>(Refusal.Forbidden));
+		Enqueuing(id, by).Then(bot => bot.Enqueue(query, by, origin));
+
+	/// <summary>Why the requester may not add anything to the queue; <c>null</c> when it may.</summary>
+	public Refusal? MayEnqueue(Guid id, Requester by) => Enqueuing(id, by) is Result<Bot>.Refused(var reason) ? reason : null;
 
 	/// <summary>The last played tracks, newest first.</summary>
 	public Result<IReadOnlyList<HistoryEntry>> History(Guid id, Requester by) =>
@@ -78,6 +78,16 @@ public sealed class BotService(BotManager manager, IVoiceIdentities identities)
 	public Task<Result<QueueItem>> Remove(Guid id, Guid item, Requester by) =>
 		Find(id, by, RequesterRole.Listener).Then(bot => bot.Remove(item, OwnItemsOnly(by)));
 
+	/// <summary>
+	/// Like <see cref="Remove"/>, for the item at a place in the queue as it is when the request arrives: from 1 for the item
+	/// that plays next. Any other number is not found.
+	/// </summary>
+	public Task<Result<QueueItem>> RemoveAt(Guid id, int number, Requester by) =>
+		Find(id, by, RequesterRole.Listener).Then(bot =>
+			bot.State.Queue is var queue && number >= 1 && number <= queue.Count
+				? bot.Remove(queue[number - 1].Id, OwnItemsOnly(by))
+				: Task.FromResult<Result<QueueItem>>(Refusal.ItemNotFound));
+
 	/// <param name="volume">From 0 to <see cref="PlayerView.MaxVolume"/>.</param>
 	public Task<Result<PlayerView>> SetVolume(Guid id, int volume, Requester by) =>
 		Find(id, by, RequesterRole.DJ).Then(bot => bot.SetVolume(volume));
@@ -86,6 +96,16 @@ public sealed class BotService(BotManager manager, IVoiceIdentities identities)
 	/// <param name="current">The item the requester saw playing; when another one plays by now, nothing is skipped.</param>
 	public Task<Result<PlayerView>> Skip(Guid id, Guid current, Requester by) =>
 		Find(id, by, RequesterRole.Listener).Then(bot => bot.Skip(current, OwnItemsOnly(by)));
+
+	/// <summary>
+	/// Like <see cref="Skip"/>, for what plays when the request arrives, so that two such requests at once skip one track.
+	/// </summary>
+	/// <returns>The item that was skipped.</returns>
+	public Task<Result<QueueItem>> SkipCurrent(Guid id, Requester by) =>
+		Find(id, by, RequesterRole.Listener).Then(async bot =>
+			bot.State.Player.Current is { } current
+				? (await bot.Skip(current.Id, OwnItemsOnly(by))).Then<QueueItem>(_ => current)
+				: Refusal.NothingPlaying);
 
 	/// <summary>
 	/// Lets the bot write in chat, after what it is writing already. For answers to chat commands; nothing happens for a bot
@@ -146,6 +166,11 @@ public sealed class BotService(BotManager manager, IVoiceIdentities identities)
 			return Refusal.Forbidden;
 		return manager.Find(id) is { } bot ? bot : Refusal.BotNotFound;
 	}
+
+	/// <summary>A Listener may add to the queue only when the chat roles of the bot allow it.</summary>
+	private Result<Bot> Enqueuing(Guid id, Requester by) =>
+		Find(id, by, RequesterRole.Listener).Then<Bot>(bot =>
+			by.IsAtLeast(RequesterRole.DJ) || bot.Configuration.Roles.ListenersMayPlay ? bot : Refusal.Forbidden);
 
 	/// <summary>The requester whose items alone a Listener may skip or remove; <c>null</c> for anyone's.</summary>
 	private static string? OwnItemsOnly(Requester by) => by.IsAtLeast(RequesterRole.DJ) ? null : by.Id;
