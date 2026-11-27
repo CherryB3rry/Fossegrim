@@ -16,6 +16,8 @@ internal sealed class FakeAudioPlayback : IAudioPlayback
 	/// <summary>The source that plays; <c>null</c> when nothing does.</summary>
 	public IAudioSource? Current { get; private set; }
 
+	public bool Paused { get; set; }
+
 	/// <summary>The next source the bot played.</summary>
 	public async Task<IAudioSource> NextPlayed() =>
 		await played.Reader.ReadAsync(TestContext.Current.CancellationToken).AsTask().WaitAsync(Patience);

@@ -38,6 +38,9 @@ internal sealed class BotClient(HttpClient client, Guid id, ObservedBotEvents? e
 
 	public Task<IReadOnlyList<QueueItem>> Queue() => client.Get<IReadOnlyList<QueueItem>>($"{Path}/queue");
 
+	/// <summary>Play, pause, resume, skip or stop.</summary>
+	public Task<HttpResponseMessage> Player(string action, object? body = null) => client.Post($"{Path}/player/{action}", body);
+
 	/// <summary>Waits until the player is in this state.</summary>
 	public Task<BotState> Plays(PlayerState expected) =>
 		Has(state => state.Player.State == expected, $"with a player that is {expected}");

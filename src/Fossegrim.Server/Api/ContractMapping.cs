@@ -73,6 +73,7 @@ internal static class ContractMapping
 		Core.Bots.PlayerState.Idle => Contracts.PlayerState.Idle,
 		Core.Bots.PlayerState.Starting => Contracts.PlayerState.Starting,
 		Core.Bots.PlayerState.Playing => Contracts.PlayerState.Playing,
+		Core.Bots.PlayerState.Paused => Contracts.PlayerState.Paused,
 		_ => throw new ArgumentOutOfRangeException(nameof(state), state, null),
 	};
 

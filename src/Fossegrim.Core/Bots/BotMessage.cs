@@ -34,6 +34,14 @@ internal abstract record BotMessage
 	/// <param name="Origin">Where to answer in chat; <c>null</c> for a request that did not come by chat.</param>
 	public sealed record Enqueue(string Query, Requester By, ChatOrigin? Origin) : Command<Result<Guid>>;
 
+	/// <summary>Resume what is paused, or start the queue.</summary>
+	public sealed record Play : Command<Result<PlayerView>>;
+
+	public sealed record Pause : Command<Result<PlayerView>>;
+
+	/// <summary>Write in chat, after what the bot is writing already.</summary>
+	public sealed record Answer(ChatTarget Target, ChatNotice Notice) : BotMessage;
+
 	/// <summary>The media source found what an item stands for.</summary>
 	public sealed record Resolved(Guid Item, IReadOnlyList<TrackInfo> Tracks) : BotMessage;
 

@@ -46,6 +46,15 @@ internal sealed class TeamSpeakPlayback : IAudioPlayback
 		previous?.Stop();
 	}
 
+	public bool Paused
+	{
+		set
+		{
+			lock (gate)
+				timer?.Paused = value;
+		}
+	}
+
 	public void Stop()
 	{
 		Track? stopped;

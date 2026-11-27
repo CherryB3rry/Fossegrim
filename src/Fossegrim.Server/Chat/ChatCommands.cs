@@ -4,8 +4,8 @@ using Fossegrim.Core.Bots;
 namespace Fossegrim.Server.Chat;
 
 /// <summary>
-/// The chat commands of TeamSpeak users: turns each into the same use case as the API. The bot answers by itself.
-/// Anything that is not a known command is ignored.
+/// The chat commands of TeamSpeak users: turns each into the same use case as the API, and decides where the answer goes.
+/// Answers that come later, such as what was added, the bot gives by itself. Anything that is not a known command is ignored.
 /// </summary>
 internal sealed partial class ChatCommands(BotService bots, ILogger<ChatCommands> logger) : IHostedService
 {
@@ -23,15 +23,33 @@ internal sealed partial class ChatCommands(BotService bots, ILogger<ChatCommands
 
 	private void OnMessage(Guid bot, ChatMessage message)
 	{
-		if (Parse(message.Text) is not { Command: var command, Argument: var argument })
+		if (Parse(message.Text) is not { Command: var name, Argument: var argument })
 			return;
-		switch (command)
+		var command = new Command(bot, RequesterOf(message.Sender), ChatOrigin.Of(message));
+		Task<Reply?>? handling = name switch
 		{
-		case "play":
-			_ = Run(bots.Enqueue(bot, argument, RequesterOf(message.Sender), ChatOrigin.Of(message)));
-			break;
-		}
+			"play" => Play(command, argument),
+			"pause" => Done(command, bots.Pause(bot, command.By), new ChatNotice.Paused()),
+			"resume" => Done(command, bots.Play(bot, command.By), new ChatNotice.Resumed()),
+			_ => null,
+		};
+		if (handling is not null)
+			_ = Run(bot, handling);
 	}
+
+	/// <summary>The bot confirms the item itself once it is resolved.</summary>
+	private async Task<Reply?> Play(Command command, string query) =>
+		await bots.Enqueue(command.Bot, query, command.By, command.Origin) is Result<Guid>.Refused(var reason)
+			? command.Refused(reason)
+			: null;
+
+	/// <summary>Confirms a command where it came from.</summary>
+	private static async Task<Reply?> Done<T>(Command command, Task<Result<T>> running, ChatNotice confirmation) =>
+		await running switch
+		{
+			Result<T>.Refused(var reason) => command.Refused(reason),
+			_ => new Reply(command.Origin.Answer, confirmation),
+		};
 
 	/// <summary>The name of the command in lower case and the rest of the message.</summary>
 	private static (string Command, string Argument)? Parse(string text)
@@ -48,11 +66,12 @@ internal sealed partial class ChatCommands(BotService bots, ILogger<ChatCommands
 	/// <summary>Until the owner can choose who controls the bot in chat, every TeamSpeak user is a DJ.</summary>
 	private static Requester RequesterOf(ChatSender sender) => new(sender.UniqueId, sender.Nickname, RequesterRole.DJ);
 
-	private async Task Run<T>(Task<Result<T>> command)
+	private async Task Run(Guid bot, Task<Reply?> handling)
 	{
 		try
 		{
-			await command;
+			if (await handling is var (target, notice))
+				bots.Answer(bot, target, notice);
 		}
 		catch (Exception e)
 		{
@@ -62,4 +81,13 @@ internal sealed partial class ChatCommands(BotService bots, ILogger<ChatCommands
 
 	[LoggerMessage(LogLevel.Error, "A chat command failed")]
 	private partial void LogFailed(Exception exception);
+
+	/// <summary>One chat command to one bot.</summary>
+	private sealed record Command(Guid Bot, Requester By, ChatOrigin Origin)
+	{
+		/// <summary>Refusals go to the requester alone.</summary>
+		public Reply Refused(Refusal reason) => new(Origin.Private, new ChatNotice.Refused(reason));
+	}
+
+	private sealed record Reply(ChatTarget Target, ChatNotice Notice);
 }

@@ -60,6 +60,10 @@ internal static class ResultMapping
 				"The last Owner cannot be revoked. Make another device Owner first."),
 			Refusal.LinkNotAllowed => (StatusCodes.Status400BadRequest,
 				"Only http and https links to YouTube can be played."),
+			Refusal.NothingPlaying => (StatusCodes.Status409Conflict,
+				"Nothing is playing."),
+			Refusal.QueueEmpty => (StatusCodes.Status409Conflict,
+				"The queue is empty."),
 			_ => throw new ArgumentOutOfRangeException(nameof(reason), reason, null),
 		};
 	}

@@ -19,6 +19,12 @@ public abstract record ChatNotice
 	/// <summary>Nothing could be found for a link that was accepted at first.</summary>
 	/// <param name="Reason">What the media source said.</param>
 	public sealed record NotFound(string Link, string Reason) : ChatNotice;
+
+	/// <summary>The player was paused as asked.</summary>
+	public sealed record Paused : ChatNotice;
+
+	/// <summary>The player plays again, or starts the queue, as asked.</summary>
+	public sealed record Resumed : ChatNotice;
 }
 
 /// <summary>Port: the words of the chat notices.</summary>

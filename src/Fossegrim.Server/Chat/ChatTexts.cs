@@ -15,6 +15,8 @@ internal sealed class ChatTexts : IChatTexts
 		ChatNotice.NowPlaying(var track, var requestedBy) => $"Now playing: {track.Title}, requested by {requestedBy}",
 		ChatNotice.Refused(var reason) => Format(reason),
 		ChatNotice.NotFound(var link, var reason) => $"Cannot play {link}: {reason}",
+		ChatNotice.Paused => "Paused.",
+		ChatNotice.Resumed => "Resumed.",
 		_ => throw new ArgumentOutOfRangeException(nameof(notice), notice, null),
 	};
 
@@ -23,6 +25,8 @@ internal sealed class ChatTexts : IChatTexts
 		Refusal.LinkNotAllowed => "Only YouTube links can be played.",
 		Refusal.MailboxFull or Refusal.NoAnswer => "The bot is too busy. Try again later.",
 		Refusal.Forbidden => "You are not allowed to do this.",
+		Refusal.NothingPlaying => "Nothing is playing.",
+		Refusal.QueueEmpty => "The queue is empty.",
 		_ => "This did not work.",
 	};
 

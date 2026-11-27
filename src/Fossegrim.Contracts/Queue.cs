@@ -47,4 +47,8 @@ public enum PlayerState
 
 	[JsonStringEnumMemberName("playing")]
 	Playing,
+
+	/// <summary>The current item waits where it was paused.</summary>
+	[JsonStringEnumMemberName("paused")]
+	Paused,
 }

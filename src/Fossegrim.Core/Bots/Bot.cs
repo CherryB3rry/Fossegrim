@@ -242,6 +242,18 @@ internal sealed partial class Bot
 			Handle(enqueue);
 			break;
 
+		case BotMessage.Play play:
+			play.Reply.SetResult(HandlePlay());
+			break;
+
+		case BotMessage.Pause pause:
+			pause.Reply.SetResult(HandlePause());
+			break;
+
+		case BotMessage.Answer(var target, var notice):
+			Tell(target, notice);
+			break;
+
 		case BotMessage.Resolved(var item, var tracks):
 			OnResolved(item, tracks);
 			break;

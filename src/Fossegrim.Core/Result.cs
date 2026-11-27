@@ -57,4 +57,10 @@ public enum Refusal
 
 	/// <summary>Only http and https links to the hosts of a media source can be played.</summary>
 	LinkNotAllowed,
+
+	/// <summary>The player is idle.</summary>
+	NothingPlaying,
+
+	/// <summary>There is nothing to play.</summary>
+	QueueEmpty,
 }

@@ -31,4 +31,7 @@ public enum PlayerState
 
 	/// <summary>The audio of the current item is being sent.</summary>
 	Playing,
+
+	/// <summary>The current item waits where it was paused.</summary>
+	Paused,
 }

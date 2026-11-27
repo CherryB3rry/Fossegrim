@@ -14,6 +14,9 @@ public interface IAudioPlayback
 
 	/// <summary>Disposes the current source, if there is one, and sends nothing more.</summary>
 	void Stop();
+
+	/// <summary>Whether the current source waits where it is instead of being sent. Each source starts unpaused.</summary>
+	bool Paused { set; }
 }
 
 public abstract record PlaybackEvent(IAudioSource Source)

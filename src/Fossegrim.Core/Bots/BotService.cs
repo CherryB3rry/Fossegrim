@@ -45,6 +45,20 @@ public sealed class BotService(BotManager manager, IVoiceIdentities identities)
 	public Task<Result<Guid>> Enqueue(Guid id, string query, Requester by, ChatOrigin? origin = null) =>
 		Find(id, by, RequesterRole.Listener).Then(bot => bot.Enqueue(query, by, origin));
 
+	/// <summary>Resumes what is paused, or starts the queue when nothing plays.</summary>
+	public Task<Result<PlayerView>> Play(Guid id, Requester by) =>
+		Find(id, by, RequesterRole.DJ).Then(bot => bot.Play());
+
+	/// <summary>Holds the current item where it is.</summary>
+	public Task<Result<PlayerView>> Pause(Guid id, Requester by) =>
+		Find(id, by, RequesterRole.DJ).Then(bot => bot.Pause());
+
+	/// <summary>
+	/// Lets the bot write in chat, after what it is writing already. For answers to chat commands; nothing happens for a bot
+	/// that does not exist.
+	/// </summary>
+	public void Answer(Guid id, ChatTarget target, ChatNotice notice) => manager.Find(id)?.Answer(target, notice);
+
 	/// <summary>Every chat message to any of the bots, with the ID of the bot. Raised on any thread.</summary>
 	public event Action<Guid, ChatMessage>? ChatMessageReceived
 	{

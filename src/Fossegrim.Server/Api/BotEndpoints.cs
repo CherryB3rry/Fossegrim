@@ -34,6 +34,18 @@ internal static class BotEndpoints
 			(await service.Enqueue(id, request.Query ?? "", user.ToRequester()))
 			.ToHttp(item => TypedResults.Accepted($"/api/v1/bots/{id}/queue", new EnqueueResponse(item))));
 
+		var player = bots.MapGroup("/{id:guid}/player");
+
+		// Resuming what is paused starts the queue when nothing plays, and the other way round.
+		player.MapPost("/play", async (Guid id, BotService service, ClaimsPrincipal user) =>
+			(await service.Play(id, user.ToRequester())).ToHttp(Player));
+
+		player.MapPost("/resume", async (Guid id, BotService service, ClaimsPrincipal user) =>
+			(await service.Play(id, user.ToRequester())).ToHttp(Player));
+
+		player.MapPost("/pause", async (Guid id, BotService service, ClaimsPrincipal user) =>
+			(await service.Pause(id, user.ToRequester())).ToHttp(Player));
+
 		bots.MapGet("/{id:guid}/settings", (Guid id, BotService service, ClaimsPrincipal user) =>
 			service.Configuration(id, user.ToRequester()).ToHttp(current => TypedResults.Ok(current.ToContract())));
 
@@ -49,6 +61,9 @@ internal static class BotEndpoints
 	/// <summary>The bot has started what was asked for; its state will tell how that goes on.</summary>
 	private static IResult Accepted(Core.Bots.BotState state) =>
 		TypedResults.Accepted($"/api/v1/bots/{state.Id}/state", state.ToContract());
+
+	/// <summary>The player right after the command; its events tell how it goes on.</summary>
+	private static IResult Player(PlayerView player) => TypedResults.Ok(player.ToContract());
 
 	private static BotSettings Settings(this BotSettingsRequest request) =>
 		new(request.ServerAddress ?? "", request.Nickname ?? "", request.Channel);

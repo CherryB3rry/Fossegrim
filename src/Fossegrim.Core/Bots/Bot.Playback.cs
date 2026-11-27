@@ -11,9 +11,6 @@ internal sealed partial class Bot
 	// Where to answer the requests that came by chat, for the items that are still being resolved.
 	private readonly Dictionary<Guid, ChatOrigin> origins = [];
 
-	// What was given to the playback last; null when nothing plays.
-	private IAudioSource? playing;
-
 	// Whether the items that were being resolved when the server stopped are being resolved again.
 	private bool resolvingStoredItems;
 
@@ -28,6 +25,9 @@ internal sealed partial class Bot
 
 	public async Task<Result<Guid>> Enqueue(string query, Requester by, ChatOrigin? origin) =>
 		(await Ask(new BotMessage.Enqueue(query, by, origin))).Then(enqueued => enqueued);
+
+	/// <summary>Writes in chat after what the bot is writing already; nothing when the bot has too much to do.</summary>
+	public void Answer(ChatTarget target, ChatNotice notice) => mailbox.Writer.TryWrite(new BotMessage.Answer(target, notice));
 
 	/// <summary>Called by the loop when it starts, also after a crash.</summary>
 	private void StartPlayback()
@@ -59,7 +59,6 @@ internal sealed partial class Bot
 		var (query, by, origin) = command;
 		if (media.Find(query) is not Result<(IMediaSource, string Link)>.Ok((_, var link)))
 		{
-			Tell(origin?.Private, new ChatNotice.Refused(Refusal.LinkNotAllowed));
 			command.Reply.SetResult(Refusal.LinkNotAllowed);
 			return;
 		}
@@ -94,74 +93,6 @@ internal sealed partial class Bot
 		StartIfIdle();
 	}
 
-	private void OnStreamOpened(Guid id, IAudioSource source)
-	{
-		if (state.Player is not { State: PlayerState.Starting, Current.Id: var current } || current != id)
-		{
-			source.Dispose();
-			return;
-		}
-		playing = source;
-		Audio.Play(source);
-	}
-
-	private void OnStreamFailed(Guid id, string reason)
-	{
-		if (state.Player is not { State: PlayerState.Starting, Current: { } current } || current.Id != id)
-			return;
-		errors.PlaybackFailed(Id, current.Link, reason);
-		PlayNext();
-	}
-
-	private void Handle(PlaybackEvent change)
-	{
-		if (change.Source != playing || state.Player.Current is not { Track: { } track } current)
-			return;
-		switch (change)
-		{
-		case PlaybackEvent.Started when state.Player.State == PlayerState.Starting:
-			Change(state with { Player = state.Player with { State = PlayerState.Playing } });
-			Tell(ChatTarget.Channel.Instance, new ChatNotice.NowPlaying(track, current.RequestedBy.Name));
-			Describe(track.Title);
-			break;
-
-		case PlaybackEvent.Ended(_, var reason):
-			playing = null;
-			if (reason == TrackEndReason.Error)
-				errors.PlaybackFailed(Id, current.Link, "The stream broke off.");
-			PlayNext();
-			break;
-		}
-	}
-
-	private void StartIfIdle()
-	{
-		if (state.Player.State == PlayerState.Idle)
-			PlayNext();
-	}
-
-	/// <summary>Starts the first item of the queue, if it can start; otherwise nothing plays.</summary>
-	private void PlayNext()
-	{
-		if (state.Connection.State == ConnectionState.Connected && state.Queue.FirstOrDefault() is { IsResolved: true } next)
-		{
-			Change(state with { Queue = state.Queue.RemoveAt(0), Player = new PlayerView(PlayerState.Starting, next) });
-			_ = OpenAsync(next);
-			return;
-		}
-		if (state.Player.State == PlayerState.Idle)
-			return;
-		StopAudio();
-		Change(state with { Player = PlayerView.Idle });
-		Describe("");
-	}
-
-	private void StopAudio()
-	{
-		playing = null;
-		Audio.Stop();
-	}
-
 	private void Resolve(QueueItem item) => _ = ResolveAsync(item);
 
 	private async Task ResolveAsync(QueueItem item)
@@ -184,32 +115,6 @@ internal sealed partial class Bot
 			result = new BotMessage.NotResolved(item.Id, ReasonOf(e));
 		}
 		await Post(result);
-	}
-
-	/// <summary>Gets a fresh stream for the item and opens its audio.</summary>
-	private async Task OpenAsync(QueueItem item)
-	{
-		await LeaveTheLoop(Task.CompletedTask);
-		IAudioSource? opened = null;
-		BotMessage result;
-		try
-		{
-			var track = item.Track!;
-			var source = media.Of(track) ?? throw new MediaException("The source of this track is gone.");
-			var stream = await source.GetStreamAsync(track, stopping.Token);
-			opened = await audioSources.OpenAsync(stream, TimeSpan.Zero, stopping.Token);
-			result = new BotMessage.StreamOpened(item.Id, opened);
-		}
-		catch (OperationCanceledException) when (stopping.IsCancellationRequested)
-		{
-			return;
-		}
-		catch (Exception e)
-		{
-			result = new BotMessage.StreamFailed(item.Id, ReasonOf(e));
-		}
-		if (!await Post(result))
-			opened?.Dispose();
 	}
 
 	private static string ReasonOf(Exception e) =>
