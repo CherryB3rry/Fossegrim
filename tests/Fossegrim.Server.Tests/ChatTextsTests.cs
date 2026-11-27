@@ -30,6 +30,7 @@ public sealed class ChatTextsTests
 		new ChatNotice.Queue([], 0),
 		new ChatNotice.Queue([Item, Item with { Track = null }], 5),
 		new ChatNotice.Help(),
+		new ChatNotice.PlayUsage(),
 		new ChatNotice.Paused(),
 		new ChatNotice.Resumed(),
 		new ChatNotice.Stopped(),

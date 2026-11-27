@@ -50,6 +50,7 @@ internal sealed class ChatTexts : IChatTexts
 			ChatNotice.Current(var player) => Format(player),
 			ChatNotice.Queue queue => Format(queue),
 			ChatNotice.Help => Text("Help"),
+			ChatNotice.PlayUsage => Text("PlayUsage"),
 			ChatNotice.Paused => Text("Paused"),
 			ChatNotice.Resumed => Text("Resumed"),
 			ChatNotice.Stopped => Text("Stopped"),

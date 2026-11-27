@@ -38,6 +38,9 @@ public abstract record ChatNotice
 	/// <summary>The chat commands.</summary>
 	public sealed record Help : ChatNotice;
 
+	/// <summary>How <c>!play</c> is used, for one that names nothing to play.</summary>
+	public sealed record PlayUsage : ChatNotice;
+
 	/// <summary>The player was paused as asked.</summary>
 	public sealed record Paused : ChatNotice;
 
