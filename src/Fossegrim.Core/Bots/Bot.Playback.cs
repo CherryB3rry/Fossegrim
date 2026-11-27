@@ -135,31 +135,34 @@ internal sealed partial class Bot
 		await Post(result);
 	}
 
+	/// <summary>In the language the server settings have when it is written.</summary>
 	/// <param name="target"><c>null</c> to tell nobody.</param>
 	private void Tell(ChatTarget? target, ChatNotice notice)
 	{
 		if (target is not null)
-			chatWork = SendAsync(chatWork, texts.Format(notice), (text, cancellation) => voice.SendChatAsync(target, text, cancellation));
+			chatWork = SendAsync(chatWork, cancellation =>
+				voice.SendChatAsync(target, texts.Format(notice, settings.Load().Language), cancellation));
 	}
 
 	/// <summary>Says in the channel what plays, unless an Owner turned that off.</summary>
 	private void Announce(ChatNotice.NowPlaying notice) =>
-		chatWork = SendAsync(chatWork, texts.Format(notice), async (text, cancellation) =>
+		chatWork = SendAsync(chatWork, async cancellation =>
 		{
-			if (settings.Load().NowPlayingMessage)
-				await voice.SendChatAsync(ChatTarget.Channel.Instance, text, cancellation);
+			if (settings.Load() is { NowPlayingMessage: true, Language: var language })
+				await voice.SendChatAsync(ChatTarget.Channel.Instance, texts.Format(notice, language), cancellation);
 		});
 
 	private void Describe(string text) =>
-		chatWork = SendAsync(chatWork, text, voice.SetDescriptionAsync);
+		chatWork = SendAsync(chatWork, cancellation => voice.SetDescriptionAsync(text, cancellation));
 
-	private async Task SendAsync(Task previous, string text, Func<string, CancellationToken, Task> send)
+	/// <summary>Runs off the loop, after what was sent before.</summary>
+	private async Task SendAsync(Task previous, Func<CancellationToken, Task> send)
 	{
 		await LeaveTheLoop(previous);
 		using var timeout = new CancellationTokenSource(ChatTimeout, time);
 		try
 		{
-			await send(text, timeout.Token);
+			await send(timeout.Token);
 		}
 		catch (Exception)
 		{

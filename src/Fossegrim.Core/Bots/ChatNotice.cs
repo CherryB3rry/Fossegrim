@@ -1,4 +1,5 @@
 using Fossegrim.Core.Media;
+using Fossegrim.Core.Settings;
 
 namespace Fossegrim.Core.Bots;
 
@@ -58,7 +59,7 @@ public abstract record ChatNotice
 /// <summary>Port: the words of the chat notices.</summary>
 public interface IChatTexts
 {
-	string Format(ChatNotice notice);
+	string Format(ChatNotice notice, Language language);
 }
 
 /// <summary>Where the bot answers a request that came in by chat, now or later.</summary>
