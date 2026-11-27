@@ -58,6 +58,15 @@ internal sealed class ProgramRun : IDisposable
 		}
 	}
 
+	/// <summary>Waits until the program has ended by itself and returns its exit code.</summary>
+	public async Task<int> Exited(CancellationToken cancellationToken)
+	{
+		using var patience = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+		patience.CancelAfter(Patience);
+		await process.WaitForExitAsync(patience.Token);
+		return process.ExitCode;
+	}
+
 	/// <summary>Ends the program and returns what it wrote to standard output and standard error.</summary>
 	public (string Output, string Error) Stop()
 	{
