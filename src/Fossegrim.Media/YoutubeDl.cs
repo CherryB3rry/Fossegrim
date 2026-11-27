@@ -34,9 +34,9 @@ internal sealed class YoutubeDl(IProcessRunner runner, MediaTools tools)
 
 	private async Task<JsonYtdlDump> Run(string[] arguments, CancellationToken cancellationToken)
 	{
-		var result = await runner.RunAsync(new ProcessRequest(tools.YtDlp, arguments), TrackLimits, cancellationToken);
+		var result = await runner.RunAsync(new ProcessRequest(tools.YtDlp, [.. tools.YtDlpOptions, .. arguments]), TrackLimits, cancellationToken);
 		if (result.ExitCode != 0)
-			throw new MediaException(ErrorOf(result.Error));
+			throw Failure(result.Error);
 		return ParseResponse<JsonYtdlDump>(result.Output);
 	}
 
@@ -55,6 +55,14 @@ internal sealed class YoutubeDl(IProcessRunner runner, MediaTools tools)
 			throw new MediaException("yt-dlp gave an answer that cannot be read.", ex);
 		}
 		return res ?? throw new MediaException("yt-dlp gave no answer.");
+	}
+
+	private MediaException Failure(string error)
+	{
+		if (!YtDlpErrors.MeanTooOld(error))
+			return new MediaException(ErrorOf(error));
+		tools.ReportYtDlpTooOld();
+		return new MediaException("yt-dlp is too old for YouTube.");
 	}
 
 	/// <summary>The last error yt-dlp printed, without its prefix: "ERROR: [youtube] id: This video is unavailable".</summary>

@@ -93,6 +93,49 @@ public sealed class YoutubeSourceTests
 		Assert.Equal("This video is unavailable", error.Message);
 	}
 
+	[Fact]
+	public async Task YtDlpIsGivenTheCheckedDenoAsItsJavaScriptRuntime()
+	{
+		runner.AnswerWith("track.json");
+		var withDeno = new YoutubeSource(runner, new MediaTools("/opt/yt-dlp", "/opt/ffmpeg", "/opt/deno/deno"));
+
+		await withDeno.ResolveAsync(Zoo, 1, TestContext.Current.CancellationToken);
+		await withDeno.GetStreamAsync(new TrackInfo("youtube", Zoo, "Me at the zoo", null), TestContext.Current.CancellationToken);
+
+		Assert.All(runner.Runs, run => Assert.Equal(["--js-runtimes", "deno:/opt/deno/deno"], run.Request.Arguments.Take(2)));
+	}
+
+	[Theory]
+	[InlineData("too-old.stderr.txt")]
+	[InlineData("unknown-js-runtimes-option.stderr.txt")]
+	public async Task ErrorThatMeansYtDlpIsTooOldIsReported(string recordedError)
+	{
+		var tools = new MediaTools("/opt/yt-dlp", "/opt/ffmpeg");
+		var reports = 0;
+		tools.YtDlpTooOld += () => reports++;
+		runner.AnswerWith("", exitCode: 1, recordedError: recordedError);
+
+		var error = await Assert.ThrowsAsync<MediaException>(() =>
+			new YoutubeSource(runner, tools).ResolveAsync(Zoo, 1, TestContext.Current.CancellationToken));
+
+		Assert.Equal("yt-dlp is too old for YouTube.", error.Message);
+		Assert.Equal(1, reports);
+	}
+
+	[Fact]
+	public async Task OtherErrorsAreNotTakenForAnOldYtDlp()
+	{
+		var tools = new MediaTools("/opt/yt-dlp", "/opt/ffmpeg");
+		var reports = 0;
+		tools.YtDlpTooOld += () => reports++;
+		runner.AnswerWith("", exitCode: 1, recordedError: "unavailable.stderr.txt");
+
+		await Assert.ThrowsAsync<MediaException>(() =>
+			new YoutubeSource(runner, tools).ResolveAsync(Zoo, 1, TestContext.Current.CancellationToken));
+
+		Assert.Equal(0, reports);
+	}
+
 	[Theory]
 	[InlineData("")]
 	[InlineData("not json")]

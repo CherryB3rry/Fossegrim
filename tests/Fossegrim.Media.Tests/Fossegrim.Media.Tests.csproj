@@ -23,7 +23,12 @@
         <ProjectReference Include="..\..\src\Fossegrim.Media\Fossegrim.Media.csproj"/>
     </ItemGroup>
 
-    <!-- Outputs of yt-dlp 2026.10.26, recorded by hand. Stream addresses are shortened to example hosts. -->
+    <!--
+        Outputs of yt-dlp 2026.10.26, recorded by hand. Stream addresses are shortened to example hosts.
+        too-old.stderr.txt and unknown-js-runtimes-option.stderr.txt are put together from the messages in yt-dlp's source.
+        yt-dlp-release/ holds the release 2026.11.23 as GitHub's API and the release page gave it, without the fields
+        Fossegrim does not read.
+    -->
     <ItemGroup>
         <None Include="Recorded/**" CopyToOutputDirectory="PreserveNewest"/>
     </ItemGroup>
