@@ -3,7 +3,9 @@ using Fossegrim.Core.Media;
 namespace Fossegrim.Core.Bots;
 
 /// <summary>Something someone asked to play.</summary>
-/// <param name="Link">The link as it was given, never a stream address.</param>
+/// <param name="Link">
+/// The link or search term as it was given, never a stream address; for a track of a playlist, the link of the track.
+/// </param>
 /// <param name="Track"><c>null</c> while the link is being resolved.</param>
 public sealed record QueueItem(Guid Id, string Link, RequestedBy RequestedBy, TrackInfo? Track)
 {

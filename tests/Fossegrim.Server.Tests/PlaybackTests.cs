@@ -44,10 +44,9 @@ public sealed class PlaybackTests : BotTest
 	[InlineData("https://youtube.com.example.net/watch?v=jNQXAC9IVRw")]
 	[InlineData("ftp://www.youtube.com/watch?v=jNQXAC9IVRw")]
 	[InlineData("file:///etc/passwd")]
-	[InlineData("javascript:alert(1)")]
-	[InlineData("www.youtube.com/watch?v=jNQXAC9IVRw")]
-	[InlineData("--exec=rm -rf /")]
+	[InlineData("https://exa mple.com/watch")]
 	[InlineData("")]
+	[InlineData("   ")]
 	public async Task OnlyLinksToYouTubeAreAccepted(string query)
 	{
 		var (_, bot) = await StartWithBot();

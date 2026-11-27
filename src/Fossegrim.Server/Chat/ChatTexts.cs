@@ -12,6 +12,7 @@ internal sealed class ChatTexts : IChatTexts
 		ChatNotice.Added(var track, var position) => track.Duration is { } duration
 			? $"Added: {track.Title} ({Format(duration)}), position {position}"
 			: $"Added: {track.Title}, position {position}",
+		ChatNotice.PlaylistAdded(var count, var limit) => $"{count} tracks added (max. {limit})",
 		ChatNotice.NowPlaying(var track, var requestedBy) => $"Now playing: {track.Title}, requested by {requestedBy}",
 		ChatNotice.Refused(var reason) => Format(reason),
 		ChatNotice.NotFound(var link, var reason) => $"Cannot play {link}: {reason}",

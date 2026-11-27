@@ -1,4 +1,5 @@
 using Fossegrim.Core.Media;
+using Fossegrim.Core.Settings;
 
 namespace Fossegrim.Core.Bots;
 
@@ -9,4 +10,5 @@ internal sealed record BotDependencies(
 	MediaSources Media,
 	IAudioSourceFactory AudioSources,
 	IChatTexts Texts,
+	IServerSettingsStore Settings,
 	TimeProvider Time);
