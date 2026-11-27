@@ -88,9 +88,7 @@ public sealed partial class ToolManager : IMediaToolSwitch, IAsyncDisposable
 			lock (gate)
 				current = settings;
 			var ffmpeg = await FindAsync(null, "ffmpeg", ["-version"], FfmpegVersion(), cancellationToken);
-			var deno = await FindAsync(current.DenoPath, "deno", ["--version"], DenoVersion(), cancellationToken);
-			if (deno.Status.State == ToolState.Found && System.Version.Parse(deno.Status.Version!) < MinimumDeno)
-				deno = deno with { Status = deno.Status with { State = ToolState.TooOld } };
+			var deno = Usable(await FindAsync(current.DenoPath, "deno", ["--version"], DenoVersion(), cancellationToken));
 			var ytDlp = current.YtDlp == YtDlpSource.System
 				? await FindAsync(current.YtDlpPath, "yt-dlp", ["--ignore-config", "--version"], YtDlpVersion(), cancellationToken)
 				: await ManagedAsync(current.YtDlpUpdates, cancellationToken);
@@ -251,6 +249,21 @@ public sealed partial class ToolManager : IMediaToolSwitch, IAsyncDisposable
 		return true;
 	}
 
+	/// <summary>
+	/// A Deno is used only when its version is known to be new enough. One whose version cannot be read counts as missing.
+	/// </summary>
+	private Found Usable(Found deno)
+	{
+		if (deno.Status.State != ToolState.Found)
+			return deno;
+		if (!System.Version.TryParse(deno.Status.Version, out var version))
+		{
+			LogDenoVersionUnknown(deno.Path!);
+			return new Found(null, ToolStatus.Missing);
+		}
+		return version < MinimumDeno ? deno with { Status = deno.Status with { State = ToolState.TooOld } } : deno;
+	}
+
 	/// <param name="path">What the Owner set, or <c>null</c> to look on the search path.</param>
 	private async Task<Found> FindAsync(string? path, string name, string[] arguments, Regex version,
 		CancellationToken cancellationToken) =>
@@ -315,6 +328,9 @@ public sealed partial class ToolManager : IMediaToolSwitch, IAsyncDisposable
 
 	[LoggerMessage(LogLevel.Debug, "{Program} does not run: {Reason}")]
 	private partial void LogProbeFailed(string program, string reason);
+
+	[LoggerMessage(LogLevel.Warning, "The version of {Program} cannot be read, so it is not used")]
+	private partial void LogDenoVersionUnknown(string program);
 
 	[LoggerMessage(LogLevel.Warning, "yt-dlp {Version} is too old for YouTube")]
 	private partial void LogTooOld(string? version);

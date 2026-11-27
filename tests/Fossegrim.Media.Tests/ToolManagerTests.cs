@@ -268,6 +268,24 @@ public sealed class ToolManagerTests : IAsyncDisposable
 		Assert.Null(tools.Deno);
 	}
 
+	[Theory]
+	[InlineData("deno (stable, release, x86_64-unknown-linux-gnu)\n")]
+	[InlineData("Deno version 3\n")]
+	public async Task DenoWithAVersionThatCannotBeReadIsNotUsedAndTheOtherToolsAreStillChecked(string output)
+	{
+		runner.Install(searchPath.Add("deno"), output);
+		runner.Install(searchPath.Add("ffmpeg"), "ffmpeg version 8.0 Copyright (c) 2000-2025 the FFmpeg developers\n");
+		runner.Install(searchPath.Add("yt-dlp"), "2026.10.26\n");
+		manager.ApplySettings(ToolSettings.Default with { YtDlp = YtDlpSource.System });
+
+		await Check();
+
+		Assert.Equal(new ToolStatus(ToolState.Missing, null), manager.Status.Deno);
+		Assert.Null(tools.Deno);
+		Assert.Equal(new ToolStatus(ToolState.Found, "8.0"), manager.Status.Ffmpeg);
+		Assert.Equal(new ToolStatus(ToolState.Found, "2026.10.26"), manager.Status.YtDlp);
+	}
+
 	[Fact]
 	public async Task DenoCanHaveItsOwnPath()
 	{
