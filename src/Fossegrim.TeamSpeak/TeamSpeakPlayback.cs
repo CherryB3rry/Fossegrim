@@ -90,10 +90,21 @@ internal sealed class TeamSpeakPlayback : IAudioPlayback
 	}
 
 	/// <summary>One source as the timer reads it. Read on the thread of the timer only.</summary>
+	/// <summary>
+	/// One source as the timer reads it. Read on the thread of the timer only. Once stopped, it is never read again and
+	/// reports nothing more.
+	/// </summary>
 	private sealed class Track(IAudioSource source, Action<PlaybackEvent> changed) : IAudioPassiveProducer
 	{
-		private readonly Lock gate = new();
+		/// <summary>How long stopping waits for a read that does not end when its source is disposed.</summary>
+		private static readonly TimeSpan ReadEndTimeout = TimeSpan.FromSeconds(1);
+
+		// Guards stopped and reading; waited on for the end of a read.
+		private readonly object gate = new();
 		private bool stopped;
+		private bool reading;
+
+		// Used on the thread of the timer only.
 		private bool started;
 		private bool ended;
 		private long sent;
@@ -101,8 +112,28 @@ internal sealed class TeamSpeakPlayback : IAudioPlayback
 		public int Read(Span<byte> data, out Meta? meta)
 		{
 			meta = null;
-			if (ended)
-				return 0;
+			lock (gate)
+			{
+				if (stopped || ended)
+					return 0;
+				reading = true;
+			}
+			try
+			{
+				return ReadSource(data);
+			}
+			finally
+			{
+				lock (gate)
+				{
+					reading = false;
+					Monitor.PulseAll(gate);
+				}
+			}
+		}
+
+		private int ReadSource(Span<byte> data)
+		{
 			int read;
 			var reason = TrackEndReason.Finished;
 			try
@@ -133,11 +164,21 @@ internal sealed class TeamSpeakPlayback : IAudioPlayback
 			return 0;
 		}
 
+		/// <summary>
+		/// Disposes the source, which ends a read that waits for it, such as one of a stalled ffmpeg, and waits for that read
+		/// to end; usually it has already.
+		/// </summary>
 		public void Stop()
 		{
 			lock (gate)
 				stopped = true;
 			source.Dispose();
+			lock (gate)
+			{
+				var deadline = Environment.TickCount64 + (long)ReadEndTimeout.TotalMilliseconds;
+				while (reading && Environment.TickCount64 < deadline)
+					Monitor.Wait(gate, TimeSpan.FromMilliseconds(Math.Max(1, deadline - Environment.TickCount64)));
+			}
 		}
 
 		private void Report(PlaybackEvent change)

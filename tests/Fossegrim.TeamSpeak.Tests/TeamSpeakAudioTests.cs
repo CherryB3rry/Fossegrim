@@ -95,6 +95,25 @@ public sealed class TeamSpeakAudioTests : IAsyncDisposable
 	}
 
 	[Fact]
+	public async Task StopReturnsOnlyOnceTheReadOfTheSourceHasEnded()
+	{
+		await Connect();
+		var source = new WaitingSource();
+		connection.Audio.Play(source);
+		Assert.Equal(new PlaybackEvent.Started(source), await NextChange());
+		await source.Waits.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+		connection.Audio.Stop();
+
+		Assert.True(source.IsDisposed);
+		Assert.False(source.IsReading);
+		var reads = source.Reads;
+		await Task.Delay(100, TestContext.Current.CancellationToken);
+		Assert.Equal(reads, source.Reads);
+		Assert.False(changes.Reader.TryRead(out _));
+	}
+
+	[Fact]
 	public async Task SourcePlaysAlsoWhileNotConnected()
 	{
 		var source = new PcmSource(frames: 2);
@@ -171,6 +190,44 @@ public sealed class TeamSpeakAudioTests : IAsyncDisposable
 		connection.Audio.Stop();
 		await connection.DisconnectAsync(TestContext.Current.CancellationToken);
 		await server.DisposeAsync();
+	}
+
+	/// <summary>One frame, then waits for more until it is disposed, as ffmpeg does for a stream that stalls.</summary>
+	private sealed class WaitingSource : IAudioSource
+	{
+		private readonly ManualResetEventSlim disposed = new();
+		private readonly TaskCompletionSource waits = new(TaskCreationOptions.RunContinuationsAsynchronously);
+		private int reads;
+		private volatile bool reading;
+
+		public Task Waits => waits.Task;
+
+		public int Reads => Volatile.Read(ref reads);
+
+		public bool IsReading => reading;
+
+		public bool IsDisposed => disposed.IsSet;
+
+		public int Read(Span<byte> pcm)
+		{
+			reading = true;
+			try
+			{
+				if (Interlocked.Increment(ref reads) == 1)
+					return FrameBytes;
+				waits.TrySetResult();
+				disposed.Wait();
+				// Like the output of a killed process, which takes a moment to close.
+				Thread.Sleep(20);
+				throw new MediaException("The stream broke off.");
+			}
+			finally
+			{
+				reading = false;
+			}
+		}
+
+		public void Dispose() => disposed.Set();
 	}
 
 	/// <summary>A tone of some frames, then the end or a break.</summary>
