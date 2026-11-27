@@ -21,9 +21,14 @@ internal sealed class SqliteBotStore(Database database) : IBotStore
 			row => (Bot: row.GetGuid(0), Entry: new HistoryEntry(row.GetString(1), row.GetString(2), row.GetString(3),
 				DateTimeOffset.FromUnixTimeMilliseconds(row.GetInt64(4)))))
 			.ToLookup(row => row.Bot, row => row.Entry);
+		var djGroups = connection.ToList("SELECT bot_id, group_id FROM dj_groups ORDER BY rowid",
+			row => (Bot: row.GetGuid(0), Group: row.GetString(1))).ToLookup(row => row.Bot, row => row.Group);
+		var djUsers = connection.ToList("SELECT bot_id, unique_id FROM dj_users ORDER BY rowid",
+			row => (Bot: row.GetGuid(0), User: row.GetString(1))).ToLookup(row => row.Bot, row => row.User);
 		return connection.ToList(
 			"""
-			SELECT id, server_address, nickname, channel, should_connect, last_channel
+			SELECT id, server_address, nickname, channel, should_connect, last_channel,
+				chat_control, channel_only, listeners_may_play
 			FROM bots ORDER BY created_at, rowid
 			""",
 			row => new StoredBot(
@@ -31,7 +36,9 @@ internal sealed class SqliteBotStore(Database database) : IBotStore
 				new BotSettings(row.GetString(1), row.GetString(2), row.IsDBNull(3) ? null : row.GetString(3)),
 				new BotRuntime(row.GetBoolean(4), row.IsDBNull(5) ? null : row.GetString(5)),
 				queues[row.GetGuid(0)].ToList(),
-				histories[row.GetGuid(0)].ToList()));
+				histories[row.GetGuid(0)].ToList(),
+				new ChatRoles(Enum.Parse<ChatControl>(row.GetString(6)), djGroups[row.GetGuid(0)].ToList(),
+					djUsers[row.GetGuid(0)].ToList(), row.GetBoolean(7), row.GetBoolean(8))));
 	}
 
 	public void SaveQueue(Guid bot, IReadOnlyList<QueueItem> queue)
@@ -102,20 +109,47 @@ internal sealed class SqliteBotStore(Database database) : IBotStore
 	public void Add(StoredBot bot, DateTimeOffset createdAt)
 	{
 		using var connection = database.Open();
+		using var transaction = connection.BeginTransaction();
 		connection.Execute(
 			"""
 			INSERT INTO bots (id, server_address, nickname, channel, should_connect, last_channel, created_at)
 			VALUES ($id, $serverAddress, $nickname, $channel, $shouldConnect, $lastChannel, $createdAt)
 			""",
 			[Id(bot.Id), .. Columns(bot.Settings), .. Columns(bot.Runtime), ("$createdAt", createdAt.ToUnixTimeMilliseconds())]);
+		SaveRoles(connection, bot.Id, bot.Roles);
+		transaction.Commit();
 	}
 
-	public void SaveSettings(Guid bot, BotSettings settings)
+	public void SaveSettings(Guid bot, BotSettings settings, ChatRoles roles)
 	{
 		using var connection = database.Open();
+		using var transaction = connection.BeginTransaction();
 		connection.Execute(
 			"UPDATE bots SET server_address = $serverAddress, nickname = $nickname, channel = $channel WHERE id = $id",
 			[Id(bot), .. Columns(settings)]);
+		SaveRoles(connection, bot, roles);
+		transaction.Commit();
+	}
+
+	private static void SaveRoles(SqliteConnection connection, Guid bot, ChatRoles roles)
+	{
+		connection.Execute(
+			"""
+			UPDATE bots SET chat_control = $chatControl, channel_only = $channelOnly, listeners_may_play = $listenersMayPlay
+			WHERE id = $id
+			""",
+			[
+				Id(bot),
+				("$chatControl", roles.Mode.ToString()),
+				("$channelOnly", roles.ChannelOnly ? 1 : 0),
+				("$listenersMayPlay", roles.ListenersMayPlay ? 1 : 0),
+			]);
+		connection.Execute("DELETE FROM dj_groups WHERE bot_id = $id", Id(bot));
+		foreach (var group in roles.DjGroups)
+			connection.Execute("INSERT INTO dj_groups (bot_id, group_id) VALUES ($id, $group)", [Id(bot), ("$group", group)]);
+		connection.Execute("DELETE FROM dj_users WHERE bot_id = $id", Id(bot));
+		foreach (var user in roles.DjUsers)
+			connection.Execute("INSERT INTO dj_users (bot_id, unique_id) VALUES ($id, $user)", [Id(bot), ("$user", user)]);
 	}
 
 	public void SaveRuntime(Guid bot, BotRuntime runtime)

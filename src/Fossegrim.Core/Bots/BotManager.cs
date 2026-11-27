@@ -34,8 +34,8 @@ public sealed class BotManager(
 	/// <summary>Brings back the bots of earlier runs. Called once, before anything else.</summary>
 	public void Start()
 	{
-		foreach (var (id, settings, runtime, queue, history) in store.LoadAll())
-			Add(id, new BotConfiguration(settings, secretStore.Load(id)), runtime, queue, history);
+		foreach (var (id, settings, runtime, queue, history, roles) in store.LoadAll())
+			Add(id, new BotConfiguration(settings, secretStore.Load(id), roles), runtime, queue, history);
 	}
 
 	/// <summary>Takes all bots off their servers.</summary>
@@ -51,7 +51,7 @@ public sealed class BotManager(
 	{
 		var id = Guid.NewGuid();
 		secretStore.Save(id, configuration.Secrets);
-		store.Add(new StoredBot(id, configuration.Settings, BotRuntime.Stopped, [], []), time.GetUtcNow());
+		store.Add(new StoredBot(id, configuration.Settings, BotRuntime.Stopped, [], [], configuration.Roles), time.GetUtcNow());
 		return Add(id, configuration, BotRuntime.Stopped, [], []);
 	}
 
@@ -110,7 +110,7 @@ public sealed class BotManager(
 		public void SaveConfiguration(BotConfiguration configuration)
 		{
 			secretStore.Save(id, configuration.Secrets);
-			store.SaveSettings(id, configuration.Settings);
+			store.SaveSettings(id, configuration.Settings, configuration.Roles);
 		}
 
 		public void SaveRuntime(BotRuntime runtime)

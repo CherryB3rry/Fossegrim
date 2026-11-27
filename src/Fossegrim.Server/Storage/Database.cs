@@ -99,6 +99,21 @@ internal sealed class Database(DataDirectory directory)
 		) STRICT;
 		CREATE INDEX history_of_bot ON history (bot_id, id);
 		""",
+		"""
+		ALTER TABLE bots ADD COLUMN chat_control TEXT NOT NULL DEFAULT 'Everyone';
+		ALTER TABLE bots ADD COLUMN channel_only INTEGER NOT NULL DEFAULT 1;
+		ALTER TABLE bots ADD COLUMN listeners_may_play INTEGER NOT NULL DEFAULT 1;
+		CREATE TABLE dj_groups (
+			bot_id TEXT NOT NULL REFERENCES bots (id) ON DELETE CASCADE,
+			group_id TEXT NOT NULL,
+			PRIMARY KEY (bot_id, group_id)
+		) STRICT;
+		CREATE TABLE dj_users (
+			bot_id TEXT NOT NULL REFERENCES bots (id) ON DELETE CASCADE,
+			unique_id TEXT NOT NULL,
+			PRIMARY KEY (bot_id, unique_id)
+		) STRICT;
+		""",
 	];
 
 	// No pooling: the server and the pair command use the same file from two processes,

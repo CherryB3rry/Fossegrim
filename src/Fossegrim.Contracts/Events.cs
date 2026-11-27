@@ -54,8 +54,11 @@ public sealed record NowPlayingChanged(Guid BotId, long Version, NowPlaying Play
 /// <param name="ItemId">The current item.</param>
 public sealed record PlayerPositionChanged(Guid BotId, long Version, Guid ItemId, TimeSpan Position);
 
-/// <summary>The settings of a bot as <c>GET /api/v1/bots/{id}/settings</c> shows them, without secrets.</summary>
-public sealed record BotSettingsChanged(Guid BotId, long Version, BotSettings Settings);
+/// <summary>
+/// The settings of a bot as <c>GET /api/v1/bots/{id}/settings</c> shows them, without secrets, and its chat roles as
+/// <c>GET /api/v1/bots/{id}/roles</c> shows them. Sent when either changes.
+/// </summary>
+public sealed record BotSettingsChanged(Guid BotId, long Version, BotSettings Settings, ChatRoles Roles);
 
 /// <summary>
 /// The paired devices as <c>GET /api/v1/devices</c> shows them. Sent when a device is paired, renamed, promoted or revoked;

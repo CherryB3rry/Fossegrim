@@ -62,6 +62,12 @@ public sealed record ChatMessage(ChatSender Sender, bool IsPrivate, string Text)
 /// <param name="UniqueId">Stays the same for the identity of the user; cannot be faked.</param>
 public sealed record ChatSender(string ClientId, string UniqueId, string Nickname)
 {
+	/// <summary>The server groups the user is in, by ID; empty when the voice server did not say.</summary>
+	public IReadOnlyList<string> ServerGroups { get; init; } = [];
+
+	/// <summary>Whether the user was in the channel of the bot when writing; <c>false</c> when the voice server did not say.</summary>
+	public bool InChannelOfBot { get; init; }
+
 	public ChatTarget Private => new ChatTarget.User(ClientId);
 }
 

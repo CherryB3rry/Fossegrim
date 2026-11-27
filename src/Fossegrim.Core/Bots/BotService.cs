@@ -21,7 +21,7 @@ public sealed class BotService(BotManager manager, IVoiceIdentities identities)
 		return Validate(settings, passwords).Then<BotState>(valid =>
 		{
 			var secrets = new BotSecrets(identities.Create(), null, null).With(passwords);
-			return manager.Create(new BotConfiguration(valid, secrets)).State;
+			return manager.Create(new BotConfiguration(valid, secrets, ChatRoles.Default)).State;
 		});
 	}
 
@@ -102,6 +102,16 @@ public sealed class BotService(BotManager manager, IVoiceIdentities identities)
 		Find(id, by, RequesterRole.Owner).Then(bot =>
 			Validate(settings, passwords).Then(valid =>
 				bot.Configure(current => current.With(valid, passwords))));
+
+	/// <summary>Who may control the bot in chat.</summary>
+	public Result<ChatRoles> Roles(Guid id, Requester by) =>
+		Find(id, by, RequesterRole.Owner).Then<ChatRoles>(bot => bot.Configuration.Roles);
+
+	/// <summary>Replaces who may control the bot in chat. Takes effect with the next chat message.</summary>
+	public Task<Result<ChatRoles>> SetRoles(Guid id, ChatRoles roles, Requester by) =>
+		Find(id, by, RequesterRole.Owner).Then(bot =>
+			roles.Validated().Then(async valid =>
+				(await bot.Configure(current => current with { Roles = valid })).Then<ChatRoles>(changed => changed.Roles)));
 
 	/// <summary>Replaces the identity of the bot. Takes effect with the next connection.</summary>
 	/// <param name="keyOffset">The key offset of identities that are kept without it.</param>

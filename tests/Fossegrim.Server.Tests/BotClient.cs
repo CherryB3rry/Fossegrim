@@ -34,6 +34,22 @@ internal sealed class BotClient(HttpClient client, Guid id, ObservedBotEvents? e
 
 	public Task<HttpResponseMessage> Put(string path, object body) => client.Put($"{Path}/{path}", body);
 
+	/// <summary>Sends the body as it is, also when it is no valid request.</summary>
+	public Task<HttpResponseMessage> PutJson(string path, string body) => client.PutAsync($"{Path}/{path}",
+		new StringContent(body, System.Text.Encoding.UTF8, "application/json"), TestContext.Current.CancellationToken);
+
+	public Task<HttpResponseMessage> Get(string path) => client.GetAsync($"{Path}/{path}", TestContext.Current.CancellationToken);
+
+	public Task<ChatRoles> Roles() => client.Get<ChatRoles>($"{Path}/roles");
+
+	/// <summary>Sets who may control the bot in chat; what is left out is as at first.</summary>
+	public async Task SetRoles(string mode = "everyone", string[]? djGroups = null, string[]? djUsers = null,
+		bool channelOnly = true, bool listenersMayPlay = true)
+	{
+		using var response = await Put("roles", new { mode, djGroups, djUsers, channelOnly, listenersMayPlay });
+		response.EnsureSuccessStatusCode();
+	}
+
 	public Task<HttpResponseMessage> Enqueue(string query) => client.Post($"{Path}/queue", new { query });
 
 	public Task<IReadOnlyList<QueueItem>> Queue() => client.Get<IReadOnlyList<QueueItem>>($"{Path}/queue");

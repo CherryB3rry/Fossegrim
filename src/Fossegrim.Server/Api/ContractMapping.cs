@@ -122,6 +122,26 @@ internal static class ContractMapping
 		SecretState(configuration.HasChannelPassword),
 		SecretState(configuration.HasIdentity));
 
+	public static Contracts.ChatRoles ToContract(this Core.Bots.ChatRoles roles) => new(
+		roles.Mode switch
+		{
+			Core.Bots.ChatControl.Everyone => Contracts.ChatControlMode.Everyone,
+			Core.Bots.ChatControl.Selected => Contracts.ChatControlMode.Selected,
+			Core.Bots.ChatControl.Nobody => Contracts.ChatControlMode.Nobody,
+			_ => throw new ArgumentOutOfRangeException(nameof(roles), roles.Mode, null),
+		},
+		roles.DjGroups, roles.DjUsers, roles.ChannelOnly, roles.ListenersMayPlay);
+
+	public static Core.Bots.ChatRoles ToCore(this Contracts.ChatRoles roles) => new(
+		roles.Mode switch
+		{
+			Contracts.ChatControlMode.Everyone => Core.Bots.ChatControl.Everyone,
+			Contracts.ChatControlMode.Selected => Core.Bots.ChatControl.Selected,
+			Contracts.ChatControlMode.Nobody => Core.Bots.ChatControl.Nobody,
+			_ => throw new ArgumentOutOfRangeException(nameof(roles), roles.Mode, null),
+		},
+		roles.DjGroups ?? [], roles.DjUsers ?? [], roles.ChannelOnly, roles.ListenersMayPlay);
+
 	private static Contracts.SecretState SecretState(bool isSet) =>
 		isSet ? Contracts.SecretState.Set : Contracts.SecretState.NotSet;
 

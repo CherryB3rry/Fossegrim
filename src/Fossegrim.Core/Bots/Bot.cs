@@ -445,7 +445,7 @@ internal sealed partial class Bot
 		using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token, current.Cancelled);
 		try
 		{
-			var (settings, secrets) = target;
+			var (settings, secrets, _) = target;
 			if (secrets.Identity is not { } identity)
 				throw new VoiceConnectionException("The bot has no identity.", ConnectionFailure.InvalidIdentity);
 			openAttempt = current;

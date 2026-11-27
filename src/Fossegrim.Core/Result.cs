@@ -78,4 +78,19 @@ public enum Refusal
 
 	/// <summary>The path of a tool must be complete, see <see cref="Settings.ToolSettings.IsValid"/>.</summary>
 	InvalidToolPath,
+
+	/// <summary>A DJ group or user is empty, too long or has spaces, or there are too many of them.</summary>
+	InvalidChatRoles,
+
+	/// <summary>Only the app controls the bot; in chat, users may only ask what plays.</summary>
+	ChatControlOff,
+
+	/// <summary>Only users in the channel of the bot may do this.</summary>
+	NotInChannel,
+
+	/// <summary>A Listener may only skip or remove items the Listener asked for.</summary>
+	NotOwnItem,
+
+	/// <summary>The bot is not on its server.</summary>
+	NotConnected,
 }

@@ -68,6 +68,13 @@ internal static class BotEndpoints
 			(await service.Configure(id, request.Settings(), request.Passwords(), user.ToRequester()))
 			.ToHttp(changed => TypedResults.Ok(changed.ToContract())));
 
+		bots.MapGet("/{id:guid}/roles", (Guid id, BotService service, ClaimsPrincipal user) =>
+			service.Roles(id, user.ToRequester()).ToHttp(roles => TypedResults.Ok(roles.ToContract())));
+
+		bots.MapPut("/{id:guid}/roles", async (Guid id, Contracts.ChatRoles request, BotService service, ClaimsPrincipal user) =>
+			(await service.SetRoles(id, request.ToCore(), user.ToRequester()))
+			.ToHttp(changed => TypedResults.Ok(changed.ToContract())));
+
 		bots.MapPut("/{id:guid}/identity", async (Guid id, ImportIdentityRequest request, BotService service, ClaimsPrincipal user) =>
 			(await service.ImportIdentity(id, new Secret(request.Identity ?? ""), request.KeyOffset, user.ToRequester()))
 			.ToHttp(_ => TypedResults.NoContent()));

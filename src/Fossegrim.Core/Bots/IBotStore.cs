@@ -8,7 +8,7 @@ public interface IBotStore
 
 	void Add(StoredBot bot, DateTimeOffset createdAt);
 
-	void SaveSettings(Guid bot, BotSettings settings);
+	void SaveSettings(Guid bot, BotSettings settings, ChatRoles roles);
 
 	void SaveRuntime(Guid bot, BotRuntime runtime);
 
@@ -22,7 +22,7 @@ public interface IBotStore
 /// <param name="Queue">The item that played when the server stopped comes first.</param>
 /// <param name="History">The last played tracks, newest first.</param>
 public sealed record StoredBot(Guid Id, BotSettings Settings, BotRuntime Runtime, IReadOnlyList<QueueItem> Queue,
-	IReadOnlyList<HistoryEntry> History);
+	IReadOnlyList<HistoryEntry> History, ChatRoles Roles);
 
 /// <summary>What a bot was doing, so that it can go on with it after a restart of the server.</summary>
 /// <param name="ShouldConnect">Whether the bot is supposed to be connected.</param>

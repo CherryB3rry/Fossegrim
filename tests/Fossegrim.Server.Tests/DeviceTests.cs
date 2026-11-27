@@ -135,6 +135,11 @@ public sealed class DeviceTests : ServerTest
 			ALTER TABLE server_settings DROP COLUMN deno_path;
 			ALTER TABLE server_settings DROP COLUMN now_playing_message;
 			DROP TABLE history;
+			ALTER TABLE bots DROP COLUMN chat_control;
+			ALTER TABLE bots DROP COLUMN channel_only;
+			ALTER TABLE bots DROP COLUMN listeners_may_play;
+			DROP TABLE dj_groups;
+			DROP TABLE dj_users;
 			PRAGMA user_version = 4;
 			""");
 		Clock.Advance(TimeSpan.FromMinutes(1));

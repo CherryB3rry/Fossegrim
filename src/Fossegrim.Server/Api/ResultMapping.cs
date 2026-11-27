@@ -75,6 +75,12 @@ internal static class ResultMapping
 				$"The playlist limit must be 1 to {ServerSettings.MaxPlaylistLimit}."),
 			Refusal.InvalidToolPath => (StatusCodes.Status400BadRequest,
 				$"The path of a tool must be complete, from the root of the file system, and have at most {Core.Settings.ToolSettings.MaxPathLength} characters."),
+			Refusal.InvalidChatRoles => (StatusCodes.Status400BadRequest,
+				$"A DJ group or user must have 1 to {ChatRoles.MaxEntryLength} characters and no spaces, and there may be up to {ChatRoles.MaxEntries} of each."),
+			Refusal.ChatControlOff or Refusal.NotInChannel or Refusal.NotOwnItem => (StatusCodes.Status403Forbidden,
+				"The chat roles of the bot do not allow this."),
+			Refusal.NotConnected => (StatusCodes.Status409Conflict,
+				"The bot is not connected."),
 			_ => throw new ArgumentOutOfRangeException(nameof(reason), reason, null),
 		};
 	}
