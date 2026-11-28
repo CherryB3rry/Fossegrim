@@ -40,7 +40,7 @@
 
     <ItemGroup>
         <!-- How to install the server as a service, and the example unit for doing it by hand. -->
-        <None Include="INSTALL.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
+        <None Include="../../INSTALL.md" Link="INSTALL.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
         <None Include="fossegrim.service" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
     </ItemGroup>
 
