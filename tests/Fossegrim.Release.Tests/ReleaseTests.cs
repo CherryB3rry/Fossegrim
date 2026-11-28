@@ -174,7 +174,7 @@ public sealed class ReleaseTests : IDisposable
 	}
 
 	private IReadOnlyList<string> Build(params string[] runtimes) =>
-		Release.Build(new ReleaseOptions(repository, Output, Path.Combine(repository, "publish"), runtimes), publisher);
+		Release.Build(new ReleaseOptions(repository, Output, Path.Combine(repository, "publish"), [.. runtimes.Select(Platform.Of)]), publisher);
 
 	public void Dispose() => Directory.Delete(repository, recursive: true);
 }

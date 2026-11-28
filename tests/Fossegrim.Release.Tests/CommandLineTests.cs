@@ -16,7 +16,7 @@ public sealed class CommandLineTests : IDisposable
 	{
 		var options = CommandLine.Parse([], Path.Combine(repository, "tools", "Fossegrim.Release"));
 
-		Assert.Equal(["linux-x64", "linux-arm64", "win-x64", "osx-x64", "osx-arm64"], options.Runtimes);
+		Assert.Equal(["linux-x64", "linux-arm64", "win-x64", "osx-x64", "osx-arm64"], options.Platforms.Select(platform => platform.Runtime));
 		Assert.Equal(repository, options.Repository);
 		Assert.Equal(Path.Combine(repository, "dist"), options.Output);
 		Assert.Equal(Path.Combine(repository, "publish", "release"), options.Work);
@@ -27,7 +27,7 @@ public sealed class CommandLineTests : IDisposable
 	{
 		var options = CommandLine.Parse(["--runtime", "win-x64", "--runtime", "osx-arm64", "--output", "elsewhere"], repository);
 
-		Assert.Equal(["win-x64", "osx-arm64"], options.Runtimes);
+		Assert.Equal(["win-x64", "osx-arm64"], options.Platforms.Select(platform => platform.Runtime));
 		Assert.Equal(Path.Combine(repository, "elsewhere"), options.Output);
 	}
 

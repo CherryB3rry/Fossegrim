@@ -6,9 +6,6 @@ namespace Fossegrim.Release;
 /// </summary>
 internal static class CommandLine
 {
-	/// <summary>The platforms of a release.</summary>
-	public static readonly string[] Runtimes = ["linux-x64", "linux-arm64", "win-x64", "osx-x64", "osx-arm64"];
-
 	public const string Usage = "Usage: fossegrim-release [--runtime <rid>]... [--output <directory>]";
 
 	/// <param name="currentDirectory">Somewhere in the repository; a relative --output starts here.</param>
@@ -16,17 +13,14 @@ internal static class CommandLine
 	public static ReleaseOptions Parse(IReadOnlyList<string> arguments, string currentDirectory)
 	{
 		var repository = RepositoryOf(currentDirectory);
-		var runtimes = new List<string>();
+		var platforms = new List<Platform>();
 		var output = Path.Combine(repository, "dist");
 		for (var i = 0; i < arguments.Count; i++)
 		{
 			switch (arguments[i])
 			{
 			case "--runtime":
-				var runtime = ValueAfter(arguments, ref i);
-				if (!Runtimes.Contains(runtime))
-					throw new ArgumentException($"A release has no platform {runtime}; it has {string.Join(", ", Runtimes)}.");
-				runtimes.Add(runtime);
+				platforms.Add(Platform.Of(ValueAfter(arguments, ref i)));
 				break;
 			case "--output":
 				output = Path.GetFullPath(ValueAfter(arguments, ref i), currentDirectory);
@@ -36,7 +30,7 @@ internal static class CommandLine
 			}
 		}
 		return new ReleaseOptions(repository, output, Path.Combine(repository, "publish", "release"),
-			runtimes.Count == 0 ? Runtimes : runtimes);
+			platforms.Count == 0 ? Platform.All : platforms);
 	}
 
 	private static string ValueAfter(IReadOnlyList<string> arguments, ref int i) =>

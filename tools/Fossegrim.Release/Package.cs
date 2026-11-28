@@ -4,11 +4,8 @@ using System.Text;
 
 namespace Fossegrim.Release;
 
-/// <summary>
-/// A download: files in a folder of the package's name. Packages for Windows are .zip files, the others .tar.gz,
-/// which keeps which files are programs.
-/// </summary>
-internal sealed class Package(string name, bool zip)
+/// <summary>A download: files in a folder of the package's name.</summary>
+internal sealed class Package(string name, Archive archive)
 {
 	private const UnixFileMode Program = (UnixFileMode)0b111_101_101;
 	private const UnixFileMode Document = (UnixFileMode)0b110_100_100;
@@ -37,8 +34,8 @@ internal sealed class Package(string name, bool zip)
 	/// <returns>The path of the package.</returns>
 	public string Write(string directory)
 	{
-		var package = Path.Combine(directory, name + (zip ? ".zip" : ".tar.gz"));
-		if (zip)
+		var package = Path.Combine(directory, name + (archive == Archive.Zip ? ".zip" : ".tar.gz"));
+		if (archive == Archive.Zip)
 			WriteZip(package);
 		else
 			WriteTar(package);

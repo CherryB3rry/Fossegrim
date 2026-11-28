@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 
 namespace Fossegrim.Release;
 
-internal sealed record ReleaseOptions(string Repository, string Output, string Work, IReadOnlyList<string> Runtimes);
+internal sealed record ReleaseOptions(string Repository, string Output, string Work, IReadOnlyList<Platform> Platforms);
 
 /// <summary>Publishes the app, with the server in it, for one platform.</summary>
 internal interface IPublisher
@@ -25,22 +25,22 @@ internal static class Release
 		var version = File.ReadAllText(Path.Combine(options.Repository, "version.txt")).Trim();
 		Directory.CreateDirectory(options.Output);
 		var packages = new List<string>();
-		foreach (var runtime in options.Runtimes)
+		foreach (var platform in options.Platforms)
 		{
+			var runtime = platform.Runtime;
 			var published = Path.Combine(options.Work, runtime);
 			// A publish leaves files of an earlier build where they are.
 			if (Directory.Exists(published))
 				Directory.Delete(published, recursive: true);
 			publisher.PublishApp(runtime, published);
 
-			var windows = runtime.StartsWith("win-", StringComparison.Ordinal);
-			var server = new Package($"fossegrim-server-{version}-{runtime}", zip: windows);
+			var server = new Package($"fossegrim-server-{version}-{runtime}", platform.Archive);
 			server.AddPublished(Path.Combine(published, "server"), "");
 			AddDocuments(server, options.Repository);
 			packages.Add(server.Write(options.Output));
 
-			var app = new Package($"fossegrim-{version}-{runtime}", zip: windows);
-			if (runtime.StartsWith("osx-", StringComparison.Ordinal))
+			var app = new Package($"fossegrim-{version}-{runtime}", platform.Archive);
+			if (platform.AppBundle)
 			{
 				app.AddPublished(published, "Fossegrim.app/Contents/MacOS");
 				app.AddText("Fossegrim.app/Contents/Info.plist", AppBundle.InfoPlist(version));

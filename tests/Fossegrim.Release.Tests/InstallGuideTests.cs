@@ -8,7 +8,7 @@ public sealed class InstallGuideTests
 	[Fact]
 	public void ItNamesEveryDownloadAndHowToCheckIt()
 	{
-		Assert.All(CommandLine.Runtimes, runtime => Assert.Contains($"fossegrim-<version>-{runtime}.", Guide));
+		Assert.All(Platform.All, platform => Assert.Contains($"fossegrim-<version>-{platform.Runtime}.", Guide));
 		Assert.Contains("fossegrim-server-<version>-<system>", Guide);
 		Assert.Contains("sha256sum --check --ignore-missing SHA256SUMS.txt", Guide);
 	}
