@@ -17,8 +17,8 @@ public sealed record NetworkAccessResponse(bool Enabled, bool Active, bool SetAt
 
 /// <summary>Body of <c>PUT /api/v1/server/settings</c>. What is missing stays as it is.</summary>
 public sealed record ServerSettingsRequest(
-	NetworkAccessRequest? NetworkAccess, LoggingSettings? Logging, PlaylistSettings? Playlists, YtDlpSettings? YtDlp,
-	NowPlayingMessageSettings? NowPlayingMessage, LanguageSettings? Language);
+	NetworkAccessRequest? NetworkAccess = null, LoggingSettings? Logging = null, PlaylistSettings? Playlists = null,
+	YtDlpSettings? YtDlp = null, NowPlayingMessageSettings? NowPlayingMessage = null, LanguageSettings? Language = null);
 
 public sealed record NetworkAccessRequest([property: JsonRequired] bool Enabled);
 

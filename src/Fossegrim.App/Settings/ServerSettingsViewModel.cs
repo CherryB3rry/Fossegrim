@@ -72,7 +72,7 @@ internal sealed partial class ServerSettingsViewModel : ObservableObject
 			{
 				saveAgain = false;
 				Problem = null;
-				await api.ChangeServerSettings(new ServerSettingsRequest(null, null, null, null, null, new LanguageSettings(ChatLanguage)), stop);
+				await api.ChangeServerSettings(new ServerSettingsRequest(Language: new LanguageSettings(ChatLanguage)), stop);
 			}
 			while (saveAgain);
 		}, problem => Problem = problem, stop, busy => saving = busy);

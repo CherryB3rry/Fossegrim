@@ -256,7 +256,7 @@ internal sealed partial class RunningServer : IAsyncDisposable
 	{
 		using var client = ClientWith(ownerToken);
 		using var response = await client.PutAsJsonAsync("/api/v1/server/settings",
-			new ServerSettingsRequest(null, null, null, null, null, new LanguageSettings(language)), TestContext.Current.CancellationToken);
+			new ServerSettingsRequest(Language: new LanguageSettings(language)), TestContext.Current.CancellationToken);
 		response.EnsureSuccessStatusCode();
 	}
 
