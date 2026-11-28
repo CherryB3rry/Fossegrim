@@ -9,7 +9,8 @@ namespace Fossegrim.App.Tests;
 /// </summary>
 internal sealed class TestApp : IAsyncDisposable
 {
-	private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
+	/// <summary>Only so that an app that never shows what a test expects does not hang the test run.</summary>
+	private static readonly TimeSpan HangGuard = TimeSpan.FromMinutes(2);
 
 	private readonly SerialUiThread ui;
 
@@ -52,21 +53,25 @@ internal sealed class TestApp : IAsyncDisposable
 	/// <summary>Does what a user does, on the thread of the app.</summary>
 	public Task Do(Func<Task> action) => ui.Run(action);
 
-	/// <summary>Waits until the app shows what the condition expects.</summary>
+	/// <summary>
+	/// Waits until the app shows what the condition expects. It is looked at again whenever the app has done something
+	/// on its thread, since everything it shows changes there.
+	/// </summary>
 	public async Task<T> Shows<T>(Func<T> read, Func<T, bool> condition)
 	{
-		using var patience = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-		patience.CancelAfter(Patience);
+		using var hangGuard = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+		hangGuard.CancelAfter(HangGuard);
 		while (true)
 		{
-			var value = Read(read);
+			// The read is one of the things the thread runs; only what runs after it can change what it read.
+			var (value, before) = await ui.Run(() => (read(), ui.Done));
 			if (condition(value))
 				return value;
 			try
 			{
-				await Task.Delay(10, patience.Token);
+				await ui.RunMoreThan(before + 1).WaitAsync(hangGuard.Token);
 			}
-			catch (OperationCanceledException) when (patience.IsCancellationRequested)
+			catch (OperationCanceledException) when (hangGuard.IsCancellationRequested)
 			{
 				Assert.Fail($"The app still shows {value}");
 			}
