@@ -12,9 +12,44 @@ namespace Fossegrim.App.Desktop;
 /// UI thread.
 /// </summary>
 /// <param name="paired">The server this device is paired with now, if any.</param>
-internal sealed partial class DesktopViewModel(LocalServer server, Func<PairedServer?> paired) : ObservableObject
+internal sealed partial class DesktopViewModel(LocalServer server, IAutostart autostart, Func<PairedServer?> paired)
+	: ObservableObject
 {
+	private bool switchingBack;
+
 	public LocalServer Server { get; } = server;
+
+	/// <summary>Whether the operating system starts the server when this user logs in. Changes it when set.</summary>
+	[ObservableProperty]
+	public partial bool StartsAtLogin { get; set; } = autostart.IsOn;
+
+	partial void OnStartsAtLoginChanged(bool value)
+	{
+		if (!switchingBack)
+			_ = SwitchStartAtLogin(value);
+	}
+
+	private async Task SwitchStartAtLogin(bool on)
+	{
+		Problem = null;
+		try
+		{
+			await Task.Run(() =>
+			{
+				if (on)
+					autostart.TurnOn();
+				else
+					autostart.TurnOff();
+			});
+		}
+		catch (AutostartException e)
+		{
+			Problem = string.Format(AppTexts.Culture, AppTexts.DesktopAutostartFailed, e.Message);
+			switchingBack = true;
+			StartsAtLogin = autostart.IsOn;
+			switchingBack = false;
+		}
+	}
 
 	[ObservableProperty]
 	[NotifyPropertyChangedFor(nameof(StateText))]

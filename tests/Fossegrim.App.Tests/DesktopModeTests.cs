@@ -119,6 +119,42 @@ public sealed class DesktopModeTests : AppTest
 		Assert.Single(KeyStore.Secrets);
 	}
 
+	[Fact]
+	public async Task SwitchTurnsTheStartAtLoginOnAndOff()
+	{
+		var app = await StartDesktopApp();
+		Assert.False(app.Read(() => app.Desktop.StartsAtLogin));
+
+		app.Read(() => app.Desktop.StartsAtLogin = true);
+		await app.Shows(() => Autostart.IsOn, on => on);
+
+		app.Read(() => app.Desktop.StartsAtLogin = false);
+		await app.Shows(() => Autostart.IsOn, on => !on);
+	}
+
+	[Fact]
+	public async Task SwitchShowsWhatTheOperatingSystemHas()
+	{
+		Autostart.TurnOn();
+
+		var app = await StartDesktopApp();
+
+		Assert.True(app.Read(() => app.Desktop.StartsAtLogin));
+	}
+
+	[Fact]
+	public async Task StartAtLoginThatCannotBeChangedIsShown()
+	{
+		var app = await StartDesktopApp();
+		Autostart.Broken = true;
+
+		app.Read(() => app.Desktop.StartsAtLogin = true);
+
+		var problem = await app.Shows(() => app.Desktop.Problem, text => text is not null);
+		Assert.Contains("systemctl failed", problem);
+		Assert.False(app.Read(() => app.Desktop.StartsAtLogin));
+	}
+
 	private sealed class EndsAtOnce : Desktop.IServerLauncher, Desktop.IStartedServer
 	{
 		public int? ExitCode => 1;

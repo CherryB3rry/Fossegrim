@@ -45,7 +45,7 @@ internal sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 		var server = await Task.Run(servers.Load);
 		if (environment.Desktop is { } desktop && (server is null || new LocalServer(desktop).Serves(server.Server)))
 		{
-			Desktop = new DesktopViewModel(new LocalServer(desktop), () => shown);
+			Desktop = new DesktopViewModel(new LocalServer(desktop), desktop.Autostart, () => shown);
 			if (await StartLocalServer(server is null))
 				return;
 		}
