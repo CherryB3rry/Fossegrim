@@ -9,6 +9,20 @@
         <IsPackable>false</IsPackable>
         <Version>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/../../version.txt').Trim())</Version>
         <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+        <!-- The server has no files to serve and does not run in IIS. -->
+        <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>
+        <IsTransformWebConfigDisabled>true</IsTransformWebConfigDisabled>
+    </PropertyGroup>
+
+    <!--
+        Published for one platform (dotnet publish -r <rid>), the server is a single file with the .NET runtime in it, so
+        that install-service can copy it on its own. Native libraries are unpacked from it on start, into ~/.net.
+    -->
+    <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
+        <SelfContained>true</SelfContained>
+        <PublishSingleFile>true</PublishSingleFile>
+        <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+        <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     </PropertyGroup>
 
     <ItemGroup>
