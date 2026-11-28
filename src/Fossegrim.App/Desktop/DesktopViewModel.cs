@@ -54,8 +54,16 @@ internal sealed partial class DesktopViewModel(
 	}
 
 	[ObservableProperty]
-	[NotifyPropertyChangedFor(nameof(StateText))]
+	[NotifyPropertyChangedFor(nameof(StateText), nameof(CanStopServer))]
 	public partial bool IsRunning { get; private set; }
+
+	/// <summary>Whether this device is an Owner of the server, as the bots page knows it now.</summary>
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(CanStopServer))]
+	public partial bool IsOwner { get; set; }
+
+	/// <summary>Only an Owner may stop the server, and only while it runs.</summary>
+	public bool CanStopServer => IsRunning && IsOwner;
 
 	public string StateText => IsRunning ? AppTexts.DesktopRunning : AppTexts.DesktopStopped;
 
@@ -85,7 +93,7 @@ internal sealed partial class DesktopViewModel(
 	[RelayCommand]
 	private Task StopServer() => Busy(async () =>
 	{
-		if (paired() is not { } device || !Server.Serves(device.Server))
+		if (!IsOwner || paired() is not { } device || !Server.Serves(device.Server))
 			return;
 		using var api = new ServerApi(device.Server, new CertificatePin(device.Server.Pin), device.Token);
 		try

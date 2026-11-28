@@ -9,7 +9,7 @@
             <WrapPanel Orientation="Horizontal" ItemSpacing="12" LineSpacing="6">
                 <TextBlock Text="{Binding StateText}" VerticalAlignment="Center"/>
                 <Button Content="{x:Static t:AppTexts.DesktopStopButton}" Command="{Binding StopServerCommand}"
-                        IsVisible="{Binding IsRunning}" IsEnabled="{Binding !IsBusy}"/>
+                        IsVisible="{Binding CanStopServer}" IsEnabled="{Binding !IsBusy}"/>
                 <Button Content="{x:Static t:AppTexts.DesktopStartButton}" Command="{Binding StartServerCommand}"
                         IsVisible="{Binding !IsRunning}" IsEnabled="{Binding !IsBusy}"/>
                 <ToggleSwitch IsChecked="{Binding StartsAtLogin}"

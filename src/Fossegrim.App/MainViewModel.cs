@@ -140,6 +140,15 @@ internal sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 		shown = server;
 		BotListViewModel? bots = null;
 		bots = new BotListViewModel(server, environment, () => _ = PairAgain(bots!));
+		if (Desktop is { } desktop)
+		{
+			desktop.IsOwner = bots.CanManageBots;
+			bots.PropertyChanged += (_, change) =>
+			{
+				if (change.PropertyName == nameof(BotListViewModel.CanManageBots))
+					desktop.IsOwner = bots.CanManageBots;
+			};
+		}
 		Page = bots;
 		bots.Start();
 	}

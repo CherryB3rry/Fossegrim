@@ -106,6 +106,29 @@ public sealed class DesktopModeTests : AppTest
 	}
 
 	[Fact]
+	public async Task OwnerMayStopTheServer()
+	{
+		var app = await StartDesktopApp();
+
+		await app.Shows(() => app.Desktop.CanStopServer, can => can);
+	}
+
+	[Fact]
+	public async Task OperatorIsNotOfferedToStopTheServer()
+	{
+		LocalServers.Start(LocalDataDirectory);
+		var server = await LocalServers.Last;
+		var owner = await server.PairWithoutApp();
+		await PairAndClose(await server.OperatorLink(owner));
+
+		var app = await StartDesktopApp();
+
+		await app.Shows(() => app.BotList.State, state => state == LinkState.Live);
+		Assert.True(app.Read(() => app.Desktop.IsRunning));
+		Assert.False(app.Read(() => app.Desktop.CanStopServer));
+	}
+
+	[Fact]
 	public async Task StoppedServerIsStartedAgainFromTheApp()
 	{
 		var app = await StartDesktopApp();
