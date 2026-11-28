@@ -58,7 +58,12 @@ internal sealed partial class RunningServer : IAsyncDisposable
 	public string Link => LinkTo(Address.Port);
 
 	/// <param name="networkAccess">Whether others can reach the server, which then serves HTTPS only.</param>
-	public static async Task<RunningServer> Start(string dataDirectory, bool networkAccess = true)
+	/// <param name="desktop">
+	/// Whether the server runs as the app starts it on this machine: on the given port, and it ends when it is stopped,
+	/// as the program does.
+	/// </param>
+	public static async Task<RunningServer> Start(string dataDirectory, bool networkAccess = true, bool desktop = false,
+		int port = 0)
 	{
 		var output = new StringWriter();
 		var voice = new FakeVoice();
@@ -66,7 +71,8 @@ internal sealed partial class RunningServer : IAsyncDisposable
 		var app = ServerProgram.CreateApp(
 			[
 				$"--Fossegrim:DataDir={dataDirectory}",
-				$"--Fossegrim:Listen={(networkAccess ? "192.0.2.1:5443" : "127.0.0.1:0")}",
+				$"--Fossegrim:Listen={(networkAccess ? "192.0.2.1:5443" : $"127.0.0.1:{port}")}",
+				$"--Fossegrim:Desktop={desktop}",
 			],
 			output,
 			services =>
@@ -84,8 +90,14 @@ internal sealed partial class RunningServer : IAsyncDisposable
 			});
 		ServerProgram.Prepare(app);
 		await app.StartAsync(TestContext.Current.CancellationToken);
-		return new RunningServer(app, output, voice, requests);
+		var server = new RunningServer(app, output, voice, requests);
+		if (desktop)
+			app.Lifetime.ApplicationStopping.Register(() => _ = server.Stop());
+		return server;
 	}
+
+	/// <summary>Whether the server was told to stop.</summary>
+	public bool Stopping => app.Lifetime.ApplicationStopping.IsCancellationRequested;
 
 	/// <summary>A client of the API with the token of a device.</summary>
 	public HttpClient ClientWith(string token)
@@ -133,9 +145,17 @@ internal sealed partial class RunningServer : IAsyncDisposable
 		return status!.Setup;
 	}
 
+	private Task? stopped;
+
+	private Task Stop()
+	{
+		lock (app)
+			return stopped ??= app.StopAsync(CancellationToken.None);
+	}
+
 	public async ValueTask DisposeAsync()
 	{
-		await app.StopAsync(CancellationToken.None);
+		await Stop();
 		await app.DisposeAsync();
 		output.Dispose();
 	}

@@ -40,4 +40,8 @@
   <data name="BotConnected" xml:space="preserve"><value>Verbunden</value></data>
   <data name="BotBackoff" xml:space="preserve"><value>Wartet auf neuen Verbindungsversuch</value></data>
   <data name="BotFailed" xml:space="preserve"><value>Fehlgeschlagen</value></data>
+  <data name="DesktopServerEnded" xml:space="preserve"><value>Der Bot auf diesem PC hat sich gleich nach dem Start beendet (Exit-Code {0}). Seine Logdateien liegen in {1}.</value></data>
+  <data name="DesktopServerNotReachable" xml:space="preserve"><value>Der Bot auf diesem PC wurde gestartet, aber die App erreicht ihn nicht.</value></data>
+  <data name="DesktopNoOwnerLink" xml:space="preserve"><value>Der Bot auf diesem PC läuft, hat aber keinen Kopplungslink für die App hinterlegt. Kopple mit einem Link von "fossegrim-server pair --owner".</value></data>
+  <data name="DesktopNotPaired" xml:space="preserve"><value>Die App konnte sich nicht selbst mit dem Bot auf diesem PC koppeln. Kopple mit einem Link von "fossegrim-server pair --owner".</value></data>
 </root>
