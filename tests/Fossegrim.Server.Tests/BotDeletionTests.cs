@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using Fossegrim.Contracts;
 using Microsoft.Data.Sqlite;
 
@@ -19,6 +20,65 @@ public sealed class BotDeletionTests : PlayerTest
 
 		Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
 		Assert.Equal([kept.Id], (await owner.Get<BotSummary[]>("/api/v1/bots")).Select(listed => listed.Id));
+	}
+
+	[Fact]
+	public async Task EveryEndpointOfADeletedBotAnswers404()
+	{
+		var (server, bot) = await StartWithBot();
+		using (var deleted = await bot.Delete())
+			deleted.EnsureSuccessStatusCode();
+		using var client = await PairOwner(server);
+
+		foreach (var (method, path) in new[]
+			{
+				("DELETE", ""), ("GET", "/state"), ("POST", "/connect"), ("POST", "/disconnect"), ("GET", "/queue"),
+				("POST", "/queue"), ("DELETE", $"/queue/{Guid.NewGuid()}"), ("GET", "/history"), ("POST", "/player/play"),
+				("POST", "/player/resume"), ("POST", "/player/pause"), ("POST", "/player/stop"), ("PUT", "/player/volume"),
+				("POST", "/player/skip"), ("GET", "/settings"), ("PUT", "/settings"), ("GET", "/roles"), ("PUT", "/roles"),
+				("GET", "/server-groups"), ("GET", "/online-users"), ("PUT", "/identity"),
+			})
+		{
+			using var request = new HttpRequestMessage(new HttpMethod(method), bot.Path + path);
+			if (method is "POST" or "PUT")
+				request.Content = JsonContent.Create(Body(path));
+			using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+			Assert.True(response.StatusCode == HttpStatusCode.NotFound, $"{method} {path} answered {response.StatusCode}");
+		}
+
+		static object Body(string path) => path switch
+		{
+			"/queue" => new { query = Zoo },
+			"/player/volume" => new { volume = 10 },
+			"/player/skip" => new { currentItemId = Guid.NewGuid() },
+			"/settings" => Settings,
+			"/roles" => new { mode = "everyone", djGroups = Array.Empty<string>(), djUsers = Array.Empty<string>(), channelOnly = true, listenersMayPlay = true },
+			"/identity" => new { identity = "x", keyOffset = 0 },
+			_ => new { },
+		};
+	}
+
+	[Fact]
+	public async Task OperatorMayNotDeleteABot()
+	{
+		var (server, bot) = await StartWithBot();
+		using var @operator = await PairOperator(server);
+
+		using var response = await bot.As(@operator).Delete();
+
+		Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+		Assert.Equal(bot.Id, (await bot.State()).Id);
+	}
+
+	[Fact]
+	public async Task UnknownBotAnswers404()
+	{
+		var server = StartServer();
+		using var owner = await PairOwner(server);
+
+		using var response = await owner.Delete($"/api/v1/bots/{Guid.NewGuid()}");
+
+		Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
 	}
 
 	[Fact]
