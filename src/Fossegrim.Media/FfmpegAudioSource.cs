@@ -31,8 +31,13 @@ public sealed class FfmpegAudioSourceFactory(IProcessRunner runner, MediaTools t
 	private const int MaxErrorBytes = 16 * 1024;
 	private const int FirstReadSize = 3840;
 
+	// YouTube answers 403 for the first seconds after yt-dlp handed out a stream address, so ffmpeg connects again on
+	// HTTP errors. It waits 0, 1, 3 and 7 seconds between the tries, which ends well within StartTimeout.
 	private static readonly string[] PreLinkConf =
-		["-hide_banner", "-nostats", "-nostdin", "-loglevel", "error", "-threads", "1", "-protocol_whitelist", "https,tls,tcp,http"];
+	[
+		"-hide_banner", "-nostats", "-nostdin", "-loglevel", "error", "-threads", "1", "-protocol_whitelist", "https,tls,tcp,http",
+		"-reconnect", "1", "-reconnect_on_http_error", "4xx,5xx", "-reconnect_delay_max", "8",
+	];
 	private static readonly string[] PostLinkConf = ["-vn", "-ac", "2", "-ar", "48000", "-f", "s16le", "-acodec", "pcm_s16le", "pipe:1"];
 
 	public async Task<IAudioSource> OpenAsync(StreamInfo stream, TimeSpan start, CancellationToken cancellationToken)

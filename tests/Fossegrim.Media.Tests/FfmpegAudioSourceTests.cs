@@ -27,9 +27,26 @@ public sealed class FfmpegAudioSourceTests
 		[
 			"-hide_banner", "-nostats", "-nostdin", "-loglevel", "error", "-threads", "1",
 			"-protocol_whitelist", "https,tls,tcp,http",
+			"-reconnect", "1", "-reconnect_on_http_error", "4xx,5xx", "-reconnect_delay_max", "8",
 			"-i", Stream.Url.AbsoluteUri,
 			"-vn", "-ac", "2", "-ar", "48000", "-f", "s16le", "-acodec", "pcm_s16le", "pipe:1",
 		], request.Arguments);
+	}
+
+	[Fact]
+	public async Task FfmpegConnectsAgainWhenTheStreamIsRefusedAtFirst()
+	{
+		// YouTube answers 403 for the first seconds after yt-dlp handed out a stream address.
+		runner.Started = _ => new FakeRunningProcess([1, 2, 3, 4]);
+
+		using var source = await factory.OpenAsync(Stream, TimeSpan.Zero, TestContext.Current.CancellationToken);
+
+		var arguments = runner.Request.Arguments.ToList();
+		var input = arguments.IndexOf("-i");
+		Assert.Equal("1", arguments[arguments.IndexOf("-reconnect") + 1]);
+		Assert.Equal("4xx,5xx", arguments[arguments.IndexOf("-reconnect_on_http_error") + 1]);
+		Assert.True(arguments.IndexOf("-reconnect") < input);
+		Assert.True(arguments.IndexOf("-reconnect_on_http_error") < input);
 	}
 
 	[Fact]
