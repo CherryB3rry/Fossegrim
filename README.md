@@ -22,14 +22,25 @@ Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download), `ffmpeg` and 
 git clone --recurse-submodules https://github.com/CherryB3rry/Fossegrim.git
 cd Fossegrim
 dotnet test Fossegrim.slnx
-dotnet publish TS3AudioBot/TS3AudioBot.csproj -c Release -o publish
 ```
+
+The downloads of a release are built on any system with:
+
+```bash
+dotnet run --project tools/Fossegrim.Release -c Release
+```
+
+It publishes the app with its server for linux-x64, linux-arm64, win-x64, osx-x64 and osx-arm64 and writes a server
+package and an app package per platform, plus `SHA256SUMS.txt`, to `dist/`. Options go after `--`:
+`--runtime <rid>` (repeatable) builds only some platforms, `--output <directory>` writes elsewhere. It uploads nothing.
 
 The current Linux desktop launcher and local control panel live in [`legacy/musikbot`](legacy/musikbot) until the new app replaces them.
 
 ## Releases
 
 Releases are built for Linux, Windows and macOS from version tags (`vX.Y.Z`) and published on the [Releases page](../../releases). Versions follow [Semantic Versioning](https://semver.org/).
+
+[INSTALL.md](INSTALL.md), which every download contains, explains the installation on a PC and on a server.
 
 ## Contributing
 
