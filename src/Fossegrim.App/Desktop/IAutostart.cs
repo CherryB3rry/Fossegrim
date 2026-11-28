@@ -12,5 +12,8 @@ public interface IAutostart
 	void TurnOff();
 }
 
-/// <summary>The autostart could not be changed; the message says why, in English.</summary>
+/// <summary>
+/// The autostart could not be changed. The message says why in the language of the app; what the operating system said
+/// is quoted as it said it.
+/// </summary>
 public sealed class AutostartException(string message, Exception? inner = null) : Exception(message, inner);

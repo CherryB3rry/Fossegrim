@@ -3,6 +3,7 @@ using System.Runtime.Versioning;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using Fossegrim.App.Texts;
 using Microsoft.Win32;
 
 namespace Fossegrim.App.Desktop;
@@ -241,14 +242,15 @@ internal sealed class ProcessCommands : ISystemCommands
 			if (!process.WaitForExit(Patience))
 			{
 				process.Kill(entireProcessTree: true);
-				throw new AutostartException($"{program} did not end in time.");
+				throw new AutostartException(string.Format(AppTexts.Culture, AppTexts.AutostartCommandTimedOut, program));
 			}
 			if (process.ExitCode != 0)
-				throw new AutostartException($"{program} {string.Join(' ', arguments)}: {(error.Result + output.Result).Trim()}");
+				throw new AutostartException(string.Format(AppTexts.Culture, AppTexts.AutostartCommandFailed,
+					string.Join(' ', [program, .. arguments]), (error.Result + output.Result).Trim()));
 		}
 		catch (System.ComponentModel.Win32Exception e)
 		{
-			throw new AutostartException($"{program}: {e.Message}", e);
+			throw new AutostartException(string.Format(AppTexts.Culture, AppTexts.AutostartCommandNotStarted, program, e.Message), e);
 		}
 	}
 }

@@ -152,4 +152,7 @@
   <data name="DesktopAutostartFailed" xml:space="preserve"><value>The start at login could not be changed: {0}</value></data>
   <data name="DesktopServerNotStarted" xml:space="preserve"><value>The bot on this PC could not be started: {0}</value></data>
   <data name="DesktopPairWithAnother" xml:space="preserve"><value>Pair with a bot on another machine</value></data>
+  <data name="AutostartCommandTimedOut" xml:space="preserve"><value>{0} did not end in time.</value></data>
+  <data name="AutostartCommandFailed" xml:space="preserve"><value>{0} failed: {1}</value></data>
+  <data name="AutostartCommandNotStarted" xml:space="preserve"><value>{0} could not be started: {1}</value></data>
 </root>
