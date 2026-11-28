@@ -13,15 +13,21 @@ internal sealed class FakeVoice : IVoiceConnectionFactory
 	/// <summary>The connection of the only bot.</summary>
 	public FakeVoiceConnection Connection => Assert.Single(connections);
 
+	/// <summary>The server groups of every voice server.</summary>
+	public IReadOnlyList<ServerGroup> ServerGroups { get; set; } = [];
+
+	/// <summary>The users on every voice server besides the bot.</summary>
+	public IReadOnlyList<VoiceUser> OnlineUsers { get; set; } = [];
+
 	public IVoiceConnection Create()
 	{
-		var connection = new FakeVoiceConnection();
+		var connection = new FakeVoiceConnection(this);
 		ImmutableInterlocked.Update(ref connections, all => all.Add(connection));
 		return connection;
 	}
 }
 
-internal sealed class FakeVoiceConnection : IVoiceConnection
+internal sealed class FakeVoiceConnection(FakeVoice voice) : IVoiceConnection
 {
 	public event Action<ConnectionEvent>? ConnectionChanged;
 
@@ -55,8 +61,8 @@ internal sealed class FakeVoiceConnection : IVoiceConnection
 	public Task SetDescriptionAsync(string text, CancellationToken cancellationToken) => Task.CompletedTask;
 
 	public Task<IReadOnlyList<ServerGroup>> ServerGroupsAsync(CancellationToken cancellationToken) =>
-		Task.FromResult<IReadOnlyList<ServerGroup>>([]);
+		Task.FromResult(voice.ServerGroups);
 
 	public Task<IReadOnlyList<VoiceUser>> OnlineUsersAsync(CancellationToken cancellationToken) =>
-		Task.FromResult<IReadOnlyList<VoiceUser>>([]);
+		Task.FromResult(voice.OnlineUsers);
 }

@@ -80,6 +80,34 @@
   <data name="SecretNotSet" xml:space="preserve"><value>Not set</value></data>
   <data name="NewBotButton" xml:space="preserve"><value>New bot</value></data>
   <data name="SettingsButton" xml:space="preserve"><value>Settings</value></data>
+  <data name="RolesButton" xml:space="preserve"><value>Chat roles</value></data>
+  <data name="RolesTitle" xml:space="preserve"><value>Who may control the bot in chat?</value></data>
+  <data name="RolesTakeEffect" xml:space="preserve"><value>Every change is saved at once and counts from the next chat message.</value></data>
+  <data name="RolesEveryone" xml:space="preserve"><value>Everyone</value></data>
+  <data name="RolesSelected" xml:space="preserve"><value>Selected groups and users</value></data>
+  <data name="RolesNobody" xml:space="preserve"><value>Nobody, only the app</value></data>
+  <data name="RolesChannelOnly" xml:space="preserve"><value>Only users in the channel of the bot</value></data>
+  <data name="RolesListenersMayPlay" xml:space="preserve"><value>Listeners may use !play</value></data>
+  <data name="RolesDjGroups" xml:space="preserve"><value>DJ groups</value></data>
+  <data name="RolesDjUsers" xml:space="preserve"><value>DJ users</value></data>
+  <data name="RolesOnlineUsers" xml:space="preserve"><value>Online now</value></data>
+  <data name="RolesMakeDj" xml:space="preserve"><value>Make DJ</value></data>
+  <data name="RolesRemoveDj" xml:space="preserve"><value>Remove</value></data>
+  <data name="RolesServerListsUnknown" xml:space="preserve"><value>Connect the bot to pick from the groups and users of its TeamSpeak server.</value></data>
+  <data name="RefreshButton" xml:space="preserve"><value>Refresh</value></data>
+  <data name="DevicesButton" xml:space="preserve"><value>Devices</value></data>
+  <data name="DevicesTitle" xml:space="preserve"><value>Paired devices</value></data>
+  <data name="DeviceThis" xml:space="preserve"><value>This device</value></data>
+  <data name="DeviceLastSeen" xml:space="preserve"><value>Last seen {0}</value></data>
+  <data name="DeviceRoleOwner" xml:space="preserve"><value>Owner</value></data>
+  <data name="DeviceRoleOperator" xml:space="preserve"><value>Operator</value></data>
+  <data name="DeviceRename" xml:space="preserve"><value>Rename</value></data>
+  <data name="DevicePromote" xml:space="preserve"><value>Make Owner</value></data>
+  <data name="DeviceRevoke" xml:space="preserve"><value>Revoke</value></data>
+  <data name="PairingCodeTitle" xml:space="preserve"><value>Add a device</value></data>
+  <data name="PairingCodeOperator" xml:space="preserve"><value>Code for an Operator</value></data>
+  <data name="PairingCodeOwner" xml:space="preserve"><value>Code for an Owner</value></data>
+  <data name="PairingCodeShown" xml:space="preserve"><value>Paste this link into the app on the new device, or enter the code {0} there. It works once, until {1}.</value></data>
   <data name="SetupTitle" xml:space="preserve"><value>Set up a bot</value></data>
   <data name="SetupToolsIntro" xml:space="preserve"><value>The server needs these programs to play music:</value></data>
   <data name="SetupToolsMissingNote" xml:space="preserve"><value>You can go on now and install what is missing later.</value></data>

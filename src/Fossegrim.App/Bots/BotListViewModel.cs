@@ -23,12 +23,14 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 	private readonly CancellationTokenSource stop = new();
 	private Task running = Task.CompletedTask;
 	private bool wizardOffered;
+	private readonly Guid thisDevice;
 
 	public BotListViewModel(PairedServer server, AppEnvironment environment, Action pairAgain)
 	{
 		this.environment = environment;
 		this.pairAgain = pairAgain;
 		CanManageBots = server.Role == DeviceRole.Owner;
+		thisDevice = server.DeviceId;
 		pin = new CertificatePin(server.Server.Pin);
 		api = new ServerApi(server.Server, pin, server.Token);
 		events = new EventStream(server, pin, this, environment.Ui, environment.ReconnectDelay);
@@ -70,8 +72,12 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 	[RelayCommand]
 	private void PairAgain() => pairAgain();
 
-	/// <summary>Whether this device may create bots and change their settings: only an Owner may.</summary>
-	public bool CanManageBots { get; }
+	/// <summary>
+	/// Whether this device may create bots, change their settings and chat roles and manage devices: only an Owner may.
+	/// The role is asked for on every connection to the server, and a promotion is followed at once.
+	/// </summary>
+	[ObservableProperty]
+	public partial bool CanManageBots { get; private set; }
 
 	/// <summary>The setup wizard or the settings of a bot, shown in place of the list; <c>null</c> for the list.</summary>
 	[ObservableProperty]
@@ -99,6 +105,32 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 		}, stop.Token);
 		Dialog = settings;
 		await settings.LoadAsync();
+	}
+
+	[RelayCommand]
+	private async Task OpenRoles(BotViewModel bot)
+	{
+		if (!CanManageBots)
+			return;
+		var roles = new ChatRolesViewModel(api, bot.Id, CloseDialog, stop.Token);
+		Dialog = roles;
+		await roles.LoadAsync();
+	}
+
+	private Task CloseDialog()
+	{
+		Dialog = null;
+		return Task.CompletedTask;
+	}
+
+	[RelayCommand]
+	private async Task OpenDevices()
+	{
+		if (!CanManageBots)
+			return;
+		var devices = new DevicesViewModel(api, thisDevice, CloseDialog, stop.Token);
+		Dialog = devices;
+		await devices.LoadAsync();
 	}
 
 	/// <summary>There is no event for a new bot, so the list is loaded again.</summary>
@@ -181,6 +213,7 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 		{
 			try
 			{
+				CanManageBots = (await api.ThisDevice(stop.Token)).Role == DeviceRole.Owner;
 				var bots = await api.Bots(stop.Token);
 				foreach (var gone in Bots.Where(shown => bots.All(bot => bot.Id != shown.Id)).ToList())
 				{
@@ -200,6 +233,9 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 					bot.Apply(await api.State(bot.Id, stop.Token));
 				}
 				State = LinkState.Live;
+				// Changes while the connection was away came without an event.
+				if (Dialog is DevicesViewModel devices)
+					await devices.LoadAsync();
 				OfferWizard();
 				return;
 			}
@@ -258,7 +294,13 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 
 	public Task SettingsChanged(BotSettingsChanged change) => Task.CompletedTask;
 
-	public Task DevicesChanged(DevicesChanged change) => Task.CompletedTask;
+	/// <summary>Only Owners hear of it, so this device has just been promoted, if it was not an Owner yet.</summary>
+	public Task DevicesChanged(DevicesChanged change)
+	{
+		CanManageBots = true;
+		(Dialog as DevicesViewModel)?.Apply(change.Version, change.Devices);
+		return Task.CompletedTask;
+	}
 
 	public Task Notification(Notification notification)
 	{

@@ -14,6 +14,12 @@
         <DataTemplate DataType="bots:BotSettingsViewModel">
             <views:BotSettingsView/>
         </DataTemplate>
+        <DataTemplate DataType="bots:ChatRolesViewModel">
+            <views:ChatRolesView/>
+        </DataTemplate>
+        <DataTemplate DataType="bots:DevicesViewModel">
+            <views:DevicesView/>
+        </DataTemplate>
     </UserControl.DataTemplates>
     <Panel>
     <ContentControl Content="{Binding Dialog}"
@@ -25,6 +31,8 @@
             <Button Content="{x:Static t:AppTexts.PairAgainButton}" Command="{Binding PairAgainCommand}"
                     IsVisible="{Binding CanPairAgain}"/>
             <Button Content="{x:Static t:AppTexts.NewBotButton}" Command="{Binding NewBotCommand}"
+                    IsVisible="{Binding CanManageBots}"/>
+            <Button Content="{x:Static t:AppTexts.DevicesButton}" Command="{Binding OpenDevicesCommand}"
                     IsVisible="{Binding CanManageBots}"/>
             <TextBlock Classes="problem" Text="{Binding ActionProblem}"
                        IsVisible="{Binding ActionProblem, Converter={x:Static ObjectConverters.IsNotNull}}"/>
@@ -60,6 +68,10 @@
                                             CommandParameter="{Binding}" IsVisible="{Binding CanDisconnect}"/>
                                     <Button Content="{x:Static t:AppTexts.SettingsButton}"
                                             Command="{Binding #Root.((bots:BotListViewModel)DataContext).OpenSettingsCommand}"
+                                            CommandParameter="{Binding}"
+                                            IsVisible="{Binding #Root.((bots:BotListViewModel)DataContext).CanManageBots}"/>
+                                    <Button Content="{x:Static t:AppTexts.RolesButton}"
+                                            Command="{Binding #Root.((bots:BotListViewModel)DataContext).OpenRolesCommand}"
                                             CommandParameter="{Binding}"
                                             IsVisible="{Binding #Root.((bots:BotListViewModel)DataContext).CanManageBots}"/>
                                 </StackPanel>

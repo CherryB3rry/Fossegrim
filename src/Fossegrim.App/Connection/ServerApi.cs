@@ -82,6 +82,36 @@ internal sealed class ServerApi : IDisposable
 	public Task ImportIdentity(Guid bot, ImportIdentityRequest identity, CancellationToken cancellationToken) =>
 		Send(HttpMethod.Put, $"api/v1/bots/{bot}/identity", identity, cancellationToken);
 
+	public Task<ChatRoles> Roles(Guid bot, CancellationToken cancellationToken) =>
+		Send<ChatRoles>(HttpMethod.Get, $"api/v1/bots/{bot}/roles", null, cancellationToken);
+
+	public Task<ChatRoles> ChangeRoles(Guid bot, ChatRoles roles, CancellationToken cancellationToken) =>
+		Send<ChatRoles>(HttpMethod.Put, $"api/v1/bots/{bot}/roles", roles, cancellationToken);
+
+	/// <summary>Only known while the bot is connected; refused with <c>409</c> otherwise.</summary>
+	public Task<IReadOnlyList<ServerGroup>> ServerGroups(Guid bot, CancellationToken cancellationToken) =>
+		Send<IReadOnlyList<ServerGroup>>(HttpMethod.Get, $"api/v1/bots/{bot}/server-groups", null, cancellationToken);
+
+	/// <inheritdoc cref="ServerGroups"/>
+	public Task<IReadOnlyList<OnlineUser>> OnlineUsers(Guid bot, CancellationToken cancellationToken) =>
+		Send<IReadOnlyList<OnlineUser>>(HttpMethod.Get, $"api/v1/bots/{bot}/online-users", null, cancellationToken);
+
+	/// <summary>This device, with its role as it is now.</summary>
+	public Task<PairedDevice> ThisDevice(CancellationToken cancellationToken) =>
+		Send<PairedDevice>(HttpMethod.Get, "api/v1/devices/me", null, cancellationToken);
+
+	public Task<DeviceList> Devices(CancellationToken cancellationToken) =>
+		Send<DeviceList>(HttpMethod.Get, "api/v1/devices", null, cancellationToken);
+
+	public Task<PairedDevice> ChangeDevice(Guid device, ChangeDeviceRequest change, CancellationToken cancellationToken) =>
+		Send<PairedDevice>(HttpMethod.Patch, $"api/v1/devices/{device}", change, cancellationToken);
+
+	public Task RevokeDevice(Guid device, CancellationToken cancellationToken) =>
+		Send(HttpMethod.Delete, $"api/v1/devices/{device}", null, cancellationToken);
+
+	public Task<PairingCodeResponse> CreatePairingCode(DeviceRole role, CancellationToken cancellationToken) =>
+		Send<PairingCodeResponse>(HttpMethod.Post, "api/v1/pairing-codes", new CreatePairingCodeRequest(role), cancellationToken);
+
 	public void Dispose() => client.Dispose();
 
 	private Task Player(Guid bot, string action, object? body, CancellationToken cancellationToken) =>

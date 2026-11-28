@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using Fossegrim.Contracts;
 using BotSettings = Fossegrim.Contracts.BotSettings;
 using BotState = Fossegrim.Contracts.BotState;
+using ChatRoles = Fossegrim.Contracts.ChatRoles;
 using Fossegrim.Core.Bots;
 using Fossegrim.Core.Media;
 using Fossegrim.Media.Processes;
@@ -132,6 +133,65 @@ internal sealed partial class RunningServer : IAsyncDisposable
 		using var client = ClientWith(token);
 		using var response = await client.PostAsync($"/api/v1/bots/{bot}/connect", null, TestContext.Current.CancellationToken);
 		Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+	}
+
+	public async Task Disconnect(string token, Guid bot)
+	{
+		using var client = ClientWith(token);
+		using var response = await client.PostAsync($"/api/v1/bots/{bot}/disconnect", null, TestContext.Current.CancellationToken);
+		Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+	}
+
+	/// <summary>Who may control a bot in chat, as an Owner reads it.</summary>
+	public async Task<ChatRoles> RolesOf(string ownerToken, Guid bot)
+	{
+		using var client = ClientWith(ownerToken);
+		return (await client.GetFromJsonAsync<ChatRoles>($"/api/v1/bots/{bot}/roles", TestContext.Current.CancellationToken))!;
+	}
+
+	public async Task SetRoles(string ownerToken, Guid bot, ChatRoles roles)
+	{
+		using var client = ClientWith(ownerToken);
+		using var response = await client.PutAsJsonAsync($"/api/v1/bots/{bot}/roles", roles, TestContext.Current.CancellationToken);
+		response.EnsureSuccessStatusCode();
+	}
+
+	public async Task<IReadOnlyList<PairedDevice>> Devices(string ownerToken)
+	{
+		using var client = ClientWith(ownerToken);
+		return (await client.GetFromJsonAsync<DeviceList>("/api/v1/devices", TestContext.Current.CancellationToken))!.Devices;
+	}
+
+	/// <summary>Pairs another device with a code an Owner created, without the app.</summary>
+	public async Task PairDevice(string ownerToken, DeviceRole role, string deviceName)
+	{
+		using var client = ClientWith(ownerToken);
+		using var response = await client.PostAsJsonAsync("/api/v1/pairing-codes", new CreatePairingCodeRequest(role),
+			TestContext.Current.CancellationToken);
+		response.EnsureSuccessStatusCode();
+		var code = (await response.Content.ReadFromJsonAsync<PairingCodeResponse>(TestContext.Current.CancellationToken))!.Code;
+		await PairWithCode(code, deviceName);
+	}
+
+	/// <summary>Pairs a device without the app.</summary>
+	/// <returns>The role of the new device.</returns>
+	public async Task<DeviceRole> PairWithCode(string code, string deviceName)
+	{
+		using var client = ClientWith("none");
+		using var response = await client.PostAsJsonAsync("/api/v1/pairing", new PairingRequest(code, deviceName),
+			TestContext.Current.CancellationToken);
+		response.EnsureSuccessStatusCode();
+		return (await response.Content.ReadFromJsonAsync<PairingResponse>(TestContext.Current.CancellationToken))!.Role;
+	}
+
+	/// <summary>Makes the device of that name an Owner.</summary>
+	public async Task Promote(string ownerToken, string deviceName)
+	{
+		var device = (await Devices(ownerToken)).Single(device => device.Name == deviceName);
+		using var client = ClientWith(ownerToken);
+		using var response = await client.PatchAsJsonAsync($"/api/v1/devices/{device.Id}", new ChangeDeviceRequest(null, DeviceRole.Owner),
+			TestContext.Current.CancellationToken);
+		response.EnsureSuccessStatusCode();
 	}
 
 	/// <summary>From now on the server logs every request.</summary>
