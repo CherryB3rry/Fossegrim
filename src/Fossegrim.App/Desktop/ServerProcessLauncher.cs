@@ -50,10 +50,22 @@ public sealed class ServerProcessLauncher(
 	}
 
 	/// <summary>A server program that was started.</summary>
-	public sealed class StartedProcess(Process process) : IStartedServer
+	public sealed class StartedProcess : IStartedServer
 	{
-		public Process Process { get; } = process;
+		public StartedProcess(Process process)
+		{
+			Process = process;
+			Exited = ExitOf(process);
+		}
 
-		public int? ExitCode => Process.HasExited ? Process.ExitCode : null;
+		public Process Process { get; }
+
+		public Task<int> Exited { get; }
+
+		private static async Task<int> ExitOf(Process process)
+		{
+			await process.WaitForExitAsync();
+			return process.ExitCode;
+		}
 	}
 }

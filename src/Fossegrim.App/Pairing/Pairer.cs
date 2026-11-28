@@ -7,7 +7,8 @@ using Fossegrim.App.Connection;
 namespace Fossegrim.App.Pairing;
 
 /// <summary>Exchanges a pairing code for a device token, only with the server of the expected certificate.</summary>
-internal sealed class Pairer(string deviceName)
+/// <param name="time">The clock by which it stops waiting for a server.</param>
+internal sealed class Pairer(string deviceName, TimeProvider time)
 {
 	private static readonly TimeSpan Patience = TimeSpan.FromSeconds(15);
 
@@ -51,8 +52,8 @@ internal sealed class Pairer(string deviceName)
 	/// <exception cref="PairingException"/>
 	public async Task<ServerEndpoint> Inspect(string host, int port, CancellationToken cancellationToken)
 	{
-		using var patience = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-		patience.CancelAfter(Patience);
+		using var timeout = new CancellationTokenSource(Patience, time);
+		using var patience = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
 		X509Certificate? presented = null;
 		try
 		{

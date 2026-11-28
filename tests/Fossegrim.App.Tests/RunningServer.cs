@@ -117,6 +117,17 @@ internal sealed partial class RunningServer : IAsyncDisposable
 	/// <summary>Whether the server was told to stop.</summary>
 	public bool Stopping => app.Lifetime.ApplicationStopping.IsCancellationRequested;
 
+	/// <summary>Completes once the server has stopped and no longer listens.</summary>
+	public Task Stopped
+	{
+		get
+		{
+			var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+			app.Lifetime.ApplicationStopped.Register(stopped.SetResult);
+			return stopped.Task;
+		}
+	}
+
 	/// <summary>A client of the API with the token of a device.</summary>
 	public HttpClient ClientWith(string token)
 	{

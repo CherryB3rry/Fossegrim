@@ -33,11 +33,14 @@ internal sealed class InProcessServers(int port) : IServerLauncher, IAsyncDispos
 		}
 	}
 
+	/// <summary>Returns once the server listens, as a program that the app has to wait for would some time later.</summary>
 	public IStartedServer Start(string dataDirectory)
 	{
-		var server = RunningServer.Start(dataDirectory, networkAccess: false, desktop: true, port: port);
+		// Not on the thread of the app that called, which waits for it.
+		var server = Task.Run(() => RunningServer.Start(dataDirectory, networkAccess: false, desktop: true, port: port));
 		lock (started)
 			started.Add(server);
+		((IAsyncResult)server).AsyncWaitHandle.WaitOne();
 		return new Started(server);
 	}
 
@@ -68,6 +71,19 @@ internal sealed class InProcessServers(int port) : IServerLauncher, IAsyncDispos
 
 	private sealed class Started(Task<RunningServer> server) : IStartedServer
 	{
-		public int? ExitCode => server.IsFaulted ? 1 : null;
+		public Task<int> Exited { get; } = ExitOf(server);
+
+		private static async Task<int> ExitOf(Task<RunningServer> server)
+		{
+			try
+			{
+				await (await server).Stopped;
+				return 0;
+			}
+			catch (Exception)
+			{
+				return 1;
+			}
+		}
 	}
 }

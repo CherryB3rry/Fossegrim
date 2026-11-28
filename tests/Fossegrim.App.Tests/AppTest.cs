@@ -22,7 +22,7 @@ public abstract class AppTest : IAsyncDisposable
 		Started(await RunningServer.Start(directory.NewPath(name), networkAccess));
 
 	private protected async Task<TestApp> StartApp(bool privateFileFallback = true) =>
-		Started(await TestApp.Start(AppDirectory, KeyStore, privateFileFallback, Clock));
+		Started(await TestApp.Start(AppDirectory, KeyStore, Clock, privateFileFallback));
 
 	/// <summary>Where the app starts servers on this machine, in this process.</summary>
 	private protected InProcessServers LocalServers => localServers ??= Started(new InProcessServers(LocalPort));
@@ -37,7 +37,7 @@ public abstract class AppTest : IAsyncDisposable
 	private protected int LocalPort { get; } = InProcessServers.FreePort();
 
 	/// <summary>The app that brings its own server, as it is downloaded.</summary>
-	private protected async Task<TestApp> StartDesktopApp() => Started(await TestApp.Start(AppDirectory, KeyStore,
+	private protected async Task<TestApp> StartDesktopApp() => Started(await TestApp.Start(AppDirectory, KeyStore, Clock,
 		desktop: new Desktop.DesktopEnvironment(LocalDataDirectory, LocalPort, LocalServers, Autostart)));
 
 	private protected T Started<T>(T thing) where T : IAsyncDisposable
@@ -49,7 +49,7 @@ public abstract class AppTest : IAsyncDisposable
 	/// <summary>Pairs the app and closes it again, so that it loads the bots when it is started next.</summary>
 	private protected async Task PairAndClose(string link)
 	{
-		await using var app = await TestApp.Start(AppDirectory, KeyStore);
+		await using var app = await TestApp.Start(AppDirectory, KeyStore, Clock);
 		app.Read(() => app.Pairing.Link = link);
 		await app.Do(() => app.Pairing.PairWithLinkCommand.ExecuteAsync(null));
 		Assert.IsType<Bots.BotListViewModel>(app.Read(() => app.Main.Page));

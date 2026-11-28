@@ -10,11 +10,15 @@ namespace Fossegrim.App.Desktop;
 /// closes. On every start it writes a pairing link for a new Owner into its data directory, which only this user can
 /// read.
 /// </summary>
-internal sealed class LocalServer(DesktopEnvironment environment)
+/// <param name="time">The clock by which it waits for the server and stops waiting.</param>
+internal sealed class LocalServer(DesktopEnvironment environment, TimeProvider time)
 {
 	private static readonly TimeSpan StartPatience = TimeSpan.FromSeconds(30);
 	private static readonly TimeSpan LinkPatience = TimeSpan.FromSeconds(15);
 	private static readonly TimeSpan Poll = TimeSpan.FromMilliseconds(50);
+
+	/// <summary>The server this app started last; <c>null</c> while it has started none.</summary>
+	private IStartedServer? started;
 
 	private string OwnerLinkFile => Path.Combine(environment.DataDirectory, "owner-pairing-link");
 
@@ -45,17 +49,17 @@ internal sealed class LocalServer(DesktopEnvironment environment)
 			return false;
 		// A link of an earlier start; the new server writes its own.
 		DeleteOwnerLink();
-		var started = environment.Launcher.Start(environment.DataDirectory);
-		using var patience = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-		patience.CancelAfter(StartPatience);
+		var server = started = environment.Launcher.Start(environment.DataDirectory);
+		using var timeout = new CancellationTokenSource(StartPatience, time);
+		using var patience = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
 		try
 		{
 			while (!await IsRunning(patience.Token))
 			{
-				if (started.ExitCode is { } exitCode)
-					throw new LocalServerException(string.Format(AppTexts.Culture, AppTexts.DesktopServerEnded, exitCode,
-						Path.Combine(environment.DataDirectory, "logs")));
-				await Task.Delay(Poll, patience.Token);
+				if (server.Exited.IsCompleted)
+					throw new LocalServerException(string.Format(AppTexts.Culture, AppTexts.DesktopServerEnded,
+						await server.Exited, Path.Combine(environment.DataDirectory, "logs")));
+				await Task.WhenAny(Task.Delay(Poll, time, patience.Token), server.Exited);
 			}
 		}
 		catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -65,16 +69,20 @@ internal sealed class LocalServer(DesktopEnvironment environment)
 		return true;
 	}
 
-	/// <summary>Waits until the server no longer listens, after it was told to stop.</summary>
+	/// <summary>
+	/// Waits until the server no longer listens, after it was told to stop: until it has ended, if this app started it.
+	/// </summary>
 	/// <exception cref="LocalServerException"/>
 	public async Task WaitUntilStopped(CancellationToken cancellationToken)
 	{
-		using var patience = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-		patience.CancelAfter(StartPatience);
+		using var timeout = new CancellationTokenSource(StartPatience, time);
+		using var patience = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
 		try
 		{
+			if (started is { } server)
+				await server.Exited.WaitAsync(patience.Token);
 			while (await IsRunning(patience.Token))
-				await Task.Delay(Poll, patience.Token);
+				await Task.Delay(Poll, time, patience.Token);
 		}
 		catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
 		{
@@ -90,8 +98,8 @@ internal sealed class LocalServer(DesktopEnvironment environment)
 	/// <returns><c>null</c> when there is none, or none in time.</returns>
 	public async Task<PairingLink?> TakeOwnerLink(bool wait, CancellationToken cancellationToken)
 	{
-		using var patience = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-		patience.CancelAfter(LinkPatience);
+		using var timeout = new CancellationTokenSource(LinkPatience, time);
+		using var patience = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
 		try
 		{
 			while (true)
@@ -100,7 +108,7 @@ internal sealed class LocalServer(DesktopEnvironment environment)
 					return Serves(link.Server) ? link : null;
 				if (!wait)
 					return null;
-				await Task.Delay(Poll, patience.Token);
+				await Task.Delay(Poll, time, patience.Token);
 			}
 		}
 		catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)

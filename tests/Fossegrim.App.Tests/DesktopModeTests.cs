@@ -99,7 +99,7 @@ public sealed class DesktopModeTests : AppTest
 	[Fact]
 	public async Task ServerThatEndsAtOnceIsShownWithItsLogs()
 	{
-		var app = Started(await TestApp.Start(AppDirectory, KeyStore,
+		var app = Started(await TestApp.Start(AppDirectory, KeyStore, Clock,
 			desktop: new Desktop.DesktopEnvironment(LocalDataDirectory, LocalPort, new EndsAtOnce(), Autostart)));
 
 		Assert.IsType<Pairing.PairingViewModel>(app.Read(() => app.Main.Page));
@@ -226,7 +226,7 @@ public sealed class DesktopModeTests : AppTest
 
 	private sealed class EndsAtOnce : Desktop.IServerLauncher, Desktop.IStartedServer
 	{
-		public int? ExitCode => 1;
+		public Task<int> Exited => Task.FromResult(1);
 
 		public Desktop.IStartedServer Start(string dataDirectory) => this;
 	}

@@ -43,9 +43,9 @@ internal sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 	public async Task StartAsync()
 	{
 		var server = await Task.Run(servers.Load);
-		if (environment.Desktop is { } desktop && (server is null || new LocalServer(desktop).Serves(server.Server)))
+		if (environment.Desktop is { } desktop && (server is null || new LocalServer(desktop, environment.Time).Serves(server.Server)))
 		{
-			Desktop = new DesktopViewModel(new LocalServer(desktop), desktop.Autostart, () => shown, PairWithAnotherServer);
+			Desktop = new DesktopViewModel(new LocalServer(desktop, environment.Time), desktop.Autostart, () => shown, PairWithAnotherServer);
 			if (await StartLocalServer(server is null))
 				return;
 		}
@@ -69,7 +69,7 @@ internal sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 				Notice = AppTexts.DesktopNoOwnerLink;
 				return false;
 			}
-			var paired = await new Pairer(environment.DeviceName).Pair(link.Server, link.Code, CancellationToken.None);
+			var paired = await new Pairer(environment.DeviceName, environment.Time).Pair(link.Server, link.Code, CancellationToken.None);
 			await Paired(paired);
 			return true;
 		}
@@ -122,7 +122,7 @@ internal sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 		{
 			try
 			{
-				await Paired(await new Pairer(environment.DeviceName).Pair(link.Server, link.Code, CancellationToken.None));
+				await Paired(await new Pairer(environment.DeviceName, environment.Time).Pair(link.Server, link.Code, CancellationToken.None));
 				return;
 			}
 			catch (PairingException)
@@ -136,7 +136,7 @@ internal sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 	private void ShowPairing()
 	{
 		shown = null;
-		Page = new PairingViewModel(new Pairer(environment.DeviceName), Paired);
+		Page = new PairingViewModel(new Pairer(environment.DeviceName, environment.Time), Paired);
 	}
 
 	private async Task Paired(PairedServer server)

@@ -12,6 +12,9 @@ public sealed class ServerProgramTests : IDisposable
 	/// <summary>The discard port of the machine itself, where nothing listens.</summary>
 	private const string Unreachable = "http://127.0.0.1:9";
 
+	/// <summary>Only so that a program that never ends does not hang the test run.</summary>
+	private static readonly TimeSpan HangGuard = TimeSpan.FromMinutes(2);
+
 	private readonly TemporaryDirectory directory = new();
 	private readonly int port = InProcessServers.FreePort();
 
@@ -21,11 +24,12 @@ public sealed class ServerProgramTests : IDisposable
 		var cancellation = TestContext.Current.CancellationToken;
 		var dataDirectory = directory.NewPath("data");
 		var launcher = new Recording(new ServerProcessLauncher(ProgramFile, ["--listen", $"127.0.0.1:{port}"], Offline));
-		var local = new LocalServer(new DesktopEnvironment(dataDirectory, port, launcher, new FakeAutostart()));
+		// A real program, which takes as long as it takes to start and to end.
+		var local = new LocalServer(new DesktopEnvironment(dataDirectory, port, launcher, new FakeAutostart()), TimeProvider.System);
 
 		await local.EnsureRunning(cancellation);
 		var link = Assert.IsType<PairingLink>(await local.TakeOwnerLink(wait: true, cancellation));
-		var paired = await new Pairer("Test PC").Pair(link.Server, link.Code, cancellation);
+		var paired = await new Pairer("Test PC", TimeProvider.System).Pair(link.Server, link.Code, cancellation);
 		var process = Assert.IsType<ServerProcessLauncher.StartedProcess>(launcher.Started).Process;
 		try
 		{
@@ -34,9 +38,9 @@ public sealed class ServerProgramTests : IDisposable
 			using var api = new ServerApi(paired.Server, new CertificatePin(null), paired.Token);
 			await api.Shutdown(cancellation);
 
-			using var patience = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-			patience.CancelAfter(TimeSpan.FromSeconds(20));
-			await process.WaitForExitAsync(patience.Token);
+			using var hangGuard = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+			hangGuard.CancelAfter(HangGuard);
+			await process.WaitForExitAsync(hangGuard.Token);
 			Assert.Equal(0, process.ExitCode);
 			Assert.False(await local.IsRunning(cancellation));
 		}

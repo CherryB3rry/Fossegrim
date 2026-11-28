@@ -29,7 +29,7 @@ internal static class ThisMachine
 			return 1;
 		try
 		{
-			new LocalServer(desktop).EnsureRunning(CancellationToken.None).GetAwaiter().GetResult();
+			new LocalServer(desktop, TimeProvider.System).EnsureRunning(CancellationToken.None).GetAwaiter().GetResult();
 			return 0;
 		}
 		catch (LocalServerException)

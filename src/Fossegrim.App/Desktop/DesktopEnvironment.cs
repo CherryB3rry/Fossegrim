@@ -15,8 +15,8 @@ public interface IServerLauncher
 /// <summary>A server the app has started.</summary>
 public interface IStartedServer
 {
-	/// <summary><c>null</c> while it runs.</summary>
-	int? ExitCode { get; }
+	/// <summary>Completes with the exit code once it has ended.</summary>
+	Task<int> Exited { get; }
 }
 
 /// <summary>The server on this machine could not be started or reached.</summary>

@@ -7,7 +7,8 @@ namespace Fossegrim.App.Connection;
 
 /// <summary>
 /// The events of one server over SignalR. They reach the sink on the UI thread, in the order the server sent them.
-/// A lost connection is made again and again, but never to a server with another certificate.
+/// The connection is not made again on its own: its owner is told when it is gone and starts it again, by the clock
+/// it was given, but never to a server with another certificate or one that refused the token.
 /// </summary>
 internal sealed class EventStream : IAsyncDisposable
 {
@@ -16,11 +17,16 @@ internal sealed class EventStream : IAsyncDisposable
 	private readonly HubConnection connection;
 	private readonly CertificatePin pin;
 	private readonly Func<int, TimeSpan> delay;
+	private readonly TimeProvider time;
 
-	public EventStream(PairedServer server, CertificatePin pin, IEventClient sink, IUiThread ui, Func<int, TimeSpan> delay)
+	/// <param name="delay">How long to wait before the given attempt to connect again, counted from 0.</param>
+	/// <param name="time">The clock by which it waits.</param>
+	public EventStream(PairedServer server, CertificatePin pin, IEventClient sink, IUiThread ui, Func<int, TimeSpan> delay,
+		TimeProvider time)
 	{
 		this.pin = pin;
 		this.delay = delay;
+		this.time = time;
 		var loopback = ServerEndpoint.IsLoopback(server.Server.Host);
 		connection = new HubConnectionBuilder()
 			.WithUrl(new Uri(server.Server.BaseAddress, Path), options =>
@@ -30,7 +36,6 @@ internal sealed class EventStream : IAsyncDisposable
 				options.SkipNegotiation = true;
 				options.WebSocketFactory = (context, cancellationToken) => Connect(context.Uri, server.Token, loopback, cancellationToken);
 			})
-			.WithAutomaticReconnect(new RetryPolicy(this))
 			.Build();
 
 		On<BotStateChanged>(nameof(IEventClient.BotStateChanged), sink.BotStateChanged);
@@ -41,8 +46,6 @@ internal sealed class EventStream : IAsyncDisposable
 		On<DevicesChanged>(nameof(IEventClient.DevicesChanged), sink.DevicesChanged);
 		On<Notification>(nameof(IEventClient.Notification), sink.Notification);
 
-		connection.Reconnecting += _ => Post(Reconnecting);
-		connection.Reconnected += _ => Post(Reconnected);
 		connection.Closed += _ => Post(Closed);
 
 		void On<T>(string name, Func<T, Task> handle) =>
@@ -56,15 +59,9 @@ internal sealed class EventStream : IAsyncDisposable
 		}
 	}
 
-	/// <summary>The connection was lost; it is being made again.</summary>
-	public event Action? Reconnecting;
-
-	/// <summary>The connection is back. Joined bots have to be joined again, and their state loaded again.</summary>
-	public event Action? Reconnected;
-
 	/// <summary>
-	/// The connection is gone: the server presented another certificate or refused the token, or it closed the
-	/// connection, which is not made again on its own then.
+	/// The connection is gone: it was lost or closed by the server, or the server presented another certificate or
+	/// refused the token. Once it is started again, joined bots have to be joined again and their state loaded again.
 	/// </summary>
 	public event Action? Closed;
 
@@ -127,21 +124,18 @@ internal sealed class EventStream : IAsyncDisposable
 			catch (Exception e) when (e is HttpRequestException or System.Net.WebSockets.WebSocketException or IOException
 				or TimeoutException)
 			{
-				await Task.Delay(delay(attempt), cancellationToken);
+				await Task.Delay(delay(attempt), time, cancellationToken);
 			}
 		}
 	}
+
+	/// <summary>Whether the connection is open; when it is not, <see cref="Closed"/> has come or comes soon.</summary>
+	public bool IsConnected => connection.State == HubConnectionState.Connected;
 
 	public Task JoinBot(Guid bot, CancellationToken cancellationToken) =>
 		connection.InvokeAsync(nameof(IEventHub.JoinBot), bot, cancellationToken);
 
 	public ValueTask DisposeAsync() => connection.DisposeAsync();
-
-	private sealed class RetryPolicy(EventStream stream) : IRetryPolicy
-	{
-		public TimeSpan? NextRetryDelay(RetryContext retryContext) =>
-			stream.pin.Refused || stream.tokenRefused ? null : stream.delay((int)retryContext.PreviousRetryCount);
-	}
 }
 
 /// <summary>The server refused the token: this device is no longer paired with it, for example because it was revoked.</summary>

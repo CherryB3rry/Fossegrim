@@ -39,11 +39,9 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 		thisDevice = server.DeviceId;
 		pin = new CertificatePin(server.Server.Pin);
 		api = new ServerApi(server.Server, pin, server.Token);
-		events = new EventStream(server, pin, this, environment.Ui, environment.ReconnectDelay);
+		events = new EventStream(server, pin, this, environment.Ui, environment.ReconnectDelay, environment.Time);
 		Notifications = new NotificationList(environment.Time, environment.Ui);
 		Bots.CollectionChanged += (_, _) => OnPropertyChanged(nameof(IsEmpty));
-		events.Reconnecting += () => State = LinkState.Reconnecting;
-		events.Reconnected += () => running = Load();
 		events.Closed += () =>
 		{
 			if (pin.Refused)
@@ -52,7 +50,7 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 				RefuseToken();
 			else if (!stop.IsCancellationRequested)
 			{
-				// The server closed the connection, for example because this device was revoked. Connecting again tells.
+				// Lost, or closed by the server, for example because this device was revoked. Connecting again tells.
 				State = LinkState.Reconnecting;
 				running = Run();
 			}
@@ -276,10 +274,11 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 			catch (Exception e) when (e is HttpRequestException or ServerProblemException or TaskCanceledException
 				or InvalidOperationException or Microsoft.AspNetCore.SignalR.HubException)
 			{
-				// The connection to the server broke off again; the events tell when it is back.
-				if (State == LinkState.Reconnecting)
+				// Without the connection of the events, connecting again loads everything once it is back.
+				if (State == LinkState.Reconnecting || !events.IsConnected)
 					return;
-				await Task.Delay(environment.ReconnectDelay(attempt), stop.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+				await Task.Delay(environment.ReconnectDelay(attempt), environment.Time, stop.Token)
+					.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
 			}
 		}
 	}

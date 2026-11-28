@@ -23,7 +23,7 @@ public sealed class TokenStorageTests : AppTest
 	public async Task AppStartedAgainIsStillPaired()
 	{
 		var server = await StartServer();
-		await using (var first = await TestApp.Start(AppDirectory, KeyStore))
+		await using (var first = await TestApp.Start(AppDirectory, KeyStore, Clock))
 			await Pair(first, server);
 
 		var again = await StartApp();
@@ -35,7 +35,7 @@ public sealed class TokenStorageTests : AppTest
 	public async Task AppWhoseTokenIsGoneHasToPairAgain()
 	{
 		var server = await StartServer();
-		await using (var first = await TestApp.Start(AppDirectory, KeyStore))
+		await using (var first = await TestApp.Start(AppDirectory, KeyStore, Clock))
 			await Pair(first, server);
 		KeyStore.Delete(Assert.Single(KeyStore.Secrets).Key);
 
@@ -49,7 +49,7 @@ public sealed class TokenStorageTests : AppTest
 	{
 		KeyStore.Available = false;
 		var server = await StartServer();
-		await using (var first = await TestApp.Start(AppDirectory, KeyStore))
+		await using (var first = await TestApp.Start(AppDirectory, KeyStore, Clock))
 		{
 			await Pair(first, server);
 			Assert.NotNull(first.Read(() => first.Main.Notice));
