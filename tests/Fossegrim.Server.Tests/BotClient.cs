@@ -32,6 +32,17 @@ internal sealed class BotClient(HttpClient client, Guid id, ObservedBotEvents? e
 
 	public Task<HttpResponseMessage> Disconnect() => client.Post($"{Path}/disconnect");
 
+	public Task<HttpResponseMessage> Delete() => client.Delete(Path);
+
+	/// <summary>Waits until the server no longer lists the bot.</summary>
+	public async Task Gone()
+	{
+		using var patience = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+		patience.CancelAfter(Patience);
+		while ((await client.Get<BotSummary[]>("/api/v1/bots")).Any(bot => bot.Id == id))
+			await Task.Delay(5, patience.Token);
+	}
+
 	public Task<HttpResponseMessage> Put(string path, object body) => client.Put($"{Path}/{path}", body);
 
 	/// <summary>Sends the body as it is, also when it is no valid request.</summary>

@@ -15,6 +15,9 @@ public interface IBotStore
 	/// <summary>Replaces the stored queue of the bot.</summary>
 	void SaveQueue(Guid bot, IReadOnlyList<QueueItem> queue);
 
+	/// <summary>Forgets the bot with everything kept of it. Nothing happens for a bot that is not there.</summary>
+	void Remove(Guid bot);
+
 	/// <summary>Keeps a played track, and drops what is older than the last <see cref="HistoryEntry.MaxEntries"/>.</summary>
 	void AddToHistory(Guid bot, HistoryEntry entry);
 }

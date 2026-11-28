@@ -25,6 +25,14 @@ public sealed class BotService(BotManager manager, IVoiceIdentities identities)
 		});
 	}
 
+	/// <summary>
+	/// Takes the bot off its server and stops it, then forgets it with its identity and passwords. Waits until it has left.
+	/// </summary>
+	/// <returns>The state of the bot when it was deleted.</returns>
+	public Task<Result<BotState>> Delete(Guid id, Requester by) =>
+		Find(id, by, RequesterRole.Owner).Then<BotState>(async bot =>
+			await manager.Delete(bot) ? bot.State : Refusal.BotNotFound);
+
 	public Result<BotState> State(Guid id, Requester by) =>
 		Find(id, by, RequesterRole.Operator).Then<BotState>(bot => bot.State);
 

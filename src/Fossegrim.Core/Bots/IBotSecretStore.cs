@@ -7,4 +7,7 @@ public interface IBotSecretStore
 
 	/// <summary>Replaces all secrets of the bot.</summary>
 	void Save(Guid bot, BotSecrets secrets);
+
+	/// <summary>Removes all secrets of the bot.</summary>
+	void Remove(Guid bot);
 }
