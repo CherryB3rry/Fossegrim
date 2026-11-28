@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Time.Testing;
+
 namespace Fossegrim.App.Tests;
 
 /// <summary>Base of tests of the app against real servers. Each test has fresh directories and its own key store.</summary>
@@ -13,11 +15,14 @@ public abstract class AppTest : IAsyncDisposable
 
 	private protected MemoryKeyStore KeyStore { get; } = new();
 
+	/// <summary>The clock of the app: it moves only when the test moves it.</summary>
+	private protected FakeTimeProvider Clock { get; } = new();
+
 	private protected async Task<RunningServer> StartServer(bool networkAccess = true, string name = "server") =>
 		Started(await RunningServer.Start(directory.NewPath(name), networkAccess));
 
 	private protected async Task<TestApp> StartApp(bool privateFileFallback = true) =>
-		Started(await TestApp.Start(AppDirectory, KeyStore, privateFileFallback));
+		Started(await TestApp.Start(AppDirectory, KeyStore, privateFileFallback, Clock));
 
 	/// <summary>Where the app starts servers on this machine, in this process.</summary>
 	private protected InProcessServers LocalServers => localServers ??= Started(new InProcessServers(LocalPort));

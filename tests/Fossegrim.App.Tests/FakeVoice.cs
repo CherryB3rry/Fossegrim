@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Fossegrim.Core.Bots;
 using Fossegrim.Core.Media;
+using Fossegrim.Server.Tests;
 
 namespace Fossegrim.App.Tests;
 
@@ -30,13 +31,22 @@ internal sealed class FakeVoiceConnection : IVoiceConnection
 		remove { }
 	}
 
-	public IAudioPlayback Audio { get; } = new SilentPlayback();
+	/// <summary>What the bot plays; the test says when its audio starts, moves on and ends.</summary>
+	public FakeAudioPlayback FakeAudio { get; } = new();
+
+	public IAudioPlayback Audio => FakeAudio;
 
 	/// <summary>The bot loses its connection in a way that trying again cannot fix, so that it waits for someone.</summary>
 	public void Kick(string reason) => ConnectionChanged?.Invoke(new ConnectionEvent.Lost(ConnectionFailure.KickedFromServer, reason));
 
-	public Task<string?> ConnectAsync(ConnectionSettings settings, CancellationToken cancellationToken) =>
-		Task.FromResult<string?>(null);
+	/// <summary>What the bot connected with last; <c>null</c> before it connected.</summary>
+	public ConnectionSettings? Settings { get; private set; }
+
+	public Task<string?> ConnectAsync(ConnectionSettings settings, CancellationToken cancellationToken)
+	{
+		Settings = settings;
+		return Task.FromResult<string?>(null);
+	}
 
 	public Task DisconnectAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
@@ -46,21 +56,4 @@ internal sealed class FakeVoiceConnection : IVoiceConnection
 
 	public Task<IReadOnlyList<ServerGroup>> ServerGroupsAsync(CancellationToken cancellationToken) =>
 		Task.FromResult<IReadOnlyList<ServerGroup>>([]);
-
-	private sealed class SilentPlayback : IAudioPlayback
-	{
-		public event Action<PlaybackEvent>? Changed
-		{
-			add { }
-			remove { }
-		}
-
-		public void Play(IAudioSource source) => source.Dispose();
-
-		public void Stop() { }
-
-		public int Volume { set { } }
-
-		public bool Paused { set { } }
-	}
 }

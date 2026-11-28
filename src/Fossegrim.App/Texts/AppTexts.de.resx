@@ -40,6 +40,76 @@
   <data name="BotConnected" xml:space="preserve"><value>Verbunden</value></data>
   <data name="BotBackoff" xml:space="preserve"><value>Wartet auf neuen Verbindungsversuch</value></data>
   <data name="BotFailed" xml:space="preserve"><value>Fehlgeschlagen</value></data>
+  <data name="PlaybackOnlyYouTube" xml:space="preserve"><value>Nur YouTube-Links können abgespielt werden. Alles andere, das kein Link ist, wird gesucht.</value></data>
+  <data name="PlaybackRefused" xml:space="preserve"><value>Der Server hat es nicht getan: {0}</value></data>
+  <data name="PlaybackNoAnswer" xml:space="preserve"><value>Der Server hat nicht geantwortet. Versuche es gleich noch einmal.</value></data>
+  <data name="PlaybackQueueEmpty" xml:space="preserve"><value>Die Warteschlange ist leer. Füge zuerst einen Link oder Suchbegriff hinzu.</value></data>
+  <data name="NotificationYtDlpTooOld" xml:space="preserve"><value>yt-dlp auf dem Server ist zu alt für YouTube. Aktualisiere es dort.</value></data>
+  <data name="NotificationTrackSkipped" xml:space="preserve"><value>{0}: Ein Titel konnte nicht abgespielt werden und wurde übersprungen.</value></data>
+  <data name="NotificationNotFound" xml:space="preserve"><value>{0}: Für einen Link oder Suchbegriff wurde nichts Abspielbares gefunden; er wurde entfernt.</value></data>
+  <data name="PlaybackNothingPlaying" xml:space="preserve"><value>Es wird nichts abgespielt.</value></data>
+  <data name="PlaybackPlay" xml:space="preserve"><value>Abspielen</value></data>
+  <data name="PlaybackPause" xml:space="preserve"><value>Pause</value></data>
+  <data name="PlaybackSkip" xml:space="preserve"><value>Überspringen</value></data>
+  <data name="PlaybackStop" xml:space="preserve"><value>Stopp</value></data>
+  <data name="PlaybackVolume" xml:space="preserve"><value>Lautstärke</value></data>
+  <data name="PlaybackAdd" xml:space="preserve"><value>Hinzufügen</value></data>
+  <data name="PlaybackQueryPlaceholder" xml:space="preserve"><value>YouTube-Link oder Suchbegriff</value></data>
+  <data name="PlaybackRemove" xml:space="preserve"><value>Entfernen</value></data>
+  <data name="PlaybackResolving" xml:space="preserve"><value>wird nachgeschlagen…</value></data>
+  <data name="ConnectButton" xml:space="preserve"><value>Verbinden</value></data>
+  <data name="DisconnectButton" xml:space="preserve"><value>Trennen</value></data>
+  <data name="ActionForbidden" xml:space="preserve"><value>Die Rolle dieses Geräts erlaubt das nicht.</value></data>
+  <data name="ActionRefused" xml:space="preserve"><value>Der Server hat abgelehnt: {0}</value></data>
+  <data name="ActionUnreachable" xml:space="preserve"><value>Der Server ist nicht erreichbar. Versuche es gleich noch einmal.</value></data>
+  <data name="ToolChecking" xml:space="preserve"><value>Wird geprüft…</value></data>
+  <data name="ToolFound" xml:space="preserve"><value>Gefunden</value></data>
+  <data name="ToolFoundVersion" xml:space="preserve"><value>Gefunden, Version {0}</value></data>
+  <data name="ToolMissing" xml:space="preserve"><value>Fehlt</value></data>
+  <data name="ToolTooOld" xml:space="preserve"><value>Zu alt ({0})</value></data>
+  <data name="ToolFfmpegHint" xml:space="preserve"><value>Ohne ffmpeg spielt der Bot nichts. Installiere es auf dem Rechner, auf dem der Server läuft. Windows: winget install Gyan.FFmpeg · macOS: brew install ffmpeg · Debian/Ubuntu: sudo apt install ffmpeg · Fedora: sudo dnf install ffmpeg · Arch: sudo pacman -S ffmpeg. Ein Server, der als Dienst läuft, findet es eventuell erst nach einem Neustart. Dann prüfe erneut.</value></data>
+  <data name="ToolYtDlpHint" xml:space="preserve"><value>Der Server lädt sein eigenes yt-dlp von GitHub und hält es aktuell. Klappt das nicht, prüfe, ob der Server github.com erreicht, oder installiere yt-dlp selbst (Windows: winget install yt-dlp.yt-dlp · macOS: brew install yt-dlp · Linux: aus deiner Distribution oder von github.com/yt-dlp/yt-dlp) und lass den Server es in den Servereinstellungen nutzen. Dann prüfe erneut.</value></data>
+  <data name="ToolYtDlpTooOldHint" xml:space="preserve"><value>yt-dlp ist zu alt für YouTube. Die eigene Kopie des Servers wird von selbst aktualisiert; ein selbst installiertes yt-dlp musst du selbst aktualisieren.</value></data>
+  <data name="ToolDenoHint" xml:space="preserve"><value>yt-dlp braucht Deno für YouTube. Installiere es auf dem Rechner, auf dem der Server läuft. Windows: winget install DenoLand.Deno · macOS: brew install deno · Linux: aus deiner Distribution oder von deno.com. Ein Server, der als Dienst läuft, findet es eventuell erst nach einem Neustart. Dann prüfe erneut.</value></data>
+  <data name="ToolDenoTooOldHint" xml:space="preserve"><value>Dieses Deno ist älter, als yt-dlp es braucht. Aktualisiere es, dann prüfe erneut.</value></data>
+  <data name="SettingsInvalidAddress" xml:space="preserve"><value>Gib die Adresse des TeamSpeak-Servers ohne Leerzeichen ein, etwa ts.example.net oder ts.example.net:9987.</value></data>
+  <data name="SettingsInvalidNickname" xml:space="preserve"><value>Der Nickname muss {0} bis {1} Zeichen haben.</value></data>
+  <data name="SettingsIdentityEmpty" xml:space="preserve"><value>Füge die Identität zum Importieren ein, oder lass den Server eine neue erstellen.</value></data>
+  <data name="SettingsInvalidKeyOffset" xml:space="preserve"><value>Der Key-Offset ist eine ganze Zahl, wie TS3AudioBot ihn neben dem Schlüssel speichert.</value></data>
+  <data name="SecretSet" xml:space="preserve"><value>Gesetzt</value></data>
+  <data name="SecretNotSet" xml:space="preserve"><value>Nicht gesetzt</value></data>
+  <data name="NewBotButton" xml:space="preserve"><value>Neuer Bot</value></data>
+  <data name="SettingsButton" xml:space="preserve"><value>Einstellungen</value></data>
+  <data name="SetupTitle" xml:space="preserve"><value>Bot einrichten</value></data>
+  <data name="SetupToolsIntro" xml:space="preserve"><value>Der Server braucht diese Programme, um Musik zu spielen:</value></data>
+  <data name="SetupToolsMissingNote" xml:space="preserve"><value>Du kannst jetzt weitermachen und Fehlendes später installieren.</value></data>
+  <data name="CheckAgainButton" xml:space="preserve"><value>Erneut prüfen</value></data>
+  <data name="NextButton" xml:space="preserve"><value>Weiter</value></data>
+  <data name="BackButton" xml:space="preserve"><value>Zurück</value></data>
+  <data name="CancelButton" xml:space="preserve"><value>Abbrechen</value></data>
+  <data name="CreateButton" xml:space="preserve"><value>Erstellen und verbinden</value></data>
+  <data name="SetupServerIntro" xml:space="preserve"><value>Der TeamSpeak-Server, mit dem sich der Bot verbindet:</value></data>
+  <data name="FieldServerAddress" xml:space="preserve"><value>Adresse des TeamSpeak-Servers, etwa ts.example.net oder ts.example.net:9987</value></data>
+  <data name="FieldServerPassword" xml:space="preserve"><value>Serverpasswort (optional)</value></data>
+  <data name="FieldNickname" xml:space="preserve"><value>Nickname des Bots</value></data>
+  <data name="FieldChannel" xml:space="preserve"><value>Channel (optional): ein Pfad wie Lobby/Music, oder /5 für eine Channel-ID. Leer für den Standard-Channel.</value></data>
+  <data name="FieldChannelPassword" xml:space="preserve"><value>Channelpasswort (optional)</value></data>
+  <data name="SetupIdentityIntro" xml:space="preserve"><value>TeamSpeak erkennt den Bot an seiner Identität, etwa für seine Servergruppen.</value></data>
+  <data name="IdentityNew" xml:space="preserve"><value>Neue Identität erstellen</value></data>
+  <data name="IdentityImport" xml:space="preserve"><value>Identität importieren</value></data>
+  <data name="FieldIdentity" xml:space="preserve"><value>Identität, wie der TeamSpeak-Client sie exportiert, oder ein Schlüssel von TS3AudioBot</value></data>
+  <data name="FieldKeyOffset" xml:space="preserve"><value>Key-Offset (nur für einen Schlüssel von TS3AudioBot)</value></data>
+  <data name="SettingsTitle" xml:space="preserve"><value>Bot-Einstellungen</value></data>
+  <data name="SettingsTakeEffect" xml:space="preserve"><value>Änderungen gelten ab der nächsten Verbindung des Bots.</value></data>
+  <data name="SettingsServerPassword" xml:space="preserve"><value>Serverpasswort</value></data>
+  <data name="SettingsChannelPassword" xml:space="preserve"><value>Channelpasswort</value></data>
+  <data name="SettingsIdentity" xml:space="preserve"><value>Identität</value></data>
+  <data name="FieldNewPassword" xml:space="preserve"><value>Neues Passwort (leer behält das jetzige)</value></data>
+  <data name="RemovePassword" xml:space="preserve"><value>Passwort entfernen</value></data>
+  <data name="FieldNewIdentity" xml:space="preserve"><value>Andere Identität importieren (leer behält die jetzige)</value></data>
+  <data name="SettingsAddressDropsPasswords" xml:space="preserve"><value>Mit einer neuen Adresse vergisst der Server die Passwörter. Gib sie erneut ein, um sie zu behalten.</value></data>
+  <data name="SaveButton" xml:space="preserve"><value>Speichern</value></data>
+  <data name="CloseButton" xml:space="preserve"><value>Schließen</value></data>
   <data name="DesktopServerEnded" xml:space="preserve"><value>Der Bot auf diesem PC hat sich gleich nach dem Start beendet (Exit-Code {0}). Seine Logdateien liegen in {1}.</value></data>
   <data name="DesktopServerNotReachable" xml:space="preserve"><value>Der Bot auf diesem PC wurde gestartet, aber die App erreicht ihn nicht.</value></data>
   <data name="DesktopNoOwnerLink" xml:space="preserve"><value>Der Bot auf diesem PC läuft, hat aber keinen Kopplungslink für die App hinterlegt. Kopple mit einem Link von "fossegrim-server pair --owner".</value></data>

@@ -18,6 +18,15 @@ public sealed class ServerSettingsService(IServerSettingsStore store, ILogLevelS
 
 	public Result<ServerSettings> Read(Requester by) => by.IsAtLeast(RequesterRole.Owner) ? store.Load() : Refusal.Forbidden;
 
+	/// <summary>Looks for the tools again now, and returns the tool settings it looked with.</summary>
+	public async Task<Result<ToolSettings>> CheckTools(Requester by, CancellationToken cancellationToken)
+	{
+		if (!by.IsAtLeast(RequesterRole.Owner))
+			return Refusal.Forbidden;
+		await tools.CheckAsync(cancellationToken);
+		return store.Load().Tools;
+	}
+
 	/// <summary>Returns the new settings. Two changes never run at the same time.</summary>
 	public Result<ServerSettings> Change(ServerSettingsChange change, Requester by)
 	{

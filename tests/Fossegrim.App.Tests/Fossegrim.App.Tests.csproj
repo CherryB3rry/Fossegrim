@@ -9,6 +9,7 @@
 
     <ItemGroup>
         <PackageReference Include="coverlet.collector" Version="6.0.4"/>
+        <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" Version="10.11.1"/>
         <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1"/>
         <PackageReference Include="xunit.v3" Version="3.2.2"/>
         <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4"/>
@@ -22,6 +23,12 @@
     <ItemGroup>
         <ProjectReference Include="..\..\src\Fossegrim.App\Fossegrim.App.csproj"/>
         <ProjectReference Include="..\..\src\Fossegrim.Server\Fossegrim.Server.csproj"/>
+    </ItemGroup>
+
+    <!-- YouTube, ffmpeg and the audio of the voice connection, as the server tests fake them. -->
+    <ItemGroup>
+        <Compile Include="../Fossegrim.Server.Tests/FakeMedia.cs" Link="FakeMedia.cs"/>
+        <Compile Include="../Fossegrim.Server.Tests/FakeAudioPlayback.cs" Link="FakeAudioPlayback.cs"/>
     </ItemGroup>
 
 </Project>

@@ -28,14 +28,19 @@ internal sealed class TestApp : IAsyncDisposable
 	public Desktop.DesktopViewModel Desktop => Assert.IsType<Desktop.DesktopViewModel>(Read(() => Main.Desktop));
 
 	/// <param name="directory">Where the app keeps its files; the same directory for the app started again.</param>
+	/// <param name="time">The clock of the app; that of the machine when <c>null</c>.</param>
 	/// <param name="desktop">How the app runs the server on this machine; <c>null</c> for an app without it.</param>
 	public static async Task<TestApp> Start(string directory, MemoryKeyStore keyStore, bool privateFileFallback = true,
-		Desktop.DesktopEnvironment? desktop = null)
+		TimeProvider? time = null, Desktop.DesktopEnvironment? desktop = null)
 	{
 		var ui = new SerialUiThread();
 		var environment = new AppEnvironment(directory, keyStore, privateFileFallback, ui, "Test PC",
 			// Again and again at once, so that no test waits for the app.
-			_ => TimeSpan.FromMilliseconds(20), desktop);
+			_ => TimeSpan.FromMilliseconds(20))
+		{
+			Time = time ?? TimeProvider.System,
+			Desktop = desktop,
+		};
 		var main = await ui.Run(() => new MainViewModel(environment));
 		await ui.Run(main.StartAsync);
 		return new TestApp(ui, main);

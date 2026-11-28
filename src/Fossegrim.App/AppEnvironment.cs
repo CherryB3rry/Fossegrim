@@ -10,12 +10,17 @@ namespace Fossegrim.App;
 /// </param>
 /// <param name="DeviceName">The name the server shows for this device.</param>
 /// <param name="ReconnectDelay">How long to wait before the given attempt to reach the server again, counted from 0.</param>
-/// <param name="Desktop">How the app runs its own server on this machine; <c>null</c> when it has none with it.</param>
 public sealed record AppEnvironment(
 	string Directory,
 	IKeyStore? KeyStore,
 	bool PrivateFileFallback,
 	IUiThread Ui,
 	string DeviceName,
-	Func<int, TimeSpan> ReconnectDelay,
-	Desktop.DesktopEnvironment? Desktop = null);
+	Func<int, TimeSpan> ReconnectDelay)
+{
+	/// <summary>The clock by which what moves on its own moves, such as the progress of the current track.</summary>
+	public TimeProvider Time { get; init; } = TimeProvider.System;
+
+	/// <summary>How the app runs its own server on this machine; <c>null</c> when it has none with it.</summary>
+	public Desktop.DesktopEnvironment? Desktop { get; init; }
+}

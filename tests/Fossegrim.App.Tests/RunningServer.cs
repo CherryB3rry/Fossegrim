@@ -3,11 +3,14 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.RegularExpressions;
 using Fossegrim.Contracts;
+using BotSettings = Fossegrim.Contracts.BotSettings;
 using BotState = Fossegrim.Contracts.BotState;
 using Fossegrim.Core.Bots;
+using Fossegrim.Core.Media;
 using Fossegrim.Media.Processes;
 using Fossegrim.Media.Tools;
 using Fossegrim.Server;
+using Fossegrim.Server.Tests;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Connections;
 using Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets;
@@ -28,17 +31,25 @@ internal sealed partial class RunningServer : IAsyncDisposable
 	private readonly WebApplication app;
 	private readonly StringWriter output;
 
-	private RunningServer(WebApplication app, StringWriter output, FakeVoice voice, RequestLog requests)
+	private RunningServer(WebApplication app, StringWriter output, FakeVoice voice, FakeMedia media, RequestLog requests,
+		Programs programs)
 	{
 		this.app = app;
 		this.output = output;
 		Voice = voice;
+		Media = media;
 		this.requests = requests;
+		this.programs = programs;
 	}
+
+	private readonly Programs programs;
 
 	private readonly RequestLog requests;
 
 	public FakeVoice Voice { get; }
+
+	/// <summary>The tracks of YouTube, which knows only what the test adds.</summary>
+	public FakeMedia Media { get; }
 
 	/// <summary>
 	/// The requests the server answered, as <c>GET /api/v1/bots by Test PC: 200</c>. Only while the server logs at Debug.
@@ -67,7 +78,9 @@ internal sealed partial class RunningServer : IAsyncDisposable
 	{
 		var output = new StringWriter();
 		var voice = new FakeVoice();
+		var media = new FakeMedia();
 		var requests = new RequestLog();
+		var programs = new Programs();
 		var app = ServerProgram.CreateApp(
 			[
 				$"--Fossegrim:DataDir={dataDirectory}",
@@ -78,8 +91,12 @@ internal sealed partial class RunningServer : IAsyncDisposable
 			services =>
 			{
 				services.Replace(ServiceDescriptor.Singleton<IVoiceConnectionFactory>(voice));
-				services.Replace(ServiceDescriptor.Singleton<IProcessRunner>(new NoPrograms()));
-				services.Replace(ServiceDescriptor.Singleton<ISearchPath>(new NoPrograms()));
+				services.RemoveAll<IMediaSource>();
+				services.AddSingleton<IMediaSource>(media);
+				services.RemoveAll<IAudioSourceFactory>();
+				services.AddSingleton<IAudioSourceFactory>(media);
+				services.Replace(ServiceDescriptor.Singleton<IProcessRunner>(programs));
+				services.Replace(ServiceDescriptor.Singleton<ISearchPath>(programs));
 				services.Replace(ServiceDescriptor.Singleton(provider =>
 					new GitHubReleases(new Offline(), provider.GetRequiredService<TimeProvider>())));
 				// Nothing on the console of the test run.
@@ -90,7 +107,7 @@ internal sealed partial class RunningServer : IAsyncDisposable
 			});
 		ServerProgram.Prepare(app);
 		await app.StartAsync(TestContext.Current.CancellationToken);
-		var server = new RunningServer(app, output, voice, requests);
+		var server = new RunningServer(app, output, voice, media, requests, programs);
 		if (desktop)
 			app.Lifetime.ApplicationStopping.Register(() => _ = server.Stop());
 		return server;
@@ -136,6 +153,42 @@ internal sealed partial class RunningServer : IAsyncDisposable
 		using var response = await client.PutAsJsonAsync("/api/v1/server/settings",
 			new { logging = new { level = "debug" } }, TestContext.Current.CancellationToken);
 		response.EnsureSuccessStatusCode();
+	}
+
+	/// <summary>Pairs a device without the app, with the code of the printed link.</summary>
+	/// <returns>Its token.</returns>
+	public async Task<string> PairWithoutApp(string deviceName = "Other PC")
+	{
+		using var client = ClientWith("none");
+		var code = Regex.Match(PrintedLink, "code=([^&]+)").Groups[1].Value;
+		using var response = await client.PostAsJsonAsync("/api/v1/pairing", new PairingRequest(Uri.UnescapeDataString(code), deviceName),
+			TestContext.Current.CancellationToken);
+		response.EnsureSuccessStatusCode();
+		return (await response.Content.ReadFromJsonAsync<PairingResponse>(TestContext.Current.CancellationToken))!.Token;
+	}
+
+	/// <summary>A pairing link for an Operator, created by an Owner, with the address where the server can be reached.</summary>
+	public async Task<string> OperatorLink(string ownerToken)
+	{
+		using var client = ClientWith(ownerToken);
+		using var response = await client.PostAsJsonAsync("/api/v1/pairing-codes", new CreatePairingCodeRequest(DeviceRole.Operator),
+			TestContext.Current.CancellationToken);
+		response.EnsureSuccessStatusCode();
+		var link = (await response.Content.ReadFromJsonAsync<PairingCodeResponse>(TestContext.Current.CancellationToken))!.Link;
+		return Regex.Replace(link, "^fossegrim://[^/]+/", $"fossegrim://127.0.0.1:{Address.Port}/");
+	}
+
+	public async Task<IReadOnlyList<BotSummary>> Bots(string token)
+	{
+		using var client = ClientWith(token);
+		return (await client.GetFromJsonAsync<IReadOnlyList<BotSummary>>("/api/v1/bots", TestContext.Current.CancellationToken))!;
+	}
+
+	/// <summary>The settings of a bot as an Owner reads them.</summary>
+	public async Task<BotSettings> SettingsOf(string ownerToken, Guid bot)
+	{
+		using var client = ClientWith(ownerToken);
+		return (await client.GetFromJsonAsync<BotSettings>($"/api/v1/bots/{bot}/settings", TestContext.Current.CancellationToken))!;
 	}
 
 	public async Task<SetupState?> Setup()
@@ -195,13 +248,26 @@ internal sealed partial class RunningServer : IAsyncDisposable
 		}
 	}
 
-	/// <summary>A machine without yt-dlp, ffmpeg and Deno.</summary>
-	private sealed class NoPrograms : IProcessRunner, ISearchPath
+	/// <summary>Puts a program on the search path of the server that prints <paramref name="output"/>.</summary>
+	public void Install(string program, string output) => programs.Install(program, output);
+
+	/// <summary>A machine without yt-dlp, ffmpeg and Deno, until the test installs one.</summary>
+	private sealed class Programs : IProcessRunner, ISearchPath
 	{
-		public string? Find(string program) => null;
+		private System.Collections.Immutable.ImmutableDictionary<string, string> installed =
+			System.Collections.Immutable.ImmutableDictionary<string, string>.Empty;
+
+		public void Install(string program, string output) =>
+			System.Collections.Immutable.ImmutableInterlocked.Update(ref installed, all => all.SetItem(PathOf(program), output));
+
+		public string? Find(string program) => installed.ContainsKey(PathOf(program)) ? PathOf(program) : null;
 
 		public Task<ProcessResult> RunAsync(ProcessRequest request, ProcessLimits limits, CancellationToken cancellationToken) =>
-			Task.FromException<ProcessResult>(new Core.Media.MediaException(Core.Media.MediaProblem.ToolFailed, "not installed"));
+			installed.TryGetValue(request.FileName, out var output)
+				? Task.FromResult(new ProcessResult(0, output, ""))
+				: Task.FromException<ProcessResult>(new Core.Media.MediaException(Core.Media.MediaProblem.ToolFailed, "not installed"));
+
+		private static string PathOf(string program) => $"/usr/bin/{program}";
 
 		public IRunningProcess Start(ProcessRequest request, int maxErrorBytes) =>
 			throw new Core.Media.MediaException(Core.Media.MediaProblem.ToolFailed, "not installed");

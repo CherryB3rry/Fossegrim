@@ -14,11 +14,13 @@ internal sealed partial class BotViewModel(Guid id) : ObservableObject
 
 	public Guid Id { get; } = id;
 
+	public required PlaybackViewModel Playback { get; init; }
+
 	[ObservableProperty]
 	public partial string Nickname { get; private set; } = "";
 
 	[ObservableProperty]
-	[NotifyPropertyChangedFor(nameof(StateText))]
+	[NotifyPropertyChangedFor(nameof(StateText), nameof(CanConnect), nameof(CanDisconnect))]
 	public partial ConnectionState State { get; private set; }
 
 	/// <summary>Why the bot is in its state, when that is not obvious.</summary>
@@ -38,13 +40,27 @@ internal sealed partial class BotViewModel(Guid id) : ObservableObject
 		_ => AppTexts.BotFailed,
 	};
 
+	/// <summary>Whether the bot is not on its server and does not try to get there on its own right now.</summary>
+	public bool CanConnect => State is ConnectionState.Stopped or ConnectionState.Failed or ConnectionState.Backoff;
+
+	/// <summary>Whether the bot is on its server or on its way there.</summary>
+	public bool CanDisconnect => State is ConnectionState.Connecting or ConnectionState.Connected or ConnectionState.Backoff;
+
 	/// <summary>
 	/// Forgets the versions, before the bot is joined again and its state loaded again: a server that has restarted
 	/// counts its versions anew.
 	/// </summary>
-	public void ForgetVersions() => connectionVersion = long.MinValue;
+	public void ForgetVersions()
+	{
+		connectionVersion = long.MinValue;
+		Playback.ForgetVersions();
+	}
 
-	public void Apply(BotState state) => ApplyConnection(state.Version, state.Nickname, state.Connection);
+	public void Apply(BotState state)
+	{
+		ApplyConnection(state.Version, state.Nickname, state.Connection);
+		Playback.Apply(state);
+	}
 
 	public void Apply(BotStateChanged change) => ApplyConnection(change.Version, change.Nickname, change.Connection);
 

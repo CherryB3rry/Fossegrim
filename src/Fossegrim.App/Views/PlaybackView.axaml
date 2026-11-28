@@ -1,0 +1,71 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:bots="using:Fossegrim.App.Bots"
+             xmlns:t="using:Fossegrim.App.Texts"
+             x:Class="Fossegrim.App.Views.PlaybackView"
+             x:DataType="bots:PlaybackViewModel">
+    <StackPanel Spacing="8" Margin="0,8,0,0">
+        <!-- The current track, with its progress. -->
+        <TextBlock Text="{x:Static t:AppTexts.PlaybackNothingPlaying}" Opacity="0.7"
+                   IsVisible="{Binding Current, Converter={x:Static ObjectConverters.IsNull}}"/>
+        <StackPanel Spacing="4" IsVisible="{Binding Current, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <TextBlock Text="{Binding Current.Title, FallbackValue=''}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Left" Text="{Binding PositionText}" FontSize="12" Margin="0,0,8,0"
+                           VerticalAlignment="Center"/>
+                <TextBlock DockPanel.Dock="Right" Text="{Binding Current.DurationText, FallbackValue=''}" FontSize="12"
+                           Margin="8,0,0,0" VerticalAlignment="Center"/>
+                <ProgressBar Minimum="0" Maximum="1" Value="{Binding Progress}" VerticalAlignment="Center"/>
+            </DockPanel>
+        </StackPanel>
+
+        <!-- The controls of the player. -->
+        <WrapPanel Orientation="Horizontal">
+            <Button Content="{x:Static t:AppTexts.PlaybackPlay}" Command="{Binding PlayCommand}" Margin="0,0,6,6"
+                    IsVisible="{Binding !IsPlaying}"/>
+            <Button Content="{x:Static t:AppTexts.PlaybackPause}" Command="{Binding PauseCommand}" Margin="0,0,6,6"
+                    IsVisible="{Binding IsPlaying}"/>
+            <Button Content="{x:Static t:AppTexts.PlaybackSkip}" Command="{Binding SkipCommand}" Margin="0,0,6,6"/>
+            <Button Content="{x:Static t:AppTexts.PlaybackStop}" Command="{Binding StopCommand}" Margin="0,0,16,6"/>
+            <TextBlock Text="{x:Static t:AppTexts.PlaybackVolume}" VerticalAlignment="Center" Margin="0,0,8,6"/>
+            <Slider Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True" Width="140"
+                    Value="{Binding Volume}" VerticalAlignment="Center" Margin="0,0,0,6"/>
+            <TextBlock Text="{Binding Volume}" VerticalAlignment="Center" Margin="8,0,0,6" MinWidth="24"/>
+        </WrapPanel>
+
+        <!-- Adding to the queue. -->
+        <DockPanel>
+            <Button DockPanel.Dock="Right" Margin="8,0,0,0" Content="{x:Static t:AppTexts.PlaybackAdd}"
+                    Command="{Binding EnqueueCommand}"/>
+            <TextBox Text="{Binding Query}" PlaceholderText="{x:Static t:AppTexts.PlaybackQueryPlaceholder}">
+                <TextBox.KeyBindings>
+                    <KeyBinding Gesture="Enter" Command="{Binding EnqueueCommand}"/>
+                </TextBox.KeyBindings>
+            </TextBox>
+        </DockPanel>
+        <TextBlock Classes="problem" Text="{Binding Problem}"
+                   IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+
+        <!-- The queue. -->
+        <ItemsControl ItemsSource="{Binding Queue}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="bots:QueueEntryViewModel">
+                    <DockPanel Margin="0,2">
+                        <Button DockPanel.Dock="Right" Content="{x:Static t:AppTexts.PlaybackRemove}"
+                                Command="{Binding RemoveCommand}" Padding="8,2" Margin="8,0,0,0"/>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding DurationText}" Margin="8,0,0,0"
+                                   VerticalAlignment="Center"/>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock Text="{Binding RequestedBy}" FontSize="12" Opacity="0.7"/>
+                                <TextBlock Text="{x:Static t:AppTexts.PlaybackResolving}" FontSize="12" Opacity="0.7"
+                                           FontStyle="Italic" IsVisible="{Binding IsResolving}"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </DockPanel>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </StackPanel>
+</UserControl>
