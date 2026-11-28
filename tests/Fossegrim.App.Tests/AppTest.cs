@@ -21,8 +21,10 @@ public abstract class AppTest : IAsyncDisposable
 	private protected async Task<RunningServer> StartServer(bool networkAccess = true, string name = "server") =>
 		Started(await RunningServer.Start(directory.NewPath(name), networkAccess));
 
-	private protected async Task<TestApp> StartApp(bool privateFileFallback = true) =>
-		Started(await TestApp.Start(AppDirectory, KeyStore, Clock, privateFileFallback));
+	/// <param name="systemLanguage">The language the system is set to; <c>null</c> for the one of the test run.</param>
+	private protected async Task<TestApp> StartApp(bool privateFileFallback = true,
+		System.Globalization.CultureInfo? systemLanguage = null) =>
+		Started(await TestApp.Start(AppDirectory, KeyStore, Clock, privateFileFallback, systemLanguage: systemLanguage));
 
 	/// <summary>Where the app starts servers on this machine, in this process.</summary>
 	private protected InProcessServers LocalServers => localServers ??= Started(new InProcessServers(LocalPort));
@@ -71,6 +73,8 @@ public abstract class AppTest : IAsyncDisposable
 			if (started[i] is not TestApp)
 				await started[i].DisposeAsync();
 		directory.Dispose();
+		// The language an app chose is the one of the whole test run.
+		Texts.AppTexts.Culture = null;
 		GC.SuppressFinalize(this);
 	}
 }

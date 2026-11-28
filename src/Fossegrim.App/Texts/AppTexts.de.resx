@@ -25,6 +25,11 @@
   <data name="PairingRejected" xml:space="preserve"><value>Der Server hat dieses Gerät nicht gekoppelt: {0}</value></data>
   <data name="PairingTokenNotStored" xml:space="preserve"><value>Gekoppelt, aber der Token konnte nicht gespeichert werden. Kopple erneut mit einem neuen Code.</value></data>
   <data name="TokenInPrivateFile" xml:space="preserve"><value>Dieser Rechner hat keinen Schlüsselspeicher, daher liegt der Token dieses Geräts in einer Datei, die nur du lesen kannst.</value></data>
+  <data name="AppLanguageLabel" xml:space="preserve"><value>Sprache</value></data>
+  <data name="AppLanguageSystem" xml:space="preserve"><value>Systemsprache</value></data>
+  <data name="LanguageEnglish" xml:space="preserve"><value>English</value></data>
+  <data name="LanguageGerman" xml:space="preserve"><value>Deutsch</value></data>
+  <data name="AppLanguageNotKept" xml:space="preserve"><value>Die Sprache wurde geändert, aber die App konnte sie nicht für ihren nächsten Start speichern.</value></data>
   <data name="NoticeDismiss" xml:space="preserve"><value>OK</value></data>
   <data name="BotsTitle" xml:space="preserve"><value>Bots</value></data>
   <data name="BotsNone" xml:space="preserve"><value>Der Server hat noch keinen Bot.</value></data>

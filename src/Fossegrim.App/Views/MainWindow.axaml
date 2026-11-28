@@ -3,28 +3,9 @@
         xmlns:app="using:Fossegrim.App"
         xmlns:t="using:Fossegrim.App.Texts"
         xmlns:views="using:Fossegrim.App.Views"
-        xmlns:desktop="using:Fossegrim.App.Desktop"
         x:Class="Fossegrim.App.Views.MainWindow"
         x:DataType="app:MainViewModel"
         Title="{x:Static t:AppTexts.WindowTitle}"
         Width="720" Height="560" MinWidth="420" MinHeight="360">
-    <DockPanel>
-        <Border DockPanel.Dock="Top" IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}"
-                Background="#FFF8E1" Padding="16,10">
-            <DockPanel>
-                <Button DockPanel.Dock="Right" Content="{x:Static t:AppTexts.NoticeDismiss}"
-                        Command="{Binding DismissNoticeCommand}" VerticalAlignment="Center"/>
-                <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" Foreground="#5D4037" VerticalAlignment="Center"/>
-            </DockPanel>
-        </Border>
-        <!-- The server on this machine, while the app is not paired with another one. -->
-        <ContentControl DockPanel.Dock="Bottom" Content="{Binding Desktop}">
-            <ContentControl.ContentTemplate>
-                <DataTemplate x:DataType="desktop:DesktopViewModel">
-                    <views:DesktopView/>
-                </DataTemplate>
-            </ContentControl.ContentTemplate>
-        </ContentControl>
-        <ContentControl Content="{Binding Page}" Margin="24"/>
-    </DockPanel>
+    <views:MainView/>
 </Window>

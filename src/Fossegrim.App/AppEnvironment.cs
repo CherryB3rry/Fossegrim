@@ -23,4 +23,10 @@ public sealed record AppEnvironment(
 
 	/// <summary>How the app runs its own server on this machine; <c>null</c> when it has none with it.</summary>
 	public Desktop.DesktopEnvironment? Desktop { get; init; }
+
+	/// <summary>
+	/// The language the system is set to, which the app follows unless the user chooses another one; <c>null</c> for
+	/// the one of the operating system.
+	/// </summary>
+	public System.Globalization.CultureInfo? SystemLanguage { get; init; }
 }

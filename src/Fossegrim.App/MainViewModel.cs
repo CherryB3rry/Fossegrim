@@ -16,6 +16,7 @@ internal sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 {
 	private readonly AppEnvironment environment;
 	private readonly ServerStore servers;
+	private readonly LocalSettings settings;
 
 	public MainViewModel(AppEnvironment environment)
 	{
@@ -23,6 +24,33 @@ internal sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 		var tokens = new TokenStore(environment.KeyStore, Path.Combine(environment.Directory, "device-token.json"),
 			environment.PrivateFileFallback);
 		servers = new ServerStore(environment.Directory, tokens);
+		var local = new LocalSettings(environment.Directory);
+		// Before the window is shown, so that it shows the chosen language from the start.
+		AppLanguage = local.LoadLanguage();
+		AppLanguages.Apply(AppLanguage, environment.SystemLanguage);
+		settings = local;
+	}
+
+	/// <summary>The language of the app. A change applies at once, to what is shown from then on.</summary>
+	[ObservableProperty]
+	public partial AppLanguage AppLanguage { get; set; }
+
+	public IReadOnlyList<AppLanguage> AppLanguageChoices { get; } = Enum.GetValues<AppLanguage>();
+
+	partial void OnAppLanguageChanged(AppLanguage value)
+	{
+		AppLanguages.Apply(value, environment.SystemLanguage);
+		// Not while the choice is loaded.
+		if (settings is null)
+			return;
+		try
+		{
+			settings.SaveLanguage(value);
+		}
+		catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+		{
+			Notice = AppTexts.AppLanguageNotKept;
+		}
 	}
 
 	/// <summary>The page the window shows.</summary>
