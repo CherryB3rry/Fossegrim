@@ -75,6 +75,17 @@ public abstract record BotEvent
 		public override RequesterRole Audience => RequesterRole.Operator;
 	}
 
+	/// <summary>The bot was deleted. Nothing more is published about it.</summary>
+	/// <param name="Version">After the version of its last change, so that whoever waits for a change hears of it.</param>
+	public sealed record Deleted(Guid BotId, long Version) : BotEvent
+	{
+		public override Guid BotId { get; } = BotId;
+
+		public override long Version { get; } = Version;
+
+		public override RequesterRole Audience => RequesterRole.Operator;
+	}
+
 	/// <summary>The settings changed.</summary>
 	public sealed record SettingsChanged(Guid BotId, long Version, BotConfigurationView Configuration) : BotEvent
 	{

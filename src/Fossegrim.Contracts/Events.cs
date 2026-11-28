@@ -39,6 +39,11 @@ public interface IEventClient
 
 	/// <summary>A short message to show. Those of no bot reach every connection.</summary>
 	Task Notification(Notification notification);
+
+	/// <summary>
+	/// The bot was deleted, after its last other events. Its events end here, and the connection has left the bot.
+	/// </summary>
+	Task BotDeleted(BotDeleted deletion);
 }
 
 /// <summary>The connection state of a bot.</summary>
@@ -53,6 +58,9 @@ public sealed record NowPlayingChanged(Guid BotId, long Version, NowPlaying Play
 /// <summary>The current item of a bot played on; nothing else of its player changed.</summary>
 /// <param name="ItemId">The current item.</param>
 public sealed record PlayerPositionChanged(Guid BotId, long Version, Guid ItemId, TimeSpan Position);
+
+/// <summary>A bot that is gone for good. It is no state, so it has no version.</summary>
+public sealed record BotDeleted(Guid BotId);
 
 /// <summary>
 /// The settings of a bot as <c>GET /api/v1/bots/{id}/settings</c> shows them, without secrets, and its chat roles as

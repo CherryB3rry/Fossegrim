@@ -71,11 +71,17 @@ internal sealed partial class EventConnections(
 			BotEvent.SettingsChanged(var bot, var version, var configuration) => Message(
 				new BotSettingsChanged(bot, version, configuration.ToContract(), configuration.Roles.ToContract()),
 				(client, message) => client.SettingsChanged(message)),
+			BotEvent.Deleted(var bot, _) => Message(new BotDeleted(bot), (client, message) => client.BotDeleted(message)),
 			_ => throw new ArgumentOutOfRangeException(nameof(change), change, null),
 		};
 		foreach (var connection in open.Values)
 			if (connection.HasJoined(change.BotId))
+			{
 				connection.Send(change.Audience, send);
+				// The bot cannot be joined again, so it is not kept either.
+				if (change is BotEvent.Deleted)
+					connection.Leave(change.BotId);
+			}
 
 		// Created once for all connections.
 		static Func<IEventClient, Task> Message<T>(T message, Func<IEventClient, T, Task> send) =>

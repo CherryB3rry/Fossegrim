@@ -69,6 +69,7 @@ public sealed class BotManager(
 		// Once the bot is gone from the store, a restart of the server cannot bring it back, whatever is left of it.
 		store.Remove(bot.Id);
 		secretStore.Remove(bot.Id);
+		events.Publish(new BotEvent.Deleted(bot.Id, bot.State.Version + 1));
 		return true;
 	}
 

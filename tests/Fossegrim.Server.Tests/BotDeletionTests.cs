@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using Fossegrim.Contracts;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.Data.Sqlite;
 
 namespace Fossegrim.Server.Tests;
@@ -199,6 +200,27 @@ public sealed class BotDeletionTests : PlayerTest
 
 		Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
 		await held.GivenUp;
+	}
+
+	[Fact]
+	public async Task ClientsOfTheBotHearThatItIsGone()
+	{
+		var (server, bot, token) = await StartWithEvents();
+		var other = await BotClient.Create(server, await PairOwner(server), Settings);
+		await ConnectSuccessfully(server.Voice.Connections[0], bot);
+		await using var member = await EventClient.Connect(server, token);
+		await member.Join(bot.Id);
+		await using var outsider = await EventClient.Connect(server, token);
+		await outsider.Join(other.Id);
+
+		using (var response = await bot.Delete())
+			response.EnsureSuccessStatusCode();
+
+		Assert.Equal(new BotConnection(ConnectionState.Stopped, null), (await member.Next<BotStateChanged>()).Connection);
+		Assert.Equal(new BotDeleted(bot.Id), await member.Next<BotDeleted>());
+		await Assert.ThrowsAsync<HubException>(() => member.Join(bot.Id));
+		using (await other.Connect())
+			Assert.Equal(other.Id, (await outsider.Next<BotStateChanged>()).BotId);
 	}
 
 	[Fact]
