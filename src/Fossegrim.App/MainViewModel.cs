@@ -18,17 +18,20 @@ internal sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 	private readonly ServerStore servers;
 	private readonly LocalSettings settings;
 
+	/// <summary>Whether the chosen language has been loaded; until then a change of it is not saved.</summary>
+	private readonly bool languageLoaded;
+
 	public MainViewModel(AppEnvironment environment)
 	{
 		this.environment = environment;
 		var tokens = new TokenStore(environment.KeyStore, Path.Combine(environment.Directory, "device-token.json"),
 			environment.PrivateFileFallback);
 		servers = new ServerStore(environment.Directory, tokens);
-		var local = new LocalSettings(environment.Directory);
+		settings = new LocalSettings(environment.Directory);
 		// Before the window is shown, so that it shows the chosen language from the start.
-		AppLanguage = local.LoadLanguage();
+		AppLanguage = settings.LoadLanguage();
 		AppLanguages.Apply(AppLanguage, environment.SystemLanguage);
-		settings = local;
+		languageLoaded = true;
 	}
 
 	/// <summary>The language of the app. A change applies at once, to what is shown from then on.</summary>
@@ -40,8 +43,7 @@ internal sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 	partial void OnAppLanguageChanged(AppLanguage value)
 	{
 		AppLanguages.Apply(value, environment.SystemLanguage);
-		// Not while the choice is loaded.
-		if (settings is null)
+		if (!languageLoaded)
 			return;
 		try
 		{
