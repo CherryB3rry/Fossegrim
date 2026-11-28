@@ -13,4 +13,7 @@ internal enum LinkState
 
 	/// <summary>The server presented another certificate than when paired. The app does not try again on its own.</summary>
 	CertificateRefused,
+
+	/// <summary>The server refused the token: this device is no longer paired with it.</summary>
+	TokenRefused,
 }

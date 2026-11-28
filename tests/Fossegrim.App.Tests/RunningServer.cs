@@ -185,6 +185,31 @@ internal sealed partial class RunningServer : IAsyncDisposable
 		await PairWithCode(code, deviceName);
 	}
 
+	/// <summary>Pairs another device with a code an Owner created, without the app.</summary>
+	/// <returns>Its token.</returns>
+	public async Task<string> NewDevice(string ownerToken, DeviceRole role, string deviceName)
+	{
+		using var client = ClientWith(ownerToken);
+		using var created = await client.PostAsJsonAsync("/api/v1/pairing-codes", new CreatePairingCodeRequest(role),
+			TestContext.Current.CancellationToken);
+		created.EnsureSuccessStatusCode();
+		var code = (await created.Content.ReadFromJsonAsync<PairingCodeResponse>(TestContext.Current.CancellationToken))!.Code;
+		using var anyone = ClientWith("none");
+		using var paired = await anyone.PostAsJsonAsync("/api/v1/pairing", new PairingRequest(code, deviceName),
+			TestContext.Current.CancellationToken);
+		paired.EnsureSuccessStatusCode();
+		return (await paired.Content.ReadFromJsonAsync<PairingResponse>(TestContext.Current.CancellationToken))!.Token;
+	}
+
+	/// <summary>Revokes the device of that name.</summary>
+	public async Task Revoke(string ownerToken, string deviceName)
+	{
+		var device = (await Devices(ownerToken)).Single(device => device.Name == deviceName);
+		using var client = ClientWith(ownerToken);
+		using var response = await client.DeleteAsync($"/api/v1/devices/{device.Id}", TestContext.Current.CancellationToken);
+		response.EnsureSuccessStatusCode();
+	}
+
 	/// <summary>Pairs a device without the app.</summary>
 	/// <returns>The role of the new device.</returns>
 	public async Task<DeviceRole> PairWithCode(string code, string deviceName)

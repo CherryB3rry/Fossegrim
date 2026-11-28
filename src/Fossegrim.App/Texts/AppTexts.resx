@@ -31,6 +31,8 @@
   <data name="LinkConnecting" xml:space="preserve"><value>Connecting to the server…</value></data>
   <data name="LinkLive" xml:space="preserve"><value>Connected to the server</value></data>
   <data name="LinkReconnecting" xml:space="preserve"><value>Connection to the server lost. Trying again…</value></data>
+  <data name="LinkTokenRefused" xml:space="preserve"><value>This device is no longer paired with the server.</value></data>
+  <data name="DeviceNoLongerPaired" xml:space="preserve"><value>This device was removed from the server. Pair it again to use the bots.</value></data>
   <data name="LinkCertificateRefused" xml:space="preserve"><value>The server presented another certificate than when this device was paired. The connection was refused; nothing was sent.</value></data>
   <data name="LinkNotPaired" xml:space="preserve"><value>The server no longer knows this device. Pair it again.</value></data>
   <data name="PairAgainButton" xml:space="preserve"><value>Pair again</value></data>

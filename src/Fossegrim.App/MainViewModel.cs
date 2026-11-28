@@ -103,6 +103,36 @@ internal sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 		ShowPairing();
 	}
 
+	/// <summary>
+	/// This device is no longer paired with the server, so the app forgets it. The server on this machine is paired with
+	/// again by itself, with the link of its last start, while that is not used yet.
+	/// </summary>
+	private async Task TokenRefused(BotListViewModel bots, PairedServer server)
+	{
+		await bots.DisposeAsync();
+		try
+		{
+			await Task.Run(() => servers.Forget(server));
+		}
+		catch (Exception e) when (e is KeyStoreUnavailableException or IOException or UnauthorizedAccessException)
+		{
+			// The token is of no use anyway, and is replaced on the next pairing.
+		}
+		if (Desktop is { } desktop && desktop.Server.Serves(server.Server) && desktop.TakeOwnerLink() is { } link)
+		{
+			try
+			{
+				await Paired(await new Pairer(environment.DeviceName).Pair(link.Server, link.Code, CancellationToken.None));
+				return;
+			}
+			catch (PairingException)
+			{
+			}
+		}
+		Notice = AppTexts.DeviceNoLongerPaired;
+		ShowPairing();
+	}
+
 	private void ShowPairing()
 	{
 		shown = null;
@@ -134,7 +164,7 @@ internal sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 	{
 		shown = server;
 		BotListViewModel? bots = null;
-		bots = new BotListViewModel(server, environment, () => _ = PairAgain(bots!));
+		bots = new BotListViewModel(server, environment, () => _ = PairAgain(bots!), () => _ = TokenRefused(bots!, server));
 		if (Desktop is { } desktop)
 		{
 			desktop.IsOwner = bots.CanManageBots;

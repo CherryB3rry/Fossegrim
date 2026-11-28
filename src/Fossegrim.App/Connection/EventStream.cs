@@ -28,14 +28,7 @@ internal sealed class EventStream : IAsyncDisposable
 				// Only WebSockets, so that every connection is one the pin checks below.
 				options.Transports = HttpTransportType.WebSockets;
 				options.SkipNegotiation = true;
-				options.AccessTokenProvider = () => Task.FromResult<string?>(server.Token);
-				options.HttpMessageHandlerFactory = _ => ServerTransport.CreateHandler(server.Server, pin);
-				options.WebSocketConfiguration = socket =>
-				{
-					socket.RemoteCertificateValidationCallback = pin.Callback;
-					if (loopback)
-						socket.Proxy = null;
-				};
+				options.WebSocketFactory = (context, cancellationToken) => Connect(context.Uri, server.Token, loopback, cancellationToken);
 			})
 			.WithAutomaticReconnect(new RetryPolicy(this))
 			.Build();
@@ -69,11 +62,51 @@ internal sealed class EventStream : IAsyncDisposable
 	/// <summary>The connection is back. Joined bots have to be joined again, and their state loaded again.</summary>
 	public event Action? Reconnected;
 
-	/// <summary>The connection is gone for good, because the server presented another certificate.</summary>
+	/// <summary>
+	/// The connection is gone: the server presented another certificate or refused the token, or it closed the
+	/// connection, which is not made again on its own then.
+	/// </summary>
 	public event Action? Closed;
 
-	/// <summary>Connects, and tries again until it works or the certificate is refused.</summary>
+	private volatile bool tokenRefused;
+
+	/// <summary>Whether the server refused the token, because this device is no longer paired with it.</summary>
+	public bool TokenRefused => tokenRefused;
+
+	/// <summary>
+	/// Opens the WebSocket, as the client of SignalR would, but tells a refused token from a lost connection: a revoked
+	/// device is not let in again, however often it tries.
+	/// </summary>
+	private async ValueTask<System.Net.WebSockets.WebSocket> Connect(Uri address, string token, bool loopback,
+		CancellationToken cancellationToken)
+	{
+		var socket = new System.Net.WebSockets.ClientWebSocket();
+		socket.Options.SetRequestHeader("Authorization", $"Bearer {token}");
+		socket.Options.RemoteCertificateValidationCallback = pin.Callback;
+		socket.Options.CollectHttpResponseDetails = true;
+		if (loopback)
+			socket.Options.Proxy = null;
+		try
+		{
+			await socket.ConnectAsync(address, cancellationToken);
+			return socket;
+		}
+		catch (System.Net.WebSockets.WebSocketException e) when (socket.HttpStatusCode == System.Net.HttpStatusCode.Unauthorized)
+		{
+			socket.Dispose();
+			tokenRefused = true;
+			throw new TokenRefusedException(e);
+		}
+		catch
+		{
+			socket.Dispose();
+			throw;
+		}
+	}
+
+	/// <summary>Connects, and tries again until it works or the certificate or the token is refused.</summary>
 	/// <exception cref="CertificateRefusedException"/>
+	/// <exception cref="TokenRefusedException"/>
 	public async Task StartAsync(CancellationToken cancellationToken)
 	{
 		for (var attempt = 0; ; attempt++)
@@ -86,6 +119,10 @@ internal sealed class EventStream : IAsyncDisposable
 			catch (Exception) when (pin.Refused)
 			{
 				throw new CertificateRefusedException();
+			}
+			catch (Exception e) when (tokenRefused && e is not TokenRefusedException)
+			{
+				throw new TokenRefusedException(e);
 			}
 			catch (Exception e) when (e is HttpRequestException or System.Net.WebSockets.WebSocketException or IOException
 				or TimeoutException)
@@ -103,9 +140,13 @@ internal sealed class EventStream : IAsyncDisposable
 	private sealed class RetryPolicy(EventStream stream) : IRetryPolicy
 	{
 		public TimeSpan? NextRetryDelay(RetryContext retryContext) =>
-			stream.pin.Refused ? null : stream.delay((int)retryContext.PreviousRetryCount);
+			stream.pin.Refused || stream.tokenRefused ? null : stream.delay((int)retryContext.PreviousRetryCount);
 	}
 }
+
+/// <summary>The server refused the token: this device is no longer paired with it, for example because it was revoked.</summary>
+internal sealed class TokenRefusedException(Exception? inner = null)
+	: Exception("The server refused the token of this device.", inner);
 
 /// <summary>The server presented another certificate than the one pinned when pairing. Nothing was sent to it.</summary>
 internal sealed class CertificateRefusedException() : Exception("The server presented another certificate than when paired.");

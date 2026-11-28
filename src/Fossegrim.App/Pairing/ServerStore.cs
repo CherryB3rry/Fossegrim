@@ -27,6 +27,14 @@ internal sealed class ServerStore(string directory, TokenStore tokens)
 		return location;
 	}
 
+	/// <summary>Forgets the server and the token of the device, if this device is still paired with it.</summary>
+	public void Forget(PairedServer server)
+	{
+		tokens.Delete(Account(server.DeviceId));
+		if (ReadFile() is { } saved && saved.DeviceId == server.DeviceId)
+			System.IO.File.Delete(File);
+	}
+
 	/// <returns><c>null</c> when this device is not paired, or its token is gone.</returns>
 	public PairedServer? Load()
 	{

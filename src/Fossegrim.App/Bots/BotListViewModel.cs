@@ -17,6 +17,7 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 {
 	private readonly AppEnvironment environment;
 	private readonly Action pairAgain;
+	private readonly Action tokenRefused;
 	private readonly CertificatePin pin;
 	private readonly ServerApi api;
 	private readonly EventStream events;
@@ -25,10 +26,15 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 	private bool wizardOffered;
 	private readonly Guid thisDevice;
 
-	public BotListViewModel(PairedServer server, AppEnvironment environment, Action pairAgain)
+	/// <param name="pairAgain">Shows the pairing, when the user asks for it.</param>
+	/// <param name="tokenRefused">
+	/// Called once, on the UI thread, when the server refused the token of this device. The list does nothing more.
+	/// </param>
+	public BotListViewModel(PairedServer server, AppEnvironment environment, Action pairAgain, Action tokenRefused)
 	{
 		this.environment = environment;
 		this.pairAgain = pairAgain;
+		this.tokenRefused = tokenRefused;
 		CanManageBots = server.Role == DeviceRole.Owner;
 		thisDevice = server.DeviceId;
 		pin = new CertificatePin(server.Server.Pin);
@@ -42,6 +48,14 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 		{
 			if (pin.Refused)
 				State = LinkState.CertificateRefused;
+			else if (events.TokenRefused)
+				RefuseToken();
+			else if (!stop.IsCancellationRequested)
+			{
+				// The server closed the connection, for example because this device was revoked. Connecting again tells.
+				State = LinkState.Reconnecting;
+				running = Run();
+			}
 		};
 	}
 
@@ -61,6 +75,7 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 		LinkState.Connecting => AppTexts.LinkConnecting,
 		LinkState.Live => AppTexts.LinkLive,
 		LinkState.Reconnecting => AppTexts.LinkReconnecting,
+		LinkState.TokenRefused => AppTexts.LinkTokenRefused,
 		_ => AppTexts.LinkCertificateRefused,
 	};
 
@@ -201,6 +216,11 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 			State = LinkState.CertificateRefused;
 			return;
 		}
+		catch (TokenRefusedException)
+		{
+			RefuseToken();
+			return;
+		}
 		await Load();
 	}
 
@@ -244,6 +264,11 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 				State = LinkState.CertificateRefused;
 				return;
 			}
+			catch (ServerProblemException e) when (e.Status == System.Net.HttpStatusCode.Unauthorized)
+			{
+				RefuseToken();
+				return;
+			}
 			catch (OperationCanceledException) when (stop.IsCancellationRequested)
 			{
 				return;
@@ -257,6 +282,18 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 				await Task.Delay(environment.ReconnectDelay(attempt), stop.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
 			}
 		}
+	}
+
+	/// <summary>
+	/// The token is of no use any more, so nothing is tried again. The owner of the list is told after the current work
+	/// is done, so that it can close the list.
+	/// </summary>
+	private void RefuseToken()
+	{
+		if (State == LinkState.TokenRefused)
+			return;
+		State = LinkState.TokenRefused;
+		environment.Ui.Post(tokenRefused);
 	}
 
 	/// <summary>An Owner whose server has no bot gets the wizard once, without asking for it.</summary>

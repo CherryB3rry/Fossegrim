@@ -31,6 +31,8 @@
   <data name="LinkConnecting" xml:space="preserve"><value>Verbinde mit dem Server…</value></data>
   <data name="LinkLive" xml:space="preserve"><value>Mit dem Server verbunden</value></data>
   <data name="LinkReconnecting" xml:space="preserve"><value>Verbindung zum Server verloren. Versuche es erneut…</value></data>
+  <data name="LinkTokenRefused" xml:space="preserve"><value>Dieses Gerät ist nicht mehr mit dem Server gekoppelt.</value></data>
+  <data name="DeviceNoLongerPaired" xml:space="preserve"><value>Dieses Gerät wurde vom Server entfernt. Kopple es erneut, um die Bots zu nutzen.</value></data>
   <data name="LinkCertificateRefused" xml:space="preserve"><value>Der Server hat ein anderes Zertifikat vorgelegt als beim Koppeln dieses Geräts. Die Verbindung wurde abgelehnt, es wurde nichts gesendet.</value></data>
   <data name="LinkNotPaired" xml:space="preserve"><value>Der Server kennt dieses Gerät nicht mehr. Kopple es erneut.</value></data>
   <data name="PairAgainButton" xml:space="preserve"><value>Erneut koppeln</value></data>
