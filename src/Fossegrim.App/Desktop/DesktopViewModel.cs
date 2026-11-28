@@ -12,7 +12,9 @@ namespace Fossegrim.App.Desktop;
 /// UI thread.
 /// </summary>
 /// <param name="paired">The server this device is paired with now, if any.</param>
-internal sealed partial class DesktopViewModel(LocalServer server, IAutostart autostart, Func<PairedServer?> paired)
+/// <param name="pairWithAnotherServer">Shows the pairing for a server on another machine.</param>
+internal sealed partial class DesktopViewModel(
+	LocalServer server, IAutostart autostart, Func<PairedServer?> paired, Func<Task> pairWithAnotherServer)
 	: ObservableObject
 {
 	private bool switchingBack;
@@ -99,6 +101,10 @@ internal sealed partial class DesktopViewModel(LocalServer server, IAutostart au
 		await Server.WaitUntilStopped(CancellationToken.None);
 		IsRunning = false;
 	});
+
+	/// <summary>For a bot on another machine. The server on this one keeps running until it is stopped.</summary>
+	[RelayCommand]
+	private Task PairWithAnotherServer() => pairWithAnotherServer();
 
 	private async Task Busy(Func<Task> work)
 	{

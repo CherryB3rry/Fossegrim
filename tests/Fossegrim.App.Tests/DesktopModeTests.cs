@@ -155,6 +155,23 @@ public sealed class DesktopModeTests : AppTest
 		Assert.False(app.Read(() => app.Desktop.StartsAtLogin));
 	}
 
+	[Fact]
+	public async Task PairingWithAnotherServerLeavesTheServerOnThisMachineRunning()
+	{
+		var app = await StartDesktopApp();
+		var local = await LocalServers.Last;
+		var remote = await StartServer();
+
+		await app.Do(() => app.Desktop.PairWithAnotherServerCommand.ExecuteAsync(null));
+		app.Read(() => app.Pairing.Link = remote.Link);
+		await app.Do(() => app.Pairing.PairWithLinkCommand.ExecuteAsync(null));
+
+		Assert.IsType<BotListViewModel>(app.Read(() => app.Main.Page));
+		Assert.Null(app.Read(() => app.Main.Desktop));
+		Assert.Equal(SetupState.Paired, await remote.Setup());
+		Assert.False(local.Stopping);
+	}
+
 	private sealed class EndsAtOnce : Desktop.IServerLauncher, Desktop.IStartedServer
 	{
 		public int? ExitCode => 1;

@@ -45,7 +45,7 @@ internal sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 		var server = await Task.Run(servers.Load);
 		if (environment.Desktop is { } desktop && (server is null || new LocalServer(desktop).Serves(server.Server)))
 		{
-			Desktop = new DesktopViewModel(new LocalServer(desktop), desktop.Autostart, () => shown);
+			Desktop = new DesktopViewModel(new LocalServer(desktop), desktop.Autostart, () => shown, PairWithAnotherServer);
 			if (await StartLocalServer(server is null))
 				return;
 		}
@@ -95,6 +95,13 @@ internal sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 			await page.DisposeAsync();
 	}
 
+	private async Task PairWithAnotherServer()
+	{
+		if (Page is IAsyncDisposable page)
+			await page.DisposeAsync();
+		ShowPairing();
+	}
+
 	private async Task PairAgain(BotListViewModel bots)
 	{
 		await bots.DisposeAsync();
@@ -120,6 +127,8 @@ internal sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 		}
 		if (location.FirstUseOfFile)
 			Notice = AppTexts.TokenInPrivateFile;
+		if (Desktop is not null && !Desktop.Server.Serves(server.Server))
+			Desktop = null;
 		ShowBots(server);
 	}
 
