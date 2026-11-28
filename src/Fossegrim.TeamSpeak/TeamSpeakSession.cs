@@ -107,6 +107,18 @@ internal sealed class TeamSpeakSession
 			.ThenBy(group => group.Key.Value)
 			.Select(group => new ServerGroup(group.Key.Value.ToString(CultureInfo.InvariantCulture), group.Value.Name))]));
 
+	/// <summary>
+	/// The users the server told of, by nickname; an identity that is connected more than once under the nickname that
+	/// comes first.
+	/// </summary>
+	public Task<IReadOnlyList<VoiceUser>> OnlineUsersAsync() => scheduler.InvokeAsync(() =>
+		Task.FromResult<IReadOnlyList<VoiceUser>>([.. client.Book.Clients.Values
+			.Where(user => user.Id != client.ClientId && user.ClientType == ClientType.Full && user.Uid is not null)
+			.Select(user => new VoiceUser(user.Uid!.Value.Value, user.Name))
+			.OrderBy(user => user.Nickname, StringComparer.CurrentCultureIgnoreCase)
+			.ThenBy(user => user.UniqueId, StringComparer.Ordinal)
+			.DistinctBy(user => user.UniqueId)]));
+
 	/// <summary>Sends encoded audio into the channel. Called on the thread of the audio pipeline.</summary>
 	public void SendVoice(ReadOnlySpan<byte> data, Codec codec)
 	{

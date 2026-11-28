@@ -133,6 +133,12 @@ internal sealed class FakeVoiceConnection : IVoiceConnection
 	public Task<IReadOnlyList<ServerGroup>> ServerGroupsAsync(CancellationToken cancellationToken) =>
 		Task.FromResult(IsConnected ? ServerGroups : []);
 
+	/// <summary>The users on the voice server besides the bot.</summary>
+	public IReadOnlyList<VoiceUser> OnlineUsers { get; set; } = [];
+
+	public Task<IReadOnlyList<VoiceUser>> OnlineUsersAsync(CancellationToken cancellationToken) =>
+		Task.FromResult(IsConnected ? OnlineUsers : []);
+
 		public Task SetDescriptionAsync(string text, CancellationToken cancellationToken)
 	{
 		descriptions.Writer.TryWrite(text);

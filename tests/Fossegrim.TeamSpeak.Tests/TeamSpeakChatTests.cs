@@ -93,6 +93,27 @@ public sealed class TeamSpeakChatTests : IAsyncDisposable
 	}
 
 	[Fact]
+	public async Task OnlineUsersAreListedByNicknameWithoutTheBotAndServerQueries()
+	{
+		await Connect();
+
+		server.Send(EnterView(5, "bob", "bob=", channel: 1, "8"));
+		server.Send(EnterView(6, "Alice", "alice=", channel: 1, "8"));
+		server.Send(EnterView(7, "Alice on her phone", "alice=", channel: 1, "8"));
+		server.Send(EnterView(8, "serveradmin", "serveradmin", channel: 1, "2", clientType: 1));
+		server.Send(EnterView(FakeTeamSpeakServer.ClientId, "Music", "music=", channel: 1, "8"));
+		server.Send(EnterView(9, "Carol", "carol=", channel: 1, "8"));
+
+		var users = await Eventually(async () =>
+			await connection.OnlineUsersAsync(TestContext.Current.CancellationToken) is { Count: 3 } listed ? listed : null);
+		Assert.Equal([new("alice=", "Alice"), new("bob=", "bob"), new VoiceUser("carol=", "Carol")], users);
+	}
+
+	[Fact]
+	public async Task NoOnlineUsersAreKnownWhileNotConnected() =>
+		Assert.Empty(await connection.OnlineUsersAsync(TestContext.Current.CancellationToken));
+
+	[Fact]
 	public async Task NoServerGroupsAreKnownWhileNotConnected() =>
 		Assert.Empty(await connection.ServerGroupsAsync(TestContext.Current.CancellationToken));
 
@@ -154,14 +175,15 @@ public sealed class TeamSpeakChatTests : IAsyncDisposable
 	private async Task<ChatMessage> NextMessage() =>
 		await messages.Reader.ReadAsync(TestContext.Current.CancellationToken).AsTask().WaitAsync(TimeSpan.FromSeconds(10));
 
-	private static string EnterView(ushort clientId, string nickname, string uniqueId, ulong channel, string serverGroups) =>
+	private static string EnterView(ushort clientId, string nickname, string uniqueId, ulong channel, string serverGroups,
+		int clientType = 0) =>
 		TsCommand.BuildToString("notifycliententerview",
 			new CommandParameter("reasonid", 0),
 			new CommandParameter("ctid", channel),
 			new CommandParameter("clid", clientId),
 			new CommandParameter("client_nickname", nickname),
 			new CommandParameter("client_unique_identifier", uniqueId),
-			new CommandParameter("client_type", 0),
+			new CommandParameter("client_type", clientType),
 			new CommandParameter("client_servergroups", serverGroups));
 
 	private static async Task<T> Eventually<T>(Func<Task<T?>> find) where T : class

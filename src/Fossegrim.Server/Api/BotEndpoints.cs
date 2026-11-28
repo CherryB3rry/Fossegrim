@@ -80,6 +80,10 @@ internal static class BotEndpoints
 			(await service.ServerGroups(id, user.ToRequester()))
 			.ToHttp(groups => TypedResults.Ok(groups.Select(group => new ServerGroup(group.Id, group.Name)))));
 
+		bots.MapGet("/{id:guid}/online-users", async (Guid id, BotService service, ClaimsPrincipal user) =>
+			(await service.OnlineUsers(id, user.ToRequester()))
+			.ToHttp(users => TypedResults.Ok(users.Select(online => new OnlineUser(online.UniqueId, online.Nickname)))));
+
 		bots.MapPut("/{id:guid}/identity", async (Guid id, ImportIdentityRequest request, BotService service, ClaimsPrincipal user) =>
 			(await service.ImportIdentity(id, new Secret(request.Identity ?? ""), request.KeyOffset, user.ToRequester()))
 			.ToHttp(_ => TypedResults.NoContent()));

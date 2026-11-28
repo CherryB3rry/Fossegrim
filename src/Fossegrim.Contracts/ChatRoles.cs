@@ -57,3 +57,9 @@ public sealed class ChatControlModeConverter : JsonConverter<ChatControlMode>
 
 /// <summary>One entry of <c>GET /api/v1/bots/{id}/server-groups</c>: a server group users of the TeamSpeak server can be in.</summary>
 public sealed record ServerGroup(string Id, string Name);
+
+/// <summary>
+/// One entry of <c>GET /api/v1/bots/{id}/online-users</c>: a user who is on the TeamSpeak server now, to make a DJ.
+/// </summary>
+/// <param name="UniqueId">What <see cref="ChatRoles.DjUsers"/> takes.</param>
+public sealed record OnlineUser(string UniqueId, string Nickname);

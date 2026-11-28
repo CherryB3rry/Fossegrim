@@ -53,6 +53,9 @@ internal sealed class FakeVoiceConnection : IVoiceConnection
 	public Task<IReadOnlyList<ServerGroup>> ServerGroupsAsync(CancellationToken cancellationToken) =>
 		Task.FromResult<IReadOnlyList<ServerGroup>>([]);
 
+	public Task<IReadOnlyList<VoiceUser>> OnlineUsersAsync(CancellationToken cancellationToken) =>
+		Task.FromResult<IReadOnlyList<VoiceUser>>([]);
+
 	private sealed class SilentPlayback : IAudioPlayback
 	{
 		public event Action<PlaybackEvent>? Changed

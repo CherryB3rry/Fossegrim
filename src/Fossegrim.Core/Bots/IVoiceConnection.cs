@@ -50,7 +50,17 @@ public interface IVoiceConnection
 
 	/// <summary>The server groups that users of the voice server can be in, as far as it told; empty while not connected.</summary>
 	Task<IReadOnlyList<ServerGroup>> ServerGroupsAsync(CancellationToken cancellationToken);
+
+	/// <summary>
+	/// The users on the voice server, as far as it told: each identity once, without the bot and without server queries.
+	/// Empty while not connected.
+	/// </summary>
+	Task<IReadOnlyList<VoiceUser>> OnlineUsersAsync(CancellationToken cancellationToken);
 }
+
+/// <summary>A user on the voice server.</summary>
+/// <param name="UniqueId">As <see cref="ChatSender.UniqueId"/> names it.</param>
+public sealed record VoiceUser(string UniqueId, string Nickname);
 
 /// <summary>A group on the voice server that its admins put users in.</summary>
 /// <param name="Id">As <see cref="ChatSender.ServerGroups"/> names it.</param>

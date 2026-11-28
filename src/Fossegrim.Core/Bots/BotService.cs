@@ -147,6 +147,10 @@ public sealed class BotService(BotManager manager, IVoiceIdentities identities)
 	public Task<Result<IReadOnlyList<ServerGroup>>> ServerGroups(Guid id, Requester by) =>
 		Find(id, by, RequesterRole.Owner).Then(bot => bot.ServerGroups());
 
+	/// <summary>The users on the voice server, to make DJs. Only known while the bot is connected.</summary>
+	public Task<Result<IReadOnlyList<VoiceUser>>> OnlineUsers(Guid id, Requester by) =>
+		Find(id, by, RequesterRole.Owner).Then(bot => bot.OnlineUsers());
+
 	/// <summary>Replaces the identity of the bot. Takes effect with the next connection.</summary>
 	/// <param name="keyOffset">The key offset of identities that are kept without it.</param>
 	public Task<Result<BotConfigurationView>> ImportIdentity(Guid id, Secret identity, ulong keyOffset, Requester by) =>

@@ -104,14 +104,19 @@ internal sealed partial class Bot
 		(await Ask(new BotMessage.Configure(change))).Then<BotConfigurationView>(changed => changed.View);
 
 	/// <summary>Asks the voice connection beside the loop, which only knows them while connected.</summary>
-	public async Task<Result<IReadOnlyList<ServerGroup>>> ServerGroups()
+	public Task<Result<IReadOnlyList<ServerGroup>>> ServerGroups() => AskVoice(voice.ServerGroupsAsync);
+
+	/// <inheritdoc cref="ServerGroups"/>
+	public Task<Result<IReadOnlyList<VoiceUser>>> OnlineUsers() => AskVoice(voice.OnlineUsersAsync);
+
+	private async Task<Result<IReadOnlyList<T>>> AskVoice<T>(Func<CancellationToken, Task<IReadOnlyList<T>>> ask)
 	{
 		if (state.Connection.State != ConnectionState.Connected)
 			return Refusal.NotConnected;
 		using var timeout = new CancellationTokenSource(ReplyTimeout, time);
 		try
 		{
-			return new Result<IReadOnlyList<ServerGroup>>.Ok(await voice.ServerGroupsAsync(timeout.Token));
+			return new Result<IReadOnlyList<T>>.Ok(await ask(timeout.Token));
 		}
 		catch (OperationCanceledException) when (timeout.IsCancellationRequested)
 		{

@@ -75,10 +75,12 @@ public sealed class ChatRolesTests : BotTest
 		using var read = await asOperator.Get("roles");
 		using var set = await asOperator.Put("roles", new { mode = "nobody", channelOnly = true, listenersMayPlay = true });
 		using var groups = await asOperator.Get("server-groups");
+		using var users = await asOperator.Get("online-users");
 
 		Assert.Equal(HttpStatusCode.Forbidden, read.StatusCode);
 		Assert.Equal(HttpStatusCode.Forbidden, set.StatusCode);
 		Assert.Equal(HttpStatusCode.Forbidden, groups.StatusCode);
+		Assert.Equal(HttpStatusCode.Forbidden, users.StatusCode);
 		Assert.Equal(ChatControlMode.Everyone, (await bot.Roles()).Mode);
 	}
 
@@ -156,6 +158,29 @@ public sealed class ChatRolesTests : BotTest
 		server.Voice.Connection.ServerGroups = [new("6", "DJ")];
 
 		using var response = await bot.Get("server-groups");
+
+		Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+	}
+
+	[Fact]
+	public async Task UsersOnlineOnTheTeamSpeakServerCanBeChosenFrom()
+	{
+		var (server, bot) = await StartWithBot();
+		server.Voice.Connection.OnlineUsers = [new("alice-unique-id=", "Alice"), new("bob-unique-id=", "Bob")];
+		await ConnectSuccessfully(server, bot);
+
+		var users = await (await bot.Get("online-users")).Read<IReadOnlyList<OnlineUser>>();
+
+		Assert.Equal([new OnlineUser("alice-unique-id=", "Alice"), new OnlineUser("bob-unique-id=", "Bob")], users);
+	}
+
+	[Fact]
+	public async Task OnlineUsersAreOnlyKnownWhileConnected()
+	{
+		var (server, bot) = await StartWithBot();
+		server.Voice.Connection.OnlineUsers = [new("alice-unique-id=", "Alice")];
+
+		using var response = await bot.Get("online-users");
 
 		Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
 	}
