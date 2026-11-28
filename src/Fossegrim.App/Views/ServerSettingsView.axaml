@@ -1,0 +1,28 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:bots="using:Fossegrim.App.Bots"
+             xmlns:t="using:Fossegrim.App.Texts"
+             x:Class="Fossegrim.App.Views.ServerSettingsView"
+             x:DataType="bots:ServerSettingsViewModel">
+    <DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="{x:Static t:AppTexts.ServerSettingsTitle}" FontSize="22" FontWeight="SemiBold"
+                   Margin="0,0,0,16"/>
+
+        <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,16,0,0">
+            <TextBlock Classes="problem" Text="{Binding Problem}"
+                       IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+            <Button Content="{x:Static t:AppTexts.CloseButton}" Command="{Binding CloseCommand}"/>
+        </StackPanel>
+
+        <ScrollViewer>
+            <StackPanel Spacing="6" IsEnabled="{Binding IsLoaded}">
+                <TextBlock Text="{x:Static t:AppTexts.ChatLanguageTitle}" FontWeight="SemiBold"/>
+                <TextBlock Text="{x:Static t:AppTexts.ChatLanguageTakeEffect}" TextWrapping="Wrap" Opacity="0.8"/>
+                <RadioButton GroupName="ChatLanguage" Content="{x:Static t:AppTexts.LanguageEnglish}"
+                             IsChecked="{Binding IsEnglish}" Command="{Binding SaveCommand}"/>
+                <RadioButton GroupName="ChatLanguage" Content="{x:Static t:AppTexts.LanguageGerman}"
+                             IsChecked="{Binding IsGerman}" Command="{Binding SaveCommand}"/>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

@@ -20,6 +20,9 @@
         <DataTemplate DataType="bots:DevicesViewModel">
             <views:DevicesView/>
         </DataTemplate>
+        <DataTemplate DataType="bots:ServerSettingsViewModel">
+            <views:ServerSettingsView/>
+        </DataTemplate>
     </UserControl.DataTemplates>
     <Panel>
         <ContentControl Content="{Binding Dialog}"
@@ -33,6 +36,8 @@
                 <Button Content="{x:Static t:AppTexts.NewBotButton}" Command="{Binding NewBotCommand}"
                         IsVisible="{Binding CanManageBots}"/>
                 <Button Content="{x:Static t:AppTexts.DevicesButton}" Command="{Binding OpenDevicesCommand}"
+                        IsVisible="{Binding CanManageBots}"/>
+                <Button Content="{x:Static t:AppTexts.ServerSettingsButton}" Command="{Binding OpenServerSettingsCommand}"
                         IsVisible="{Binding CanManageBots}"/>
                 <TextBlock Classes="problem" Text="{Binding ActionProblem}"
                            IsVisible="{Binding ActionProblem, Converter={x:Static ObjectConverters.IsNotNull}}"/>

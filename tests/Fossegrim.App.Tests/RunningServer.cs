@@ -251,6 +251,15 @@ internal sealed partial class RunningServer : IAsyncDisposable
 		response.EnsureSuccessStatusCode();
 	}
 
+	/// <summary>Has the bots write in chat in the language, as an Owner sets it.</summary>
+	public async Task SetChatLanguage(string ownerToken, Language language)
+	{
+		using var client = ClientWith(ownerToken);
+		using var response = await client.PutAsJsonAsync("/api/v1/server/settings",
+			new ServerSettingsRequest(null, null, null, null, null, new LanguageSettings(language)), TestContext.Current.CancellationToken);
+		response.EnsureSuccessStatusCode();
+	}
+
 	/// <summary>Pairs a device without the app, with the code of the printed link.</summary>
 	/// <returns>Its token.</returns>
 	public async Task<string> PairWithoutApp(string deviceName = "Other PC")

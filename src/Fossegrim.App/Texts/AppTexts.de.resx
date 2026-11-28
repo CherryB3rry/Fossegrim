@@ -113,6 +113,10 @@
   <data name="RolesServerListsUnknown" xml:space="preserve"><value>Verbinde den Bot, um aus den Gruppen und Benutzern seines TeamSpeak-Servers zu wählen.</value></data>
   <data name="RefreshButton" xml:space="preserve"><value>Aktualisieren</value></data>
   <data name="DevicesButton" xml:space="preserve"><value>Geräte</value></data>
+  <data name="ServerSettingsButton" xml:space="preserve"><value>Servereinstellungen</value></data>
+  <data name="ServerSettingsTitle" xml:space="preserve"><value>Servereinstellungen</value></data>
+  <data name="ChatLanguageTitle" xml:space="preserve"><value>Sprache im Chat</value></data>
+  <data name="ChatLanguageTakeEffect" xml:space="preserve"><value>Was die Bots im TeamSpeak-Chat schreiben, für alle Bots des Servers. Eine Änderung wird sofort gespeichert und gilt ab der nächsten Chat-Nachricht.</value></data>
   <data name="DevicesTitle" xml:space="preserve"><value>Gekoppelte Geräte</value></data>
   <data name="DeviceThis" xml:space="preserve"><value>Dieses Gerät</value></data>
   <data name="DeviceLastSeen" xml:space="preserve"><value>Zuletzt gesehen {0}</value></data>

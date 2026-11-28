@@ -78,7 +78,8 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 	private void PairAgain() => pairAgain();
 
 	/// <summary>
-	/// Whether this device may create bots, change their settings and chat roles and manage devices: only an Owner may.
+	/// Whether this device may create bots, change their settings and chat roles, manage devices and change the settings
+	/// of the server: only an Owner may.
 	/// The role is asked for on every connection to the server, and a promotion is followed at once.
 	/// </summary>
 	[ObservableProperty]
@@ -136,6 +137,16 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 		var devices = new DevicesViewModel(Api, thisDevice, CloseDialog, Closing);
 		Dialog = devices;
 		await devices.LoadAsync();
+	}
+
+	[RelayCommand]
+	private async Task OpenServerSettings()
+	{
+		if (!CanManageBots)
+			return;
+		var settings = new ServerSettingsViewModel(Api, CloseDialog, Closing);
+		Dialog = settings;
+		await settings.LoadAsync();
 	}
 
 	/// <summary>There is no event for a new bot, so the list is loaded again.</summary>

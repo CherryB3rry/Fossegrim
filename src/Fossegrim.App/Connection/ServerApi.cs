@@ -69,6 +69,14 @@ internal sealed class ServerApi : IDisposable
 	public Task<ToolsStatus> CheckTools(CancellationToken cancellationToken) =>
 		Send<ToolsStatus>(HttpMethod.Post, "api/v1/server/tool-checks", null, cancellationToken);
 
+	/// <summary>Only Owners may read them.</summary>
+	public Task<ServerSettingsResponse> ServerSettings(CancellationToken cancellationToken) =>
+		Send<ServerSettingsResponse>(HttpMethod.Get, "api/v1/server/settings", null, cancellationToken);
+
+	/// <summary>Changes what the request has, and leaves the rest as it is. Only Owners may.</summary>
+	public Task<ServerSettingsResponse> ChangeServerSettings(ServerSettingsRequest change, CancellationToken cancellationToken) =>
+		Send<ServerSettingsResponse>(HttpMethod.Put, "api/v1/server/settings", change, cancellationToken);
+
 	/// <summary>Creates a bot with a new identity.</summary>
 	public Task<BotState> CreateBot(BotSettingsRequest settings, CancellationToken cancellationToken) =>
 		Send<BotState>(HttpMethod.Post, "api/v1/bots", settings, cancellationToken);
