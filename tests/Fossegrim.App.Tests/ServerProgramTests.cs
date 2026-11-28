@@ -16,7 +16,7 @@ public sealed class ServerProgramTests : IDisposable
 	private static readonly TimeSpan HangGuard = TimeSpan.FromMinutes(2);
 
 	private readonly TemporaryDirectory directory = new();
-	private readonly int port = InProcessServers.FreePort();
+	private readonly int port = FixedPorts.Next();
 
 	[Fact]
 	public async Task ServerRunsOnByItselfUntilAnOwnerStopsIt()

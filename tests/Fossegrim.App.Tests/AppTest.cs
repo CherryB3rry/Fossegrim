@@ -34,7 +34,7 @@ public abstract class AppTest : IAsyncDisposable
 	/// <summary>The data directory of the server that the app runs on this machine.</summary>
 	protected string LocalDataDirectory => directory.NewPath("local-server");
 
-	private protected int LocalPort { get; } = InProcessServers.FreePort();
+	private protected int LocalPort { get; } = FixedPorts.Next();
 
 	/// <summary>The app that brings its own server, as it is downloaded.</summary>
 	private protected async Task<TestApp> StartDesktopApp() => Started(await TestApp.Start(AppDirectory, KeyStore, Clock,

@@ -1,5 +1,3 @@
-using System.Net;
-using System.Net.Sockets;
 using Fossegrim.App.Desktop;
 
 namespace Fossegrim.App.Tests;
@@ -42,14 +40,6 @@ internal sealed class InProcessServers(int port) : IServerLauncher, IAsyncDispos
 			started.Add(server);
 		((IAsyncResult)server).AsyncWaitHandle.WaitOne();
 		return new Started(server);
-	}
-
-	/// <summary>A port of the machine that nothing listens on.</summary>
-	public static int FreePort()
-	{
-		using var listener = new TcpListener(IPAddress.Loopback, 0);
-		listener.Start();
-		return ((IPEndPoint)listener.LocalEndpoint).Port;
 	}
 
 	public async ValueTask DisposeAsync()
