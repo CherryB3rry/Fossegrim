@@ -1,28 +1,28 @@
 ---
 name: Setup help
-about: Problems setting up or running the bot
-
+about: Problems installing, setting up or running Fossegrim
+labels: question
 ---
 
-**Describe the problem**
-A clear and concise description of what the problem is.
+<!--
+Never paste passwords, bot identities, tokens or database files.
+-->
 
-**To Reproduce**
-Steps to reproduce the behavior
+**What is the problem?**
+A clear description of what does not work.
 
-**System Information**
-- **Platform**: (Ubuntu 16.04, Debian 8, Arch, etc)  
-  
-- **Mono version**: (`mono -V`)  
-  
-- **Which commit did you download**: (or on prebuilt: `mono TS3AudioBot.exe -V`)  
-  
-(If all fields in the TS3AudioBot log header are correctly filled you can
-alternatively just post the header here.)
+**What did you do?**
+The steps you took, e.g. download, first start, pairing the app, connecting to a server.
 
-**Additional Logs, Exceptions, etc**
-When applicable try to add relevant log excerpts here.
+**System information**
+- Fossegrim version (release name or commit hash):
+- OS and version (e.g. Ubuntu 24.04, Windows 11, macOS 15):
+- CPU architecture (x64 / arm64):
+- Installed from: release download / built from source
+- `ffmpeg -version` (first line):
+- `yt-dlp --version`:
 
+**Logs**
 ```
-Put logs or code in triple backticks like here to properly format it.
+Paste the relevant log lines here. Remove anything private first.
 ```

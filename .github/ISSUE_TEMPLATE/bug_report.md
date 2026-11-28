@@ -1,25 +1,32 @@
 ---
 name: Bug report
-about: Create a report to help us improve
-
+about: Something does not work as expected
+labels: bug
 ---
 
-**Describe the bug**
-A clear and concise description of what the bug is or what you expected to happen instead.
+<!--
+Security problems: please do NOT open a public issue. See SECURITY.md.
+Never paste passwords, bot identities, tokens or database files.
+-->
 
-**To Reproduce**
-Steps to reproduce the behavior (if possible)
+**What happened?**
+A clear description of the bug, and what you expected to happen instead.
+
+**Steps to reproduce**
+1.
+2.
+3.
 
 **Version**
-Which commit did you build or download? (mono TS3AudiBot.exe -V or !version in chat)
+Fossegrim version (release name or commit hash):
 
 **Platform**
-Which platform(-version) are you running on? (ubuntu 16.04, arch, windows,...)
-Which runtime(-version) are you using? (mono: mono -V, dotnet: dotnet --info)
+- OS and version (e.g. Ubuntu 24.04, Windows 11, macOS 15):
+- CPU architecture (x64 / arm64):
+- TeamSpeak server version, if known:
 
-**Log**
+**Logs**
 ```
-Paste the important log parts from the ts3audiobot.log into this code block here.
-Try not to paste too little.
-At best from the first to last interaction from you which reproduces this problem.
+Paste the relevant log lines here, from the first step above until the error.
+Remove anything private first.
 ```

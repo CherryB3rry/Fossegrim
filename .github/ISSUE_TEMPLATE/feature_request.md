@@ -1,14 +1,14 @@
 ---
 name: Feature request
-about: Suggest an idea for this project
-
+about: Suggest an idea for Fossegrim
+labels: enhancement
 ---
 
-**Is your feature request related to a problem? Please describe.**
-A clear and concise description of what the problem is. Ex. I'm always frustrated when [...]
+**What problem would this solve?**
+A clear description of the problem. Ex. "When I ..., I can't ..."
 
-**Describe the solution you'd like**
-A clear and concise description of what you want to happen.
+**What would you like to happen?**
+A clear description of the solution you have in mind.
 
-**Describe alternatives you've considered**
-A clear and concise description of any alternative solutions or features you've considered.
+**Alternatives you considered**
+Other solutions or workarounds you thought about.
