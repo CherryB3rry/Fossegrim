@@ -44,4 +44,10 @@
   <data name="DesktopServerNotReachable" xml:space="preserve"><value>The bot on this PC was started, but the app cannot reach it.</value></data>
   <data name="DesktopNoOwnerLink" xml:space="preserve"><value>The bot on this PC runs, but left no pairing link for the app. Pair with a link from "fossegrim-server pair --owner".</value></data>
   <data name="DesktopNotPaired" xml:space="preserve"><value>The app could not pair with the bot on this PC by itself. Pair with a link from "fossegrim-server pair --owner".</value></data>
+  <data name="DesktopRunning" xml:space="preserve"><value>The bot runs on this PC.</value></data>
+  <data name="DesktopStopped" xml:space="preserve"><value>The bot on this PC is stopped.</value></data>
+  <data name="DesktopStopButton" xml:space="preserve"><value>Stop server</value></data>
+  <data name="DesktopStartButton" xml:space="preserve"><value>Start server</value></data>
+  <data name="DesktopServerStillRunning" xml:space="preserve"><value>The bot on this PC was told to stop, but still runs.</value></data>
+  <data name="DesktopStopRefused" xml:space="preserve"><value>The bot on this PC did not stop: {0}</value></data>
 </root>

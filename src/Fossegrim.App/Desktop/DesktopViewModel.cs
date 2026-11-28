@@ -1,19 +1,85 @@
+using System.Net.Http;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Fossegrim.App.Connection;
+using Fossegrim.App.Pairing;
+using Fossegrim.App.Texts;
 
 namespace Fossegrim.App.Desktop;
 
-/// <summary>The server that the app runs on this machine. Lives on the UI thread.</summary>
-internal sealed partial class DesktopViewModel(LocalServer server) : ObservableObject
+/// <summary>
+/// The server that the app runs on this machine: whether it runs, and the buttons to stop and start it. Lives on the
+/// UI thread.
+/// </summary>
+/// <param name="paired">The server this device is paired with now, if any.</param>
+internal sealed partial class DesktopViewModel(LocalServer server, Func<PairedServer?> paired) : ObservableObject
 {
 	public LocalServer Server { get; } = server;
 
 	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(StateText))]
 	public partial bool IsRunning { get; private set; }
+
+	public string StateText => IsRunning ? AppTexts.DesktopRunning : AppTexts.DesktopStopped;
+
+	[ObservableProperty]
+	public partial bool IsBusy { get; private set; }
+
+	/// <summary>What went wrong last, for the user.</summary>
+	[ObservableProperty]
+	public partial string? Problem { get; private set; }
 
 	/// <inheritdoc cref="LocalServer.EnsureRunning"/>
 	public async Task EnsureRunning()
 	{
 		await Server.EnsureRunning(CancellationToken.None);
 		IsRunning = true;
+	}
+
+	[RelayCommand]
+	private Task StartServer() => Busy(async () =>
+	{
+		await EnsureRunning();
+		// This device is paired already; the link of the new start is not needed.
+		Server.ForgetOwnerLink();
+	});
+
+	/// <summary>Ends the server; it does not come back until it is started again.</summary>
+	[RelayCommand]
+	private Task StopServer() => Busy(async () =>
+	{
+		if (paired() is not { } device || !Server.Serves(device.Server))
+			return;
+		using var api = new ServerApi(device.Server, new CertificatePin(device.Server.Pin), device.Token);
+		try
+		{
+			await api.Shutdown(CancellationToken.None);
+		}
+		catch (Exception e) when (e is HttpRequestException or TaskCanceledException or ServerProblemException)
+		{
+			throw new LocalServerException(e is ServerProblemException { Detail: { } detail }
+				? string.Format(AppTexts.Culture, AppTexts.DesktopStopRefused, detail)
+				: AppTexts.DesktopServerNotReachable, e);
+		}
+		await Server.WaitUntilStopped(CancellationToken.None);
+		IsRunning = false;
+	});
+
+	private async Task Busy(Func<Task> work)
+	{
+		Problem = null;
+		IsBusy = true;
+		try
+		{
+			await work();
+		}
+		catch (LocalServerException e)
+		{
+			Problem = e.Message;
+		}
+		finally
+		{
+			IsBusy = false;
+		}
 	}
 }

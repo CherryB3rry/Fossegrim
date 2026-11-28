@@ -44,4 +44,10 @@
   <data name="DesktopServerNotReachable" xml:space="preserve"><value>Der Bot auf diesem PC wurde gestartet, aber die App erreicht ihn nicht.</value></data>
   <data name="DesktopNoOwnerLink" xml:space="preserve"><value>Der Bot auf diesem PC läuft, hat aber keinen Kopplungslink für die App hinterlegt. Kopple mit einem Link von "fossegrim-server pair --owner".</value></data>
   <data name="DesktopNotPaired" xml:space="preserve"><value>Die App konnte sich nicht selbst mit dem Bot auf diesem PC koppeln. Kopple mit einem Link von "fossegrim-server pair --owner".</value></data>
+  <data name="DesktopRunning" xml:space="preserve"><value>Der Bot läuft auf diesem PC.</value></data>
+  <data name="DesktopStopped" xml:space="preserve"><value>Der Bot auf diesem PC ist gestoppt.</value></data>
+  <data name="DesktopStopButton" xml:space="preserve"><value>Server stoppen</value></data>
+  <data name="DesktopStartButton" xml:space="preserve"><value>Server starten</value></data>
+  <data name="DesktopServerStillRunning" xml:space="preserve"><value>Der Bot auf diesem PC sollte sich beenden, läuft aber noch.</value></data>
+  <data name="DesktopStopRefused" xml:space="preserve"><value>Der Bot auf diesem PC hat sich nicht beendet: {0}</value></data>
 </root>

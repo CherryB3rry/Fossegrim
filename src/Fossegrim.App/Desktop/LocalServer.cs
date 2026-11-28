@@ -63,6 +63,23 @@ internal sealed class LocalServer(DesktopEnvironment environment)
 		}
 	}
 
+	/// <summary>Waits until the server no longer listens, after it was told to stop.</summary>
+	/// <exception cref="LocalServerException"/>
+	public async Task WaitUntilStopped(CancellationToken cancellationToken)
+	{
+		using var patience = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+		patience.CancelAfter(StartPatience);
+		try
+		{
+			while (await IsRunning(patience.Token))
+				await Task.Delay(Poll, patience.Token);
+		}
+		catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+		{
+			throw new LocalServerException(AppTexts.DesktopServerStillRunning);
+		}
+	}
+
 	/// <summary>The pairing link the server wrote on its start; <c>null</c> when there is none, or none in time.</summary>
 	public async Task<PairingLink?> OwnerLink(CancellationToken cancellationToken)
 	{

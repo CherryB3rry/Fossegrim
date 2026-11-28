@@ -34,6 +34,15 @@ internal sealed class ServerApi : IDisposable
 	public Task<BotState> State(Guid bot, CancellationToken cancellationToken) =>
 		Send<BotState>(HttpMethod.Get, $"api/v1/bots/{bot}/state", null, cancellationToken);
 
+	/// <summary>Ends the server process. Only Owners may.</summary>
+	public async Task Shutdown(CancellationToken cancellationToken)
+	{
+		using var request = new HttpRequestMessage(HttpMethod.Post, "api/v1/server/shutdown");
+		using var response = await client.SendAsync(request, cancellationToken);
+		if (!response.IsSuccessStatusCode)
+			throw await ProblemOf(response, cancellationToken);
+	}
+
 	public void Dispose() => client.Dispose();
 
 	private async Task<T> Send<T>(HttpMethod method, string path, object? body, CancellationToken cancellationToken)

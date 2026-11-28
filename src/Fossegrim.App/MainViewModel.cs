@@ -45,7 +45,7 @@ internal sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 		var server = await Task.Run(servers.Load);
 		if (environment.Desktop is { } desktop && (server is null || new LocalServer(desktop).Serves(server.Server)))
 		{
-			Desktop = new DesktopViewModel(new LocalServer(desktop));
+			Desktop = new DesktopViewModel(new LocalServer(desktop), () => shown);
 			if (await StartLocalServer(server is null))
 				return;
 		}
@@ -101,7 +101,11 @@ internal sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 		ShowPairing();
 	}
 
-	private void ShowPairing() => Page = new PairingViewModel(new Pairer(environment.DeviceName), Paired);
+	private void ShowPairing()
+	{
+		shown = null;
+		Page = new PairingViewModel(new Pairer(environment.DeviceName), Paired);
+	}
 
 	private async Task Paired(PairedServer server)
 	{
@@ -119,8 +123,12 @@ internal sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 		ShowBots(server);
 	}
 
+	/// <summary>The server whose bots the window shows.</summary>
+	private PairedServer? shown;
+
 	private void ShowBots(PairedServer server)
 	{
+		shown = server;
 		BotListViewModel? bots = null;
 		bots = new BotListViewModel(server, environment, () => _ = PairAgain(bots!));
 		Page = bots;

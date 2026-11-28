@@ -92,6 +92,33 @@ public sealed class DesktopModeTests : AppTest
 		await app.Shows(() => app.BotList.State, state => state == LinkState.Live);
 	}
 
+	[Fact]
+	public async Task StopServerEndsTheServer()
+	{
+		var app = await StartDesktopApp();
+		var server = await LocalServers.Last;
+
+		await app.Do(() => app.Desktop.StopServerCommand.ExecuteAsync(null));
+
+		Assert.True(server.Stopping);
+		Assert.False(app.Read(() => app.Desktop.IsRunning));
+		Assert.Null(app.Read(() => app.Desktop.Problem));
+	}
+
+	[Fact]
+	public async Task StoppedServerIsStartedAgainFromTheApp()
+	{
+		var app = await StartDesktopApp();
+		await app.Do(() => app.Desktop.StopServerCommand.ExecuteAsync(null));
+
+		await app.Do(() => app.Desktop.StartServerCommand.ExecuteAsync(null));
+
+		Assert.Equal(2, LocalServers.Starts);
+		Assert.True(app.Read(() => app.Desktop.IsRunning));
+		await app.Shows(() => app.BotList.State, state => state == LinkState.Live);
+		Assert.Single(KeyStore.Secrets);
+	}
+
 	private sealed class EndsAtOnce : Desktop.IServerLauncher, Desktop.IStartedServer
 	{
 		public int? ExitCode => 1;
