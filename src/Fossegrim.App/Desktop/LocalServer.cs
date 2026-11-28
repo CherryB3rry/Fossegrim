@@ -37,13 +37,14 @@ internal sealed class LocalServer(DesktopEnvironment environment)
 	}
 
 	/// <summary>Starts the server unless it runs already, and waits until it is reachable.</summary>
+	/// <returns>Whether it was started now.</returns>
 	/// <exception cref="LocalServerException"/>
-	public async Task EnsureRunning(CancellationToken cancellationToken)
+	public async Task<bool> EnsureRunning(CancellationToken cancellationToken)
 	{
 		if (await IsRunning(cancellationToken))
-			return;
+			return false;
 		// A link of an earlier start; the new server writes its own.
-		ForgetOwnerLink();
+		DeleteOwnerLink();
 		var started = environment.Launcher.Start(environment.DataDirectory);
 		using var patience = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
 		patience.CancelAfter(StartPatience);
@@ -61,6 +62,7 @@ internal sealed class LocalServer(DesktopEnvironment environment)
 		{
 			throw new LocalServerException(AppTexts.DesktopServerNotReachable);
 		}
+		return true;
 	}
 
 	/// <summary>Waits until the server no longer listens, after it was told to stop.</summary>
@@ -80,8 +82,13 @@ internal sealed class LocalServer(DesktopEnvironment environment)
 		}
 	}
 
-	/// <summary>The pairing link the server wrote on its start; <c>null</c> when there is none, or none in time.</summary>
-	public async Task<PairingLink?> OwnerLink(CancellationToken cancellationToken)
+	/// <summary>
+	/// Reads the pairing link the server wrote on its start, and deletes it whatever it holds, so that it never stays
+	/// on the disk.
+	/// </summary>
+	/// <param name="wait">Whether to wait a while for a server that has just started to write it.</param>
+	/// <returns><c>null</c> when there is none, or none in time.</returns>
+	public async Task<PairingLink?> TakeOwnerLink(bool wait, CancellationToken cancellationToken)
 	{
 		using var patience = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
 		patience.CancelAfter(LinkPatience);
@@ -89,8 +96,10 @@ internal sealed class LocalServer(DesktopEnvironment environment)
 		{
 			while (true)
 			{
-				if (ReadOwnerLink() is { } link && Serves(link.Server))
-					return link;
+				if (ReadOwnerLink() is { } link)
+					return Serves(link.Server) ? link : null;
+				if (!wait)
+					return null;
 				await Task.Delay(Poll, patience.Token);
 			}
 		}
@@ -98,10 +107,13 @@ internal sealed class LocalServer(DesktopEnvironment environment)
 		{
 			return null;
 		}
+		finally
+		{
+			DeleteOwnerLink();
+		}
 	}
 
-	/// <summary>Deletes the pairing link, which is not needed once the app is paired.</summary>
-	public void ForgetOwnerLink()
+	private void DeleteOwnerLink()
 	{
 		try
 		{

@@ -74,20 +74,33 @@ internal sealed partial class DesktopViewModel(
 	[ObservableProperty]
 	public partial string? Problem { get; private set; }
 
-	/// <inheritdoc cref="LocalServer.EnsureRunning"/>
-	public async Task EnsureRunning()
+	/// <summary>
+	/// The pairing link of the last start of the server. It is read once and deleted from the disk at once; it is kept
+	/// only here, in case the token of this device is refused and the app has to pair again.
+	/// </summary>
+	private PairingLink? ownerLink;
+
+	/// <summary>Starts the server unless it runs already, and takes the pairing link it wrote on its start.</summary>
+	/// <param name="waitForLink">Whether to wait for the link also when the server runs already.</param>
+	/// <exception cref="LocalServerException"/>
+	public async Task EnsureRunning(bool waitForLink)
 	{
-		await Server.EnsureRunning(CancellationToken.None);
+		var started = await Server.EnsureRunning(CancellationToken.None);
 		IsRunning = true;
+		if (await Server.TakeOwnerLink(started || waitForLink, CancellationToken.None) is { } link)
+			ownerLink = link;
+	}
+
+	/// <summary>The pairing link of the last start, which can be used once; <c>null</c> when there is none (any more).</summary>
+	public PairingLink? TakeOwnerLink()
+	{
+		var link = ownerLink;
+		ownerLink = null;
+		return link;
 	}
 
 	[RelayCommand]
-	private Task StartServer() => Busy(async () =>
-	{
-		await EnsureRunning();
-		// This device is paired already; the link of the new start is not needed.
-		Server.ForgetOwnerLink();
-	});
+	private Task StartServer() => Busy(() => EnsureRunning(waitForLink: false));
 
 	/// <summary>Ends the server; it does not come back until it is started again.</summary>
 	[RelayCommand]

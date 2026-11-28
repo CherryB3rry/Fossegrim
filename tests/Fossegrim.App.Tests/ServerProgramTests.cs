@@ -24,7 +24,7 @@ public sealed class ServerProgramTests : IDisposable
 		var local = new LocalServer(new DesktopEnvironment(dataDirectory, port, launcher, new FakeAutostart()));
 
 		await local.EnsureRunning(cancellation);
-		var link = Assert.IsType<PairingLink>(await local.OwnerLink(cancellation));
+		var link = Assert.IsType<PairingLink>(await local.TakeOwnerLink(wait: true, cancellation));
 		var paired = await new Pairer("Test PC").Pair(link.Server, link.Code, cancellation);
 		var process = Assert.IsType<ServerProcessLauncher.StartedProcess>(launcher.Started).Process;
 		try

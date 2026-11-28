@@ -54,6 +54,35 @@ public sealed class DesktopModeTests : AppTest
 	}
 
 	[Fact]
+	public async Task LinkThatDoesNotPairIsDeletedAnyway()
+	{
+		LocalServers.Start(LocalDataDirectory);
+		await LocalServers.Last;
+		File.WriteAllText(OwnerLinkFile, $"fossegrim://127.0.0.1:{LocalPort}/pair?code=WRONG-CODE");
+
+		var app = await StartDesktopApp();
+
+		Assert.IsType<Pairing.PairingViewModel>(app.Read(() => app.Main.Page));
+		Assert.NotNull(app.Read(() => app.Main.Notice));
+		Assert.False(File.Exists(OwnerLinkFile));
+	}
+
+	[Fact]
+	public async Task PairedAppDeletesTheLinkOfAServerStartedAtLogin()
+	{
+		await (await StartDesktopApp()).DisposeAsync();
+		await (await LocalServers.Last).DisposeAsync();
+		LocalServers.Start(LocalDataDirectory);
+		await LocalServers.Last;
+		Assert.True(File.Exists(OwnerLinkFile));
+
+		var app = await StartDesktopApp();
+
+		await app.Shows(() => app.BotList.State, state => state == LinkState.Live);
+		Assert.False(File.Exists(OwnerLinkFile));
+	}
+
+	[Fact]
 	public async Task ServerThatWasStoppedIsStartedAgain()
 	{
 		await (await StartDesktopApp()).DisposeAsync();

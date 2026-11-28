@@ -59,23 +59,18 @@ internal sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 	/// <returns>Whether it paired.</returns>
 	private async Task<bool> StartLocalServer(bool pair)
 	{
-		var local = Desktop!.Server;
 		try
 		{
-			await Desktop.EnsureRunning();
+			await Desktop!.EnsureRunning(waitForLink: pair);
 			if (!pair)
-			{
-				local.ForgetOwnerLink();
 				return false;
-			}
-			if (await local.OwnerLink(CancellationToken.None) is not { } link)
+			if (Desktop.TakeOwnerLink() is not { } link)
 			{
 				Notice = AppTexts.DesktopNoOwnerLink;
 				return false;
 			}
 			var paired = await new Pairer(environment.DeviceName).Pair(link.Server, link.Code, CancellationToken.None);
 			await Paired(paired);
-			local.ForgetOwnerLink();
 			return true;
 		}
 		catch (LocalServerException e)
