@@ -31,8 +31,6 @@ cov-int/
 cov-int.zip
 latex/
 
-/WebInterface/dist
-
 # C++ Build results
 *.o
 *.obj
@@ -255,3 +253,16 @@ $RECYCLE.BIN/
 
 # Windows shortcuts
 *.lnk
+
+# --- Fossegrim: local runtime data – never commit (passwords, bot identity, databases) ---
+/data/
+**/bots/*/bot.toml
+/ts3audiobot.toml
+/rights.toml
+*.db
+*.db-journal
+logs/
+*.log
+.env
+/publish/
+/dist/
