@@ -13,7 +13,7 @@
             <ComboBox ItemsSource="{Binding AppLanguageChoices}" SelectedItem="{Binding AppLanguage}">
                 <ComboBox.ItemTemplate>
                     <DataTemplate x:DataType="t:AppLanguage">
-                        <TextBlock Text="{Binding Converter={x:Static t:LanguageNames.Converter}}"/>
+                        <TextBlock Text="{Binding Converter={x:Static t:AppLanguages.Names}}"/>
                     </DataTemplate>
                 </ComboBox.ItemTemplate>
             </ComboBox>

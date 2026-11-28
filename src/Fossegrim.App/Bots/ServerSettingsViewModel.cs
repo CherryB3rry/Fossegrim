@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Fossegrim.App.Connection;
+using Fossegrim.App.Texts;
 using Fossegrim.Contracts;
 
 namespace Fossegrim.App.Bots;
@@ -9,31 +10,31 @@ namespace Fossegrim.App.Bots;
 /// What applies to every bot of the server, for an Owner to change: the language the bots write in chat. A change is
 /// saved at once and takes effect with the next chat message. Lives on the UI thread.
 /// </summary>
-internal sealed partial class ServerSettingsViewModel(ServerApi api, Func<Task> close, CancellationToken stop)
-	: ObservableObject
+internal sealed partial class ServerSettingsViewModel : ObservableObject
 {
+	private readonly ServerApi api;
+	private readonly Func<Task> close;
+	private readonly CancellationToken stop;
 	private bool saving;
 	private bool saveAgain;
+
+	public ServerSettingsViewModel(ServerApi api, Func<Task> close, CancellationToken stop)
+	{
+		this.api = api;
+		this.close = close;
+		this.stop = stop;
+		ChatLanguages = [.. AppLanguages.All.Select(language => new ChatLanguageChoice(this, language.Chat, language.Name()))];
+	}
 
 	[ObservableProperty]
 	public partial bool IsLoaded { get; private set; }
 
 	/// <summary>The language the bots write in chat.</summary>
 	[ObservableProperty]
-	[NotifyPropertyChangedFor(nameof(IsEnglish), nameof(IsGerman))]
 	public partial Language ChatLanguage { get; set; }
 
-	public bool IsEnglish
-	{
-		get => ChatLanguage == Language.English;
-		set => Choose(Language.English, value);
-	}
-
-	public bool IsGerman
-	{
-		get => ChatLanguage == Language.German;
-		set => Choose(Language.German, value);
-	}
+	/// <summary>One for each language the bots can write in.</summary>
+	public IReadOnlyList<ChatLanguageChoice> ChatLanguages { get; }
 
 	[ObservableProperty]
 	public partial string? Problem { get; private set; }
@@ -77,10 +78,9 @@ internal sealed partial class ServerSettingsViewModel(ServerApi api, Func<Task> 
 		}, problem => Problem = problem, stop, busy => saving = busy);
 	}
 
-	/// <summary>A radio button: only the one that is checked changes the language.</summary>
-	private void Choose(Language language, bool chosen)
+	partial void OnChatLanguageChanged(Language value)
 	{
-		if (chosen)
-			ChatLanguage = language;
+		foreach (var choice in ChatLanguages)
+			choice.ChatLanguageChanged();
 	}
 }
