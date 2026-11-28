@@ -239,7 +239,7 @@ public sealed class ToolTests : BotTest
 		await server.CheckedStatus();
 		server.Tools.Install("ffmpeg", Ffmpeg);
 
-		using var response = await owner.PostAsync("/api/v1/server/tools/check", null, TestContext.Current.CancellationToken);
+		using var response = await owner.PostAsync("/api/v1/server/tool-checks", null, TestContext.Current.CancellationToken);
 
 		Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 		var tools = JsonSerializer.Deserialize<ToolsStatus>(await response.Text(), JsonSerializerOptions.Web);
@@ -256,7 +256,7 @@ public sealed class ToolTests : BotTest
 		await server.CheckedStatus();
 		server.Tools.Install("ffmpeg", Ffmpeg);
 
-		using var response = await operatorClient.PostAsync("/api/v1/server/tools/check", null, TestContext.Current.CancellationToken);
+		using var response = await operatorClient.PostAsync("/api/v1/server/tool-checks", null, TestContext.Current.CancellationToken);
 
 		Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
 		Assert.Equal(ToolState.Missing, (await server.Status()).Tools.Ffmpeg.State);

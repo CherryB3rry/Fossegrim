@@ -12,10 +12,10 @@ internal static partial class ServerSettingsEndpoint
 	{
 		api.MapGet("/server/settings", Read);
 		api.MapPut("/server/settings", Change);
-		api.MapPost("/server/tools/check", CheckTools);
+		api.MapPost("/server/tool-checks", CheckTools);
 	}
 
-	/// <summary>Answers with the tools as <c>GET /api/v1/status</c> shows them after the check.</summary>
+	/// <summary>Has the tools checked now; answers with them as <c>GET /api/v1/status</c> shows them after the check.</summary>
 	private static async Task<IResult> CheckTools(
 		ClaimsPrincipal user, ServerSettingsService service, Media.Tools.ToolManager tools, CancellationToken cancellationToken) =>
 		(await service.CheckTools(user.ToRequester(), cancellationToken)).ToHttp(_ => TypedResults.Ok(tools.Status.ToContract()));

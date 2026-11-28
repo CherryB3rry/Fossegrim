@@ -67,7 +67,7 @@ internal sealed class ServerApi : IDisposable
 
 	/// <summary>Has the server look for its tools now, and answers once it has.</summary>
 	public Task<ToolsStatus> CheckTools(CancellationToken cancellationToken) =>
-		Send<ToolsStatus>(HttpMethod.Post, "api/v1/server/tools/check", null, cancellationToken);
+		Send<ToolsStatus>(HttpMethod.Post, "api/v1/server/tool-checks", null, cancellationToken);
 
 	/// <summary>Creates a bot with a new identity.</summary>
 	public Task<BotState> CreateBot(BotSettingsRequest settings, CancellationToken cancellationToken) =>
