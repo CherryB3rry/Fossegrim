@@ -182,6 +182,22 @@ public sealed class DeviceTests : ServerTest
 		Assert.Equal(HttpStatusCode.OK, asOwner.StatusCode);
 	}
 
+	[Fact]
+	public async Task EveryDeviceKnowsItsOwnRoleAfterAPromotion()
+	{
+		var server = StartServer();
+		using var owner = await PairOwner(server);
+		var laptop = await server.Pair(await PairCommandCode(), "Laptop");
+		using var asLaptop = server.CreateClientWithToken(laptop.Token);
+
+		var before = await asLaptop.Get<PairedDevice>("/api/v1/devices/me");
+		using var promoted = await owner.Patch($"/api/v1/devices/{laptop.DeviceId}", new { role = "owner" });
+		var after = await asLaptop.Get<PairedDevice>("/api/v1/devices/me");
+
+		Assert.Equal((laptop.DeviceId, "Laptop", DeviceRole.Operator), (before.Id, before.Name, before.Role));
+		Assert.Equal(DeviceRole.Owner, after.Role);
+	}
+
 	[Theory]
 	[InlineData("")]
 	[InlineData("   ")]

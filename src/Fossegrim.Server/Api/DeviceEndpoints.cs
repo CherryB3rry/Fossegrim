@@ -17,6 +17,9 @@ internal static partial class DeviceEndpoints
 		devices.MapGet("", (DeviceService service, ClaimsPrincipal user) =>
 			service.List(user.ToRequester()).ToHttp(list => TypedResults.Ok(list.ToContract())));
 
+		devices.MapGet("/me", (DeviceService service, ClaimsPrincipal user) =>
+			service.Own(user.ToRequester()).ToHttp(device => TypedResults.Ok(device.ToContract())));
+
 		devices.MapPatch("/{id:guid}", (Guid id, ChangeDeviceRequest request, DeviceService service, ClaimsPrincipal user, ILoggerFactory loggers) =>
 			service.Change(id, new DeviceChange(request.Name, request.Role?.ToCore()), user.ToRequester()).ToHttp(device =>
 			{

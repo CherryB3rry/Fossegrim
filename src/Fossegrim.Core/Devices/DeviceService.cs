@@ -16,6 +16,14 @@ public sealed class DeviceService(IDeviceStore store, IDeviceEventSink events)
 			return Current();
 	}
 
+	/// <summary>The device that asks, with its role as it is now. Every device may know it.</summary>
+	public Result<Device> Own(Requester by)
+	{
+		if (!by.IsAtLeast(RequesterRole.Operator))
+			return Refusal.Forbidden;
+		return Guid.TryParse(by.Id, out var id) && store.FindDevice(id) is { } device ? device : Refusal.DeviceNotFound;
+	}
+
 	/// <summary>Renames a device or promotes it to Owner.</summary>
 	public Result<Device> Change(Guid id, DeviceChange change, Requester by)
 	{
