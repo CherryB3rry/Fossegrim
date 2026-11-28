@@ -41,6 +41,107 @@ public sealed class BotDeletionTests : PlayerTest
 	}
 
 	[Fact]
+	public async Task BotThatIsConnectingGivesUpItsAttempt()
+	{
+		var (server, bot) = await StartWithBot();
+		using (await bot.Connect())
+		{
+		}
+		var attempt = await server.Voice.Connection.NextAttempt();
+
+		using var response = await bot.Delete();
+
+		Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+		await GivenUp(attempt);
+		Assert.False(server.Voice.Connection.IsConnected);
+	}
+
+	[Fact]
+	public async Task RetryThatIsDueDoesNotBringTheBotBack()
+	{
+		var (server, bot) = await StartWithBot();
+		await ConnectSuccessfully(server, bot);
+		var connection = server.Voice.Connection;
+		connection.Lose("The server stopped.");
+		await bot.Reaches(ConnectionState.Backoff);
+		await connection.Left();
+
+		using var response = await bot.Delete();
+		Clock.Advance(TimeSpan.FromMinutes(1));
+
+		Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+		Assert.False(connection.HasNextAttempt);
+		Assert.False(connection.IsConnected);
+	}
+
+	[Fact]
+	public async Task FailedBotIsDeleted()
+	{
+		var (server, bot) = await StartWithBot();
+		await ConnectSuccessfully(server, bot);
+		server.Voice.Connection.Lose("The identity was refused.", Core.Bots.ConnectionFailure.InvalidIdentity);
+		await bot.Reaches(ConnectionState.Failed);
+
+		using var response = await bot.Delete();
+
+		Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+		await bot.Gone();
+	}
+
+	[Fact]
+	public async Task CrashedBotDoesNotComeBack()
+	{
+		var (server, bot) = await StartWithBot();
+		await ConnectSuccessfully(server, bot);
+		var connection = server.Voice.Connection;
+		// The bot starts again after the crash and waits there, before it tries to connect again.
+		var hold = new ManualResetEventSlim(false);
+		server.BotEvents.Hold = hold;
+		connection.Crash();
+		await server.BotEvents.Held;
+
+		var deleting = bot.Delete();
+		await bot.Gone();
+		hold.Set();
+
+		using var response = await deleting;
+		Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+		while (connection.HasNextAttempt)
+			await GivenUp(await connection.NextAttempt());
+		Assert.False(connection.IsConnected);
+	}
+
+	[Fact]
+	public async Task WhatPlaysIsDisposed()
+	{
+		var (server, bot) = await StartWithBot();
+		await Playing(server, bot);
+		var source = await server.Media.NextOpened();
+
+		using var response = await bot.Delete();
+
+		Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+		Assert.True(source.IsDisposed);
+		Assert.Null(server.Voice.Connection.FakeAudio.Current);
+	}
+
+	[Fact]
+	public async Task StreamOfATrackThatIsStartingIsGivenUp()
+	{
+		var (server, bot) = await StartWithBot();
+		server.Media.Add(Zoo, "Me at the zoo");
+		var held = server.Media.HoldStream(Zoo);
+		await ConnectSuccessfully(server, bot);
+		using (await bot.Enqueue(Zoo))
+			await held.Asked;
+
+		using var response = await bot.Delete();
+
+		Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+		await held.GivenUp;
+	}
+
+	[Fact]
 	public async Task NothingOfTheBotIsKept()
 	{
 		var first = StartServer();
@@ -78,4 +179,8 @@ public sealed class BotDeletionTests : PlayerTest
 	private IEnumerable<string> SecretFilesOf(Guid bot) =>
 		Directory.EnumerateFiles(Path.Combine(DataDirectory, "secrets"))
 			.Where(file => Path.GetFileName(file).Contains(bot.ToString(), StringComparison.Ordinal));
+
+	/// <summary>Completes when the bot has given up the attempt to connect.</summary>
+	private static Task GivenUp(FakeConnectAttempt attempt) =>
+		Assert.ThrowsAnyAsync<OperationCanceledException>(() => attempt.Result.WaitAsync(TimeSpan.FromSeconds(10)));
 }
