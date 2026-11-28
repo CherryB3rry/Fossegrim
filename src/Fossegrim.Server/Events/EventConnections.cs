@@ -12,6 +12,7 @@ namespace Fossegrim.Server.Events;
 internal sealed partial class EventConnections(
 	IHubContext<EventHub, IEventClient> hub,
 	PairedDevices devices,
+	IHostApplicationLifetime lifetime,
 	ILogger<EventConnections> logger) : IBotEventSink, IDeviceEventSink
 {
 	private readonly ConcurrentDictionary<string, EventConnection> open = new();
@@ -29,8 +30,9 @@ internal sealed partial class EventConnections(
 	{
 		var connection = new EventConnection(context, Guid.Parse(context.UserIdentifier!));
 		open[connection.Id] = connection;
-		// The device may have been revoked after its token was checked, but before the connection was known here.
-		if (RequesterOf(connection) is null)
+		// The device may have been revoked after its token was checked, but before the connection was known here. A
+		// server that stops has closed the connections it had; one opened since would keep it from stopping for a while.
+		if (RequesterOf(connection) is null || lifetime.ApplicationStopping.IsCancellationRequested)
 		{
 			Close(connection.Id);
 			return;
