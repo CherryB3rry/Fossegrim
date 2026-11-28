@@ -22,8 +22,6 @@ internal sealed class ToolChecks(ToolManager tools, EventConnections events) : I
 
 	private void OnYtDlpTooOld(bool updating) => events.Notify(new Notification(
 		NotificationKind.YtDlpTooOld,
-		updating
-			? "yt-dlp is too old for YouTube. The server looks for a newer one."
-			: "yt-dlp is too old for YouTube. Update it, or let the server keep its own copy.",
+		NotificationTexts.YtDlpTooOld(updating),
 		BotId: null));
 }

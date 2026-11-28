@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="TrackSkipped" xml:space="preserve">
+    <value>Track skipped: {0}. {1}</value>
+    <comment>{0} title, or the link while it is not known; {1} why, in English</comment>
+  </data>
+  <data name="NotFound" xml:space="preserve">
+    <value>Cannot play {0}: {1}</value>
+    <comment>{0} link or search term; {1} why, in English</comment>
+  </data>
+  <data name="YtDlpTooOldUpdating" xml:space="preserve">
+    <value>yt-dlp is too old for YouTube. The server looks for a newer one.</value>
+  </data>
+  <data name="YtDlpTooOld" xml:space="preserve">
+    <value>yt-dlp is too old for YouTube. Update it, or let the server keep its own copy.</value>
+  </data>
+</root>
