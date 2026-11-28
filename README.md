@@ -30,9 +30,7 @@ The downloads of a release are built on any system with:
 dotnet run --project tools/Fossegrim.Release -c Release
 ```
 
-It publishes the app with its server for linux-x64, linux-arm64, win-x64, osx-x64 and osx-arm64 and writes a server
-package and an app package per platform, plus `SHA256SUMS.txt`, to `dist/`. Options go after `--`:
-`--runtime <rid>` (repeatable) builds only some platforms, `--output <directory>` writes elsewhere. It uploads nothing.
+It publishes the app with its server for linux-x64, linux-arm64, win-x64, osx-x64 and osx-arm64 and writes a server package and an app package per platform, plus `SHA256SUMS.txt`, to `dist/`. Options go after `--`: `--runtime <rid>` (repeatable) builds only some platforms, `--output <directory>` writes elsewhere. It uploads nothing.
 
 ## Releases
 
