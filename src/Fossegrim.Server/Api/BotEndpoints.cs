@@ -6,7 +6,7 @@ using ServerGroup = Fossegrim.Contracts.ServerGroup;
 
 namespace Fossegrim.Server.Api;
 
-internal static class BotEndpoints
+internal static partial class BotEndpoints
 {
 	public static void MapBots(this IEndpointRouteBuilder api)
 	{
@@ -19,8 +19,15 @@ internal static class BotEndpoints
 			service.Create(request.Settings(), request.Passwords(), user.ToRequester())
 			.ToHttp(state => TypedResults.Created($"/api/v1/bots/{state.Id}/state", state.ToContract())));
 
-		bots.MapDelete("/{id:guid}", async (Guid id, BotService service, ClaimsPrincipal user) =>
-			(await service.Delete(id, user.ToRequester())).ToHttp(_ => TypedResults.NoContent()));
+		bots.MapDelete("/{id:guid}", async (Guid id, BotService service, ClaimsPrincipal user, ILoggerFactory loggers) =>
+		{
+			var by = user.ToRequester();
+			return (await service.Delete(id, by)).ToHttp(deleted =>
+			{
+				LogDeleted(loggers.CreateLogger(typeof(BotEndpoints).FullName!), by.Name, by.Id, deleted.Nickname, deleted.Id);
+				return TypedResults.NoContent();
+			});
+		});
 
 		bots.MapGet("/{id:guid}/state", (Guid id, BotService service, ClaimsPrincipal user) =>
 			service.State(id, user.ToRequester()).ToHttp(state => TypedResults.Ok(state.ToContract())));
@@ -106,4 +113,7 @@ internal static class BotEndpoints
 		new(ToSecret(request.ServerPassword), ToSecret(request.ChannelPassword));
 
 	private static Secret? ToSecret(string? value) => value is null ? null : new Secret(value);
+
+	[LoggerMessage(LogLevel.Information, "{Device} ({DeviceId}) deleted bot {Nickname} ({BotId})")]
+	private static partial void LogDeleted(ILogger logger, string device, string deviceId, string nickname, Guid botId);
 }

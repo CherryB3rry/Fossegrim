@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using Fossegrim.Contracts;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Logging;
 
 namespace Fossegrim.Server.Tests;
 
@@ -221,6 +222,24 @@ public sealed class BotDeletionTests : PlayerTest
 		await Assert.ThrowsAsync<HubException>(() => member.Join(bot.Id));
 		using (await other.Connect())
 			Assert.Equal(other.Id, (await outsider.Next<BotStateChanged>()).BotId);
+	}
+
+	[Fact]
+	public async Task DeletionIsLoggedWithTheDeviceAndTheBot()
+	{
+		var server = StartServer();
+		using var owner = await PairOwner(server);
+		var bot = await BotClient.Create(server, owner, Settings);
+		var device = await owner.Get<PairedDevice>("/api/v1/devices/me");
+
+		using (var response = await bot.Delete())
+			response.EnsureSuccessStatusCode();
+
+		var entry = Assert.Single(server.Logs.Entries, entry => entry.Message.Contains("deleted", StringComparison.Ordinal));
+		Assert.Equal(LogLevel.Information, entry.Level);
+		Assert.Contains(device.Name, entry.Message, StringComparison.Ordinal);
+		Assert.Contains(device.Id.ToString(), entry.Message, StringComparison.Ordinal);
+		Assert.Contains(bot.Id.ToString(), entry.Message, StringComparison.Ordinal);
 	}
 
 	[Fact]
