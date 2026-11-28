@@ -178,25 +178,10 @@ internal sealed partial class SetupWizardViewModel(ServerApi api, Func<Guid?, Ta
 		OnPropertyChanged(nameof(ToolsMissing));
 	}
 
-	private async Task Busy(Func<Task> work)
+	private Task Busy(Func<Task> work)
 	{
 		Problem = null;
-		IsBusy = true;
-		try
-		{
-			await work();
-		}
-		catch (OperationCanceledException) when (stop.IsCancellationRequested)
-		{
-		}
-		catch (Exception e) when (e is HttpRequestException or ServerProblemException or TaskCanceledException)
-		{
-			Problem = BotListViewModel.ProblemText(e);
-		}
-		finally
-		{
-			IsBusy = false;
-		}
+		return UserAction.Request(work, problem => Problem = problem, stop, busy => IsBusy = busy);
 	}
 
 	private static string? YtDlpHint(ToolState state) => state switch

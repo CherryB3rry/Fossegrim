@@ -152,8 +152,7 @@ internal sealed partial class ChatRolesViewModel(ServerApi api, Guid bot, Func<T
 			saveAgain = true;
 			return;
 		}
-		saving = true;
-		try
+		await UserAction.Request(async () =>
 		{
 			do
 			{
@@ -162,39 +161,17 @@ internal sealed partial class ChatRolesViewModel(ServerApi api, Guid bot, Func<T
 				await api.ChangeRoles(Bot, Current(), stop);
 			}
 			while (saveAgain);
-		}
-		catch (OperationCanceledException) when (stop.IsCancellationRequested)
-		{
-		}
-		catch (Exception e) when (e is HttpRequestException or ServerProblemException or TaskCanceledException)
-		{
-			Problem = BotListViewModel.ProblemText(e);
-		}
-		finally
-		{
-			saving = false;
-		}
+		}, problem => Problem = problem, stop, busy => saving = busy);
 	}
 
 	private ChatRoles Current() => new(Mode,
 		[.. Groups.Where(group => group.IsDj).Select(group => group.Id)], [.. DjUsers.Select(dj => dj.UniqueId)],
 		ChannelOnly, ListenersMayPlay);
 
-	/// <summary>What goes wrong is shown, not thrown.</summary>
-	private async Task Guarded(Func<Task> work)
+	private Task Guarded(Func<Task> work)
 	{
 		Problem = null;
-		try
-		{
-			await work();
-		}
-		catch (OperationCanceledException) when (stop.IsCancellationRequested)
-		{
-		}
-		catch (Exception e) when (e is HttpRequestException or ServerProblemException or TaskCanceledException)
-		{
-			Problem = BotListViewModel.ProblemText(e);
-		}
+		return UserAction.Request(work, problem => Problem = problem, stop);
 	}
 
 	/// <summary>A radio button: only the one that is checked changes the answer.</summary>

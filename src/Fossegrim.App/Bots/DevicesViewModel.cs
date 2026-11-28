@@ -86,21 +86,10 @@ internal sealed partial class DevicesViewModel(ServerApi api, Guid thisDevice, F
 	[RelayCommand]
 	private Task CreateCode(DeviceRole role) => Guarded(async () => Code = await api.CreatePairingCode(role, stop));
 
-	/// <summary>What goes wrong is shown, not thrown.</summary>
-	private async Task Guarded(Func<Task> work)
+	private Task Guarded(Func<Task> work)
 	{
 		Problem = null;
-		try
-		{
-			await work();
-		}
-		catch (OperationCanceledException) when (stop.IsCancellationRequested)
-		{
-		}
-		catch (Exception e) when (e is HttpRequestException or ServerProblemException or TaskCanceledException)
-		{
-			Problem = BotListViewModel.ProblemText(e);
-		}
+		return UserAction.Request(work, problem => Problem = problem, stop);
 	}
 }
 

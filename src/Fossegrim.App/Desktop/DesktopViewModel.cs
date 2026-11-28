@@ -127,21 +127,9 @@ internal sealed partial class DesktopViewModel(
 	[RelayCommand]
 	private Task PairWithAnotherServer() => pairWithAnotherServer();
 
-	private async Task Busy(Func<Task> work)
+	private Task Busy(Func<Task> work)
 	{
 		Problem = null;
-		IsBusy = true;
-		try
-		{
-			await work();
-		}
-		catch (LocalServerException e)
-		{
-			Problem = e.Message;
-		}
-		finally
-		{
-			IsBusy = false;
-		}
+		return UserAction.Run<LocalServerException>(work, e => Problem = e.Message, busy => IsBusy = busy);
 	}
 }

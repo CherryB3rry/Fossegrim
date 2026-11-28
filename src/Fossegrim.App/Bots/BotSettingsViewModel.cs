@@ -150,23 +150,6 @@ internal sealed partial class BotSettingsViewModel(ServerApi api, Guid bot, Func
 	private static string StateText(SecretState state) =>
 		state == SecretState.Set ? AppTexts.SecretSet : AppTexts.SecretNotSet;
 
-	private async Task Busy(Func<Task> work)
-	{
-		IsBusy = true;
-		try
-		{
-			await work();
-		}
-		catch (OperationCanceledException) when (stop.IsCancellationRequested)
-		{
-		}
-		catch (Exception e) when (e is HttpRequestException or ServerProblemException or TaskCanceledException)
-		{
-			Problem = BotListViewModel.ProblemText(e);
-		}
-		finally
-		{
-			IsBusy = false;
-		}
-	}
+	private Task Busy(Func<Task> work) =>
+		UserAction.Request(work, problem => Problem = problem, stop, busy => IsBusy = busy);
 }

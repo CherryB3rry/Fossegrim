@@ -84,23 +84,11 @@ internal sealed partial class PairingViewModel(Pairer pairer, Func<PairedServer,
 		await paired(device);
 	});
 
-	private async Task Busy(Func<Task> work)
+	private Task Busy(Func<Task> work)
 	{
 		Problem = null;
 		ProblemText = null;
-		IsBusy = true;
-		try
-		{
-			await work();
-		}
-		catch (PairingException e)
-		{
-			Show(e);
-		}
-		finally
-		{
-			IsBusy = false;
-		}
+		return UserAction.Run<PairingException>(work, Show, busy => IsBusy = busy);
 	}
 
 	private void Show(PairingException e)

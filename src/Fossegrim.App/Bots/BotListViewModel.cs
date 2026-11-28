@@ -166,30 +166,11 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 	[RelayCommand]
 	private Task Disconnect(BotViewModel bot) => Act(async () => bot.Apply(await api.Disconnect(bot.Id, stop.Token)));
 
-	/// <summary>Does what the user asked; what goes wrong is shown, not thrown.</summary>
-	private async Task Act(Func<Task> action)
+	private Task Act(Func<Task> action)
 	{
 		ActionProblem = null;
-		try
-		{
-			await action();
-		}
-		catch (OperationCanceledException) when (stop.IsCancellationRequested)
-		{
-		}
-		catch (Exception e) when (e is HttpRequestException or ServerProblemException or TaskCanceledException)
-		{
-			ActionProblem = ProblemText(e);
-		}
+		return UserAction.Request(action, problem => ActionProblem = problem, stop.Token);
 	}
-
-	/// <summary>What to tell the user about a request that failed.</summary>
-	internal static string ProblemText(Exception e) => e switch
-	{
-		ServerProblemException { Status: System.Net.HttpStatusCode.Forbidden } => AppTexts.ActionForbidden,
-		ServerProblemException { Detail: { } detail } => string.Format(AppTexts.Culture, AppTexts.ActionRefused, detail),
-		_ => AppTexts.ActionUnreachable,
-	};
 
 	public async ValueTask DisposeAsync()
 	{
