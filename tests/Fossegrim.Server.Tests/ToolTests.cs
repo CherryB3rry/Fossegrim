@@ -270,13 +270,8 @@ public sealed class ToolTests : BotTest
 	private static string Recorded(string name) =>
 		File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Recorded", name));
 
-	private static async Task Until(InMemoryServer server, Func<StatusResponse, bool> condition)
-	{
-		using var patience = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-		patience.CancelAfter(TimeSpan.FromSeconds(10));
-		while (!condition(await server.Status()))
-			await Task.Delay(10, patience.Token);
-	}
+	private static Task Until(InMemoryServer server, Func<StatusResponse, bool> condition) =>
+		Eventually.Until(server.Status, condition);
 
 	private static async Task<string> YtDlpSettings(HttpClient client)
 	{

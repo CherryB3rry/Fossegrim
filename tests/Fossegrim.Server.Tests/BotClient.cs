@@ -6,8 +6,6 @@ namespace Fossegrim.Server.Tests;
 /// <param name="events">What the bot publishes on the server the client talks to; <c>null</c> for a server in another process.</param>
 internal sealed class BotClient(HttpClient client, Guid id, ObservedBotEvents? events)
 {
-	private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
-
 	public Guid Id => id;
 
 	public string Path => $"/api/v1/bots/{id}";
@@ -35,13 +33,7 @@ internal sealed class BotClient(HttpClient client, Guid id, ObservedBotEvents? e
 	public Task<HttpResponseMessage> Delete() => client.Delete(Path);
 
 	/// <summary>Waits until the server no longer lists the bot.</summary>
-	public async Task Gone()
-	{
-		using var patience = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-		patience.CancelAfter(Patience);
-		while ((await client.Get<BotSummary[]>("/api/v1/bots")).Any(bot => bot.Id == id))
-			await Task.Delay(5, patience.Token);
-	}
+	public Task Gone() => Eventually.Until(async () => (await client.Get<BotSummary[]>("/api/v1/bots")).All(bot => bot.Id != id));
 
 	public Task<HttpResponseMessage> Put(string path, object body) => client.Put($"{Path}/{path}", body);
 
@@ -86,7 +78,7 @@ internal sealed class BotClient(HttpClient client, Guid id, ObservedBotEvents? e
 	public async Task<BotState> Has(Func<BotState, bool> condition, string description = "as expected")
 	{
 		using var patience = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-		patience.CancelAfter(Patience);
+		patience.CancelAfter(Eventually.Patience);
 		while (true)
 		{
 			var state = await State();

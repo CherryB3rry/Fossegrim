@@ -90,18 +90,7 @@ internal sealed partial class InMemoryServer(string dataDirectory, FakeTimeProvi
 	}
 
 	/// <summary>The status once the first check of the tools has ended.</summary>
-	public async Task<StatusResponse> CheckedStatus()
-	{
-		using var patience = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-		patience.CancelAfter(TimeSpan.FromSeconds(10));
-		while (true)
-		{
-			var status = await Status();
-			if (status.Tools.YtDlp.State != ToolState.Checking)
-				return status;
-			await Task.Delay(10, patience.Token);
-		}
-	}
+	public Task<StatusResponse> CheckedStatus() => Eventually.Until(Status, status => status.Tools.YtDlp.State != ToolState.Checking);
 
 	public async Task<StatusResponse> Status()
 	{

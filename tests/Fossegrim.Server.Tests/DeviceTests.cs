@@ -112,7 +112,7 @@ public sealed class DeviceTests : ServerTest
 		Clock.Advance(TimeSpan.FromHours(2));
 		await events.DisposeAsync();
 
-		await Eventually(async () => (await Device(owner, laptop.DeviceId)).LastSeen == Clock.GetUtcNow());
+		await Eventually.Until(async () => (await Device(owner, laptop.DeviceId)).LastSeen == Clock.GetUtcNow());
 	}
 
 	[Fact]
@@ -444,15 +444,6 @@ public sealed class DeviceTests : ServerTest
 		Assert.Contains(information, message => message.Contains("revoked", StringComparison.Ordinal) && message.Contains("Work laptop", StringComparison.Ordinal));
 		foreach (var secret in new[] { code.Code, code.Code.Replace("-", "", StringComparison.Ordinal), laptop.Token })
 			Assert.DoesNotContain(server.Logs.Entries, entry => entry.Everything.Contains(secret, StringComparison.OrdinalIgnoreCase));
-	}
-
-	/// <summary>For what the server does on its own after a client has gone.</summary>
-	private static async Task Eventually(Func<Task<bool>> condition)
-	{
-		using var patience = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-		patience.CancelAfter(TimeSpan.FromSeconds(10));
-		while (!await condition())
-			await Task.Delay(5, patience.Token);
 	}
 
 	private void Sql(string sql)
