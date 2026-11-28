@@ -62,6 +62,9 @@ internal sealed partial class EventConnections(
 			BotEvent.TrackSkipped(var bot, var version, var item, var reason) => Message(
 				new Notification(NotificationKind.TrackSkipped, $"Track skipped: {item.Track?.Title ?? item.Link}. {reason}", bot),
 				(client, message) => client.Notification(message)),
+			BotEvent.NotResolved(var bot, _, var item, var reason) => Message(
+				new Notification(NotificationKind.NotFound, $"Cannot play {item.Link}: {reason}", bot),
+				(client, message) => client.Notification(message)),
 			BotEvent.SettingsChanged(var bot, var version, var configuration) => Message(
 				new BotSettingsChanged(bot, version, configuration.ToContract(), configuration.Roles.ToContract()),
 				(client, message) => client.SettingsChanged(message)),

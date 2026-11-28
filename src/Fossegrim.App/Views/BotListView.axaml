@@ -28,6 +28,15 @@
                     IsVisible="{Binding CanManageBots}"/>
             <TextBlock Classes="problem" Text="{Binding ActionProblem}"
                        IsVisible="{Binding ActionProblem, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+            <ItemsControl ItemsSource="{Binding Notifications.Shown}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                        <Border Background="#30808080" CornerRadius="6" Padding="12,6" Margin="0,0,0,4">
+                            <TextBlock Text="{Binding}" TextWrapping="Wrap"/>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
         </StackPanel>
         <TextBlock DockPanel.Dock="Top" Text="{x:Static t:AppTexts.BotsNone}" IsVisible="{Binding IsEmpty}"/>
         <ScrollViewer>
@@ -54,6 +63,7 @@
                                             CommandParameter="{Binding}"
                                             IsVisible="{Binding #Root.((bots:BotListViewModel)DataContext).CanManageBots}"/>
                                 </StackPanel>
+                                <views:PlaybackView DataContext="{Binding Playback}"/>
                             </StackPanel>
                         </Border>
                     </DataTemplate>

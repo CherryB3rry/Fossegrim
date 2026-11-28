@@ -26,12 +26,17 @@ internal sealed class TestApp : IAsyncDisposable
 	public BotListViewModel BotList => Assert.IsType<BotListViewModel>(Read(() => Main.Page));
 
 	/// <param name="directory">Where the app keeps its files; the same directory for the app started again.</param>
-	public static async Task<TestApp> Start(string directory, MemoryKeyStore keyStore, bool privateFileFallback = true)
+	/// <param name="time">The clock of the app; that of the machine when <c>null</c>.</param>
+	public static async Task<TestApp> Start(string directory, MemoryKeyStore keyStore, bool privateFileFallback = true,
+		TimeProvider? time = null)
 	{
 		var ui = new SerialUiThread();
 		var environment = new AppEnvironment(directory, keyStore, privateFileFallback, ui, "Test PC",
 			// Again and again at once, so that no test waits for the app.
-			_ => TimeSpan.FromMilliseconds(20));
+			_ => TimeSpan.FromMilliseconds(20))
+		{
+			Time = time ?? TimeProvider.System,
+		};
 		var main = await ui.Run(() => new MainViewModel(environment));
 		await ui.Run(main.StartAsync);
 		return new TestApp(ui, main);

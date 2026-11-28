@@ -32,6 +32,7 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 		pin = new CertificatePin(server.Server.Pin);
 		api = new ServerApi(server.Server, pin, server.Token);
 		events = new EventStream(server, pin, this, environment.Ui, environment.ReconnectDelay);
+		Notifications = new NotificationList(environment.Time, environment.Ui);
 		Bots.CollectionChanged += (_, _) => OnPropertyChanged(nameof(IsEmpty));
 		events.Reconnecting += () => State = LinkState.Reconnecting;
 		events.Reconnected += () => running = Load();
@@ -43,6 +44,8 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 	}
 
 	public ObservableCollection<BotViewModel> Bots { get; } = [];
+
+	public NotificationList Notifications { get; }
 
 	/// <summary>Whether the server has no bot, once its bots are loaded.</summary>
 	public bool IsEmpty => State == LinkState.Live && Bots.Count == 0;
@@ -148,6 +151,9 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 		await stop.CancelAsync();
 		await running.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
 		await events.DisposeAsync();
+		foreach (var bot in Bots)
+			bot.Playback.Dispose();
+		Notifications.Dispose();
 		api.Dispose();
 		stop.Dispose();
 	}
@@ -177,12 +183,18 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 			{
 				var bots = await api.Bots(stop.Token);
 				foreach (var gone in Bots.Where(shown => bots.All(bot => bot.Id != shown.Id)).ToList())
+				{
 					Bots.Remove(gone);
+					gone.Playback.Dispose();
+				}
 				foreach (var summary in bots)
 				{
 					var bot = Bots.FirstOrDefault(shown => shown.Id == summary.Id);
 					if (bot is null)
-						Bots.Add(bot = new BotViewModel(summary.Id));
+						Bots.Add(bot = new BotViewModel(summary.Id)
+						{
+							Playback = new PlaybackViewModel(summary.Id, api, environment.Time, environment.Ui),
+						});
 					bot.ForgetVersions();
 					await events.JoinBot(bot.Id, stop.Token);
 					bot.Apply(await api.State(bot.Id, stop.Token));
@@ -226,15 +238,31 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 		return Task.CompletedTask;
 	}
 
-	public Task QueueChanged(QueueChanged change) => Task.CompletedTask;
+	public Task QueueChanged(QueueChanged change)
+	{
+		Bots.FirstOrDefault(bot => bot.Id == change.BotId)?.Playback.Apply(change);
+		return Task.CompletedTask;
+	}
 
-	public Task NowPlayingChanged(NowPlayingChanged change) => Task.CompletedTask;
+	public Task NowPlayingChanged(NowPlayingChanged change)
+	{
+		Bots.FirstOrDefault(bot => bot.Id == change.BotId)?.Playback.Apply(change);
+		return Task.CompletedTask;
+	}
 
-	public Task PlayerPositionChanged(PlayerPositionChanged change) => Task.CompletedTask;
+	public Task PlayerPositionChanged(PlayerPositionChanged change)
+	{
+		Bots.FirstOrDefault(bot => bot.Id == change.BotId)?.Playback.Apply(change);
+		return Task.CompletedTask;
+	}
 
 	public Task SettingsChanged(BotSettingsChanged change) => Task.CompletedTask;
 
 	public Task DevicesChanged(DevicesChanged change) => Task.CompletedTask;
 
-	public Task Notification(Notification notification) => Task.CompletedTask;
+	public Task Notification(Notification notification)
+	{
+		Notifications.Show(notification, Bots.FirstOrDefault(bot => bot.Id == notification.BotId)?.Nickname);
+		return Task.CompletedTask;
+	}
 }

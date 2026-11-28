@@ -6,9 +6,11 @@ using Fossegrim.Contracts;
 using BotSettings = Fossegrim.Contracts.BotSettings;
 using BotState = Fossegrim.Contracts.BotState;
 using Fossegrim.Core.Bots;
+using Fossegrim.Core.Media;
 using Fossegrim.Media.Processes;
 using Fossegrim.Media.Tools;
 using Fossegrim.Server;
+using Fossegrim.Server.Tests;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Connections;
 using Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets;
@@ -29,11 +31,13 @@ internal sealed partial class RunningServer : IAsyncDisposable
 	private readonly WebApplication app;
 	private readonly StringWriter output;
 
-	private RunningServer(WebApplication app, StringWriter output, FakeVoice voice, RequestLog requests, Programs programs)
+	private RunningServer(WebApplication app, StringWriter output, FakeVoice voice, FakeMedia media, RequestLog requests,
+		Programs programs)
 	{
 		this.app = app;
 		this.output = output;
 		Voice = voice;
+		Media = media;
 		this.requests = requests;
 		this.programs = programs;
 	}
@@ -43,6 +47,9 @@ internal sealed partial class RunningServer : IAsyncDisposable
 	private readonly RequestLog requests;
 
 	public FakeVoice Voice { get; }
+
+	/// <summary>The tracks of YouTube, which knows only what the test adds.</summary>
+	public FakeMedia Media { get; }
 
 	/// <summary>
 	/// The requests the server answered, as <c>GET /api/v1/bots by Test PC: 200</c>. Only while the server logs at Debug.
@@ -66,6 +73,7 @@ internal sealed partial class RunningServer : IAsyncDisposable
 	{
 		var output = new StringWriter();
 		var voice = new FakeVoice();
+		var media = new FakeMedia();
 		var requests = new RequestLog();
 		var programs = new Programs();
 		var app = ServerProgram.CreateApp(
@@ -77,6 +85,10 @@ internal sealed partial class RunningServer : IAsyncDisposable
 			services =>
 			{
 				services.Replace(ServiceDescriptor.Singleton<IVoiceConnectionFactory>(voice));
+				services.RemoveAll<IMediaSource>();
+				services.AddSingleton<IMediaSource>(media);
+				services.RemoveAll<IAudioSourceFactory>();
+				services.AddSingleton<IAudioSourceFactory>(media);
 				services.Replace(ServiceDescriptor.Singleton<IProcessRunner>(programs));
 				services.Replace(ServiceDescriptor.Singleton<ISearchPath>(programs));
 				services.Replace(ServiceDescriptor.Singleton(provider =>
@@ -89,7 +101,7 @@ internal sealed partial class RunningServer : IAsyncDisposable
 			});
 		ServerProgram.Prepare(app);
 		await app.StartAsync(TestContext.Current.CancellationToken);
-		return new RunningServer(app, output, voice, requests, programs);
+		return new RunningServer(app, output, voice, media, requests, programs);
 	}
 
 	/// <summary>A client of the API with the token of a device.</summary>

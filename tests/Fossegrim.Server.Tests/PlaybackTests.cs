@@ -121,6 +121,21 @@ public sealed class PlaybackTests : BotTest
 	}
 
 	[Fact]
+	public async Task LinkWithoutTrackIsRemovedWithANotification()
+	{
+		var (server, bot, token) = await StartWithEvents();
+		await using var events = await EventClient.Connect(server, token);
+		await events.Join(bot.Id);
+
+		using var response = await bot.Enqueue(Zoo);
+
+		var notification = await events.NextOf<Notification>();
+		Assert.Equal(new Notification(NotificationKind.NotFound, $"Cannot play {Zoo}: This video is unavailable.", bot.Id),
+			notification);
+		Assert.Empty(await bot.Queue());
+	}
+
+	[Fact]
 	public async Task OtherMessagesAreIgnored()
 	{
 		var (server, bot) = await StartWithBot();

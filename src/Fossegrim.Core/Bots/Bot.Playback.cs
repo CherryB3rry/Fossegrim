@@ -103,6 +103,7 @@ internal sealed partial class Bot
 		Change(state with { Queue = state.Queue.Remove(item) });
 		if (origins.Remove(id, out var origin))
 			Tell(origin.Private, new ChatNotice.NotFound(item.Link, failure));
+		events.Publish(new BotEvent.NotResolved(Id, state.Version, item, failure.Detail));
 		// The item may have kept the items behind it from starting.
 		StartIfIdle();
 	}
