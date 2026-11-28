@@ -2,6 +2,7 @@
   <Folder Name="/Solution Items/">
     <File Path=".editorconfig" />
     <File Path="Directory.Build.targets" />
+    <File Path="INSTALL.md" />
     <File Path="README.md" />
     <File Path="version.txt" />
   </Folder>
@@ -18,11 +19,15 @@
   <Folder Name="/tests/">
     <Project Path="tests/Fossegrim.App.Tests/Fossegrim.App.Tests.csproj" />
     <Project Path="tests/Fossegrim.Media.Tests/Fossegrim.Media.Tests.csproj" />
+    <Project Path="tests/Fossegrim.Release.Tests/Fossegrim.Release.Tests.csproj" />
     <Project Path="tests/Fossegrim.Server.Tests/Fossegrim.Server.Tests.csproj" />
     <Project Path="tests/Fossegrim.TeamSpeak.Tests/Fossegrim.TeamSpeak.Tests.csproj" />
     <Project Path="tests/TS3AudioBot.Tests/TS3AudioBot.Tests.csproj" />
     <Project Path="tests/TSLib.Testing/TSLib.Testing.csproj" />
     <Project Path="tests/TSLib.Tests/TSLib.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/Fossegrim.Release/Fossegrim.Release.csproj" />
   </Folder>
   <Project Path="TS3AudioBot/TS3AudioBot.csproj" />
 </Solution>

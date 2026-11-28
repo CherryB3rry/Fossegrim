@@ -263,5 +263,8 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 		return Task.CompletedTask;
 	}
 
+	/// <summary>The app does not delete bots yet; the bot stays in the list until it is loaded again.</summary>
+	public Task BotDeleted(BotDeleted deletion) => Task.CompletedTask;
+
 	private BotViewModel? Bot(Guid id) => Bots.FirstOrDefault(bot => bot.Id == id);
 }

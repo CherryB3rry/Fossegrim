@@ -152,6 +152,16 @@ internal sealed class SqliteBotStore(Database database) : IBotStore
 			connection.Execute("INSERT INTO dj_users (bot_id, unique_id) VALUES ($id, $user)", [Id(bot), ("$user", user)]);
 	}
 
+	public void Remove(Guid bot)
+	{
+		using var connection = database.Open();
+		using var transaction = connection.BeginTransaction();
+		foreach (var table in (string[])["queue_items", "history", "dj_groups", "dj_users"])
+			connection.Execute($"DELETE FROM {table} WHERE bot_id = $id", Id(bot));
+		connection.Execute("DELETE FROM bots WHERE id = $id", Id(bot));
+		transaction.Commit();
+	}
+
 	public void SaveRuntime(Guid bot, BotRuntime runtime)
 	{
 		using var connection = database.Open();

@@ -18,6 +18,8 @@ internal sealed class FileBotSecretStore(SecretFiles files) : IBotSecretStore
 		Write(bot, "channel-password", secrets.ChannelPassword);
 	}
 
+	public void Remove(Guid bot) => Save(bot, new BotSecrets(null, null, null));
+
 	private Secret? Read(Guid bot, string name) =>
 		files.Read(FileName(bot, name)) is { } value ? new Secret(Encoding.UTF8.GetString(value)) : null;
 
