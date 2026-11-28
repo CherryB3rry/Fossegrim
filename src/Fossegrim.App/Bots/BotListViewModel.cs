@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Fossegrim.App.Connection;
 using Fossegrim.App.Pairing;
+using Fossegrim.App.Settings;
 using Fossegrim.App.Setup;
 using Fossegrim.App.Texts;
 using Fossegrim.Contracts;

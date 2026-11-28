@@ -16,15 +16,15 @@ internal sealed class LocalSettings(string directory)
 		Converters = { new JsonStringEnumConverter<AppLanguage>(JsonNamingPolicy.CamelCase, allowIntegerValues: false) },
 	};
 
-	private string File => Path.Combine(directory, "settings.json");
+	private string SettingsFile => Path.Combine(directory, "settings.json");
 
 	/// <returns>The language of the system, when none was chosen or the file cannot be read.</returns>
 	public AppLanguage LoadLanguage()
 	{
 		try
 		{
-			return System.IO.File.Exists(File)
-				&& JsonSerializer.Deserialize<Saved>(System.IO.File.ReadAllText(File), Json) is { } saved
+			return File.Exists(SettingsFile)
+				&& JsonSerializer.Deserialize<Saved>(File.ReadAllText(SettingsFile), Json) is { } saved
 				? saved.Language
 				: AppLanguage.System;
 		}
@@ -36,7 +36,7 @@ internal sealed class LocalSettings(string directory)
 
 	/// <exception cref="IOException"/>
 	/// <exception cref="UnauthorizedAccessException"/>
-	public void SaveLanguage(AppLanguage language) => PrivateFile.Write(File, JsonSerializer.Serialize(new Saved(language), Json));
+	public void SaveLanguage(AppLanguage language) => PrivateFile.Write(SettingsFile, JsonSerializer.Serialize(new Saved(language), Json));
 
 	private sealed record Saved(AppLanguage Language);
 }

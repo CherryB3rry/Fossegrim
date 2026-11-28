@@ -4,7 +4,7 @@ using Fossegrim.App.Connection;
 using Fossegrim.App.Texts;
 using Fossegrim.Contracts;
 
-namespace Fossegrim.App.Bots;
+namespace Fossegrim.App.Settings;
 
 /// <summary>
 /// What applies to every bot of the server, for an Owner to change: the language the bots write in chat. A change is

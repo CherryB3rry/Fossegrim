@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:bots="using:Fossegrim.App.Bots"
+             xmlns:settings="using:Fossegrim.App.Settings"
              xmlns:setup="using:Fossegrim.App.Setup"
              xmlns:views="using:Fossegrim.App.Views"
              xmlns:t="using:Fossegrim.App.Texts"
@@ -20,7 +21,7 @@
         <DataTemplate DataType="bots:DevicesViewModel">
             <views:DevicesView/>
         </DataTemplate>
-        <DataTemplate DataType="bots:ServerSettingsViewModel">
+        <DataTemplate DataType="settings:ServerSettingsViewModel">
             <views:ServerSettingsView/>
         </DataTemplate>
     </UserControl.DataTemplates>
