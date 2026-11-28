@@ -112,6 +112,10 @@ internal sealed class ServerApi : IDisposable
 	public Task<PairingCodeResponse> CreatePairingCode(DeviceRole role, CancellationToken cancellationToken) =>
 		Send<PairingCodeResponse>(HttpMethod.Post, "api/v1/pairing-codes", new CreatePairingCodeRequest(role), cancellationToken);
 
+	/// <summary>Ends the server process. Only Owners may.</summary>
+	public Task Shutdown(CancellationToken cancellationToken) =>
+		Send(HttpMethod.Post, "api/v1/server/shutdown", null, cancellationToken);
+
 	public void Dispose() => client.Dispose();
 
 	private Task Player(Guid bot, string action, object? body, CancellationToken cancellationToken) =>

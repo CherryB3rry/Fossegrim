@@ -138,4 +138,18 @@
   <data name="SettingsAddressDropsPasswords" xml:space="preserve"><value>With a new address the server forgets the passwords. Enter them again to keep them.</value></data>
   <data name="SaveButton" xml:space="preserve"><value>Save</value></data>
   <data name="CloseButton" xml:space="preserve"><value>Close</value></data>
+  <data name="DesktopServerEnded" xml:space="preserve"><value>The bot on this PC stopped right after its start (exit code {0}). Its log files are in {1}.</value></data>
+  <data name="DesktopServerNotReachable" xml:space="preserve"><value>The bot on this PC was started, but the app cannot reach it.</value></data>
+  <data name="DesktopNoOwnerLink" xml:space="preserve"><value>The bot on this PC runs, but left no pairing link for the app. Pair with a link from "fossegrim-server pair --owner".</value></data>
+  <data name="DesktopNotPaired" xml:space="preserve"><value>The app could not pair with the bot on this PC by itself. Pair with a link from "fossegrim-server pair --owner".</value></data>
+  <data name="DesktopRunning" xml:space="preserve"><value>The bot runs on this PC.</value></data>
+  <data name="DesktopStopped" xml:space="preserve"><value>The bot on this PC is stopped.</value></data>
+  <data name="DesktopStopButton" xml:space="preserve"><value>Stop server</value></data>
+  <data name="DesktopStartButton" xml:space="preserve"><value>Start server</value></data>
+  <data name="DesktopServerStillRunning" xml:space="preserve"><value>The bot on this PC was told to stop, but still runs.</value></data>
+  <data name="DesktopStopRefused" xml:space="preserve"><value>The bot on this PC did not stop: {0}</value></data>
+  <data name="DesktopStartAtLogin" xml:space="preserve"><value>Start bot when I log in</value></data>
+  <data name="DesktopAutostartFailed" xml:space="preserve"><value>The start at login could not be changed: {0}</value></data>
+  <data name="DesktopServerNotStarted" xml:space="preserve"><value>The bot on this PC could not be started: {0}</value></data>
+  <data name="DesktopPairWithAnother" xml:space="preserve"><value>Pair with a bot on another machine</value></data>
 </root>

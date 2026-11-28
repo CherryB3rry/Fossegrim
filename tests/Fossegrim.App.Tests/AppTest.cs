@@ -24,6 +24,22 @@ public abstract class AppTest : IAsyncDisposable
 	private protected async Task<TestApp> StartApp(bool privateFileFallback = true) =>
 		Started(await TestApp.Start(AppDirectory, KeyStore, privateFileFallback, Clock));
 
+	/// <summary>Where the app starts servers on this machine, in this process.</summary>
+	private protected InProcessServers LocalServers => localServers ??= Started(new InProcessServers(LocalPort));
+
+	private InProcessServers? localServers;
+
+	private protected FakeAutostart Autostart { get; } = new();
+
+	/// <summary>The data directory of the server that the app runs on this machine.</summary>
+	protected string LocalDataDirectory => directory.NewPath("local-server");
+
+	private protected int LocalPort { get; } = InProcessServers.FreePort();
+
+	/// <summary>The app that brings its own server, as it is downloaded.</summary>
+	private protected async Task<TestApp> StartDesktopApp() => Started(await TestApp.Start(AppDirectory, KeyStore,
+		desktop: new Desktop.DesktopEnvironment(LocalDataDirectory, LocalPort, LocalServers, Autostart)));
+
 	private protected T Started<T>(T thing) where T : IAsyncDisposable
 	{
 		started.Add(thing);

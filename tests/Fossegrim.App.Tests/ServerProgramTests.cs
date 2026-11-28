@@ -1,0 +1,84 @@
+using System.Diagnostics;
+using Fossegrim.App.Connection;
+using Fossegrim.App.Desktop;
+using Fossegrim.App.Pairing;
+using Fossegrim.Contracts;
+
+namespace Fossegrim.App.Tests;
+
+/// <summary>The real server program, started by the app in a process of its own.</summary>
+public sealed class ServerProgramTests : IDisposable
+{
+	/// <summary>The discard port of the machine itself, where nothing listens.</summary>
+	private const string Unreachable = "http://127.0.0.1:9";
+
+	private readonly TemporaryDirectory directory = new();
+	private readonly int port = InProcessServers.FreePort();
+
+	[Fact]
+	public async Task ServerRunsOnByItselfUntilAnOwnerStopsIt()
+	{
+		var cancellation = TestContext.Current.CancellationToken;
+		var dataDirectory = directory.NewPath("data");
+		var launcher = new Recording(new ServerProcessLauncher(ProgramFile, ["--listen", $"127.0.0.1:{port}"], Offline));
+		var local = new LocalServer(new DesktopEnvironment(dataDirectory, port, launcher, new FakeAutostart()));
+
+		await local.EnsureRunning(cancellation);
+		var link = Assert.IsType<PairingLink>(await local.OwnerLink(cancellation));
+		var paired = await new Pairer("Test PC").Pair(link.Server, link.Code, cancellation);
+		var process = Assert.IsType<ServerProcessLauncher.StartedProcess>(launcher.Started).Process;
+		try
+		{
+			Assert.Equal(DeviceRole.Owner, paired.Role);
+
+			using var api = new ServerApi(paired.Server, new CertificatePin(null), paired.Token);
+			await api.Shutdown(cancellation);
+
+			using var patience = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+			patience.CancelAfter(TimeSpan.FromSeconds(20));
+			await process.WaitForExitAsync(patience.Token);
+			Assert.Equal(0, process.ExitCode);
+			Assert.False(await local.IsRunning(cancellation));
+		}
+		finally
+		{
+			if (!process.HasExited)
+				process.Kill();
+			process.Dispose();
+		}
+	}
+
+	[Fact]
+	public void TheServerIsFoundInTheFolderOfTheApp()
+	{
+		var app = directory.NewPath("app");
+		Directory.CreateDirectory(Path.Combine(app, "server"));
+		var program = Path.Combine(app, "server", OperatingSystem.IsWindows() ? "fossegrim-server.exe" : "fossegrim-server");
+
+		Assert.Null(ServerProcessLauncher.BundledProgram(app));
+		File.WriteAllText(program, "");
+		Assert.Equal(program, ServerProcessLauncher.BundledProgram(app));
+	}
+
+	public void Dispose() => directory.Dispose();
+
+	/// <summary>The program that the build put next to the tests.</summary>
+	private static string ProgramFile =>
+		Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "fossegrim-server.exe" : "fossegrim-server");
+
+	/// <summary>The server asks GitHub for yt-dlp on its start. Through a proxy that cannot be reached, nothing leaves the machine.</summary>
+	private static void Offline(ProcessStartInfo start)
+	{
+		foreach (var proxy in new[] { "HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY", "https_proxy", "http_proxy", "all_proxy" })
+			start.Environment[proxy] = Unreachable;
+		start.Environment.Remove("NO_PROXY");
+		start.Environment.Remove("no_proxy");
+	}
+
+	private sealed class Recording(IServerLauncher launcher) : IServerLauncher
+	{
+		public IStartedServer? Started { get; private set; }
+
+		public IStartedServer Start(string dataDirectory) => Started = launcher.Start(dataDirectory);
+	}
+}

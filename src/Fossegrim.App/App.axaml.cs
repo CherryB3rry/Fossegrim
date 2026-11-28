@@ -22,7 +22,10 @@ public sealed class App : Application
 				OperatingSystemKeyStore.AllowsPrivateFile,
 				new AvaloniaUiThread(),
 				Environment.MachineName,
-				ReconnectDelay));
+				ReconnectDelay)
+			{
+				Desktop = Desktop.ThisMachine.Desktop(),
+			});
 			desktop.MainWindow = new MainWindow { DataContext = main };
 			desktop.ShutdownRequested += (_, _) => main.DisposeAsync().AsTask().GetAwaiter().GetResult();
 			_ = main.StartAsync();

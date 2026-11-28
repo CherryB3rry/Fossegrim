@@ -20,4 +20,7 @@ public sealed record AppEnvironment(
 {
 	/// <summary>The clock by which what moves on its own moves, such as the progress of the current track.</summary>
 	public TimeProvider Time { get; init; } = TimeProvider.System;
+
+	/// <summary>How the app runs its own server on this machine; <c>null</c> when it has none with it.</summary>
+	public Desktop.DesktopEnvironment? Desktop { get; init; }
 }

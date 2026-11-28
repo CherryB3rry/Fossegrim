@@ -1,4 +1,5 @@
 using System.Net.Sockets;
+using Fossegrim.Core;
 using Fossegrim.Core.Bots;
 using Fossegrim.Core.Devices;
 using Fossegrim.Core.Media;
@@ -158,6 +159,7 @@ internal static partial class ServerProgram
 		api.MapServerSettings();
 		api.MapDevices();
 		api.MapBots();
+		api.MapShutdown();
 		app.MapHub<EventHub>(EventHub.Path);
 		return app;
 	}
@@ -226,6 +228,7 @@ internal static partial class ServerProgram
 		services.AddSingleton<MediaSources>();
 		services.AddSingleton<BotManager>();
 		services.AddSingleton<BotService>();
+		services.AddSingleton<ServerShutdown>();
 	}
 
 	private static void AddStorage(IServiceCollection services)

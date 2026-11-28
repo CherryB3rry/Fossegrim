@@ -45,6 +45,9 @@ internal sealed partial class InMemoryServer(string dataDirectory, FakeTimeProvi
 
 	public string? PublicAddress { get; init; }
 
+	/// <summary>Whether the server runs as the app starts it on the machine of its user.</summary>
+	public bool Desktop { get; init; }
+
 	/// <summary>Whether the bots connect through the real TeamSpeak adapter instead of <see cref="Voice"/>.</summary>
 	public bool RealVoice { get; init; }
 
@@ -134,6 +137,8 @@ internal sealed partial class InMemoryServer(string dataDirectory, FakeTimeProvi
 		builder.UseSetting("Fossegrim:DataDir", dataDirectory);
 		builder.UseSetting("Fossegrim:Listen", Listen);
 		builder.UseSetting("Fossegrim:PublicAddress", PublicAddress);
+		if (Desktop)
+			builder.UseSetting("Fossegrim:Desktop", "true");
 		builder.ConfigureTestServices(services =>
 		{
 			services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock));

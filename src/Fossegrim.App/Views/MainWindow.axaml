@@ -2,6 +2,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:app="using:Fossegrim.App"
         xmlns:t="using:Fossegrim.App.Texts"
+        xmlns:views="using:Fossegrim.App.Views"
+        xmlns:desktop="using:Fossegrim.App.Desktop"
         x:Class="Fossegrim.App.Views.MainWindow"
         x:DataType="app:MainViewModel"
         Title="{x:Static t:AppTexts.WindowTitle}"
@@ -15,6 +17,14 @@
                 <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" Foreground="#5D4037" VerticalAlignment="Center"/>
             </DockPanel>
         </Border>
+        <!-- The server on this machine, while the app is not paired with another one. -->
+        <ContentControl DockPanel.Dock="Bottom" Content="{Binding Desktop}">
+            <ContentControl.ContentTemplate>
+                <DataTemplate x:DataType="desktop:DesktopViewModel">
+                    <views:DesktopView/>
+                </DataTemplate>
+            </ContentControl.ContentTemplate>
+        </ContentControl>
         <ContentControl Content="{Binding Page}" Margin="24"/>
     </DockPanel>
 </Window>

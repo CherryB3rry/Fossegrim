@@ -5,8 +5,12 @@ namespace Fossegrim.App;
 internal static class Program
 {
 	[STAThread]
-	public static void Main(string[] args) =>
-		BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+	public static int Main(string[] args)
+	{
+		if (args is [Desktop.RunKeyAutostart.StartServerArgument])
+			return Desktop.ThisMachine.StartServer();
+		return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+	}
 
 	public static AppBuilder BuildAvaloniaApp() =>
 		AppBuilder.Configure<App>().UsePlatformDetect().WithInterFont().LogToTrace();

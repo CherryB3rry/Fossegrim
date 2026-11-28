@@ -20,6 +20,12 @@ internal sealed class DataDirectory(ServerOptions options)
 
 	public string LogsDirectory { get; } = System.IO.Path.Combine(options.DataDirectory, "logs");
 
+	/// <summary>
+	/// The pairing link for a new Owner that a server in desktop mode writes on every start, for the app on the same
+	/// machine. The app deletes it once it has paired.
+	/// </summary>
+	public string OwnerLinkFile { get; } = System.IO.Path.Combine(options.DataDirectory, "owner-pairing-link");
+
 	/// <summary>The server's own copy of yt-dlp.</summary>
 	public string ToolsDirectory { get; } = System.IO.Path.Combine(options.DataDirectory, "tools");
 
@@ -52,6 +58,27 @@ internal sealed class DataDirectory(ServerOptions options)
 			else
 				CreatePrivateFile(entry.Path, entry.Administrators);
 		}
+	}
+
+	/// <summary>
+	/// Writes a file that only the user of the server can open, whatever the permissions of the directory. All or
+	/// nothing, so that a reader never sees half of it.
+	/// </summary>
+	public static void WritePrivateFile(string path, string content)
+	{
+		var temporary = path + ".new";
+		File.Delete(temporary);
+		var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
+		if (!OperatingSystem.IsWindows())
+			options.UnixCreateMode = OwnerOnlyFile;
+		using (var stream = new FileStream(temporary, options))
+		{
+			if (OperatingSystem.IsWindows())
+				RestrictToCurrentUser(new FileInfo(temporary), administrators: false);
+			using var writer = new StreamWriter(stream);
+			writer.Write(content);
+		}
+		File.Move(temporary, path, overwrite: true);
 	}
 
 	private static void CreatePrivateDirectory(string path, bool administrators)
