@@ -23,7 +23,9 @@ public sealed class BotManager(
 	private readonly BotDependencies dependencies = new(events, errors, media, audioSources, texts, settings, time);
 
 	private ImmutableList<Bot> bots = [];
-	private ImmutableList<Task> loops = [];
+
+	// The supervising loop of every bot that runs or is being deleted.
+	private ImmutableDictionary<Bot, Task> loops = ImmutableDictionary<Bot, Task>.Empty;
 
 	/// <summary>Every chat message to any of the bots, with the ID of the bot. Raised on any thread.</summary>
 	public event Action<Guid, ChatMessage>? ChatMessageReceived;
@@ -42,10 +44,33 @@ public sealed class BotManager(
 	public async Task StopAsync(CancellationToken cancellationToken)
 	{
 		await Task.WhenAll(bots.Select(bot => bot.Stop()));
-		await Task.WhenAll(loops).WaitAsync(cancellationToken);
+		await Task.WhenAll(loops.Values).WaitAsync(cancellationToken);
 	}
 
 	internal Bot? Find(Guid id) => bots.Find(bot => bot.Id == id);
+
+	/// <summary>
+	/// Makes the bot leave its server and stop, and waits for that. Afterwards nothing is kept of it.
+	/// </summary>
+	/// <returns>Whether the bot was there to delete; not when someone else deleted it meanwhile.</returns>
+	internal async Task<bool> Delete(Bot bot)
+	{
+		var found = false;
+		ImmutableInterlocked.Update(ref bots, all =>
+		{
+			found = all.Contains(bot);
+			return all.Remove(bot);
+		});
+		if (!found)
+			return false;
+		await bot.Stop();
+		await loops[bot];
+		ImmutableInterlocked.Update(ref loops, all => all.Remove(bot));
+		// Once the bot is gone from the store, a restart of the server cannot bring it back, whatever is left of it.
+		store.Remove(bot.Id);
+		secretStore.Remove(bot.Id);
+		return true;
+	}
 
 	internal Bot Create(BotConfiguration configuration)
 	{
@@ -68,9 +93,10 @@ public sealed class BotManager(
 			voiceConnections.Create(),
 			dependencies,
 			(botId, message) => ChatMessageReceived?.Invoke(botId, message));
-		ImmutableInterlocked.Update(ref bots, all => all.Add(bot));
+		// Its loop is known before anyone can find the bot to delete it.
 		var loop = Task.Run(() => Supervise(bot));
-		ImmutableInterlocked.Update(ref loops, all => all.Add(loop));
+		ImmutableInterlocked.Update(ref loops, all => all.Add(bot, loop));
+		ImmutableInterlocked.Update(ref bots, all => all.Add(bot));
 		return bot;
 	}
 

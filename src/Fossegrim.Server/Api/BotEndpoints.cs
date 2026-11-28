@@ -19,6 +19,9 @@ internal static class BotEndpoints
 			service.Create(request.Settings(), request.Passwords(), user.ToRequester())
 			.ToHttp(state => TypedResults.Created($"/api/v1/bots/{state.Id}/state", state.ToContract())));
 
+		bots.MapDelete("/{id:guid}", async (Guid id, BotService service, ClaimsPrincipal user) =>
+			(await service.Delete(id, user.ToRequester())).ToHttp(_ => TypedResults.NoContent()));
+
 		bots.MapGet("/{id:guid}/state", (Guid id, BotService service, ClaimsPrincipal user) =>
 			service.State(id, user.ToRequester()).ToHttp(state => TypedResults.Ok(state.ToContract())));
 

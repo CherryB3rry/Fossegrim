@@ -32,6 +32,8 @@ internal sealed class BotClient(HttpClient client, Guid id, ObservedBotEvents? e
 
 	public Task<HttpResponseMessage> Disconnect() => client.Post($"{Path}/disconnect");
 
+	public Task<HttpResponseMessage> Delete() => client.Delete(Path);
+
 	public Task<HttpResponseMessage> Put(string path, object body) => client.Put($"{Path}/{path}", body);
 
 	/// <summary>Sends the body as it is, also when it is no valid request.</summary>
