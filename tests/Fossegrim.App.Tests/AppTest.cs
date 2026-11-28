@@ -58,10 +58,18 @@ public abstract class AppTest : IAsyncDisposable
 	/// <summary>The token of the only device the app paired.</summary>
 	private protected string Token => Assert.Single(KeyStore.Secrets).Value;
 
+	/// <summary>
+	/// The apps are closed first: a server that stops while an app still runs would wait for the app, which connects to
+	/// it again at once.
+	/// </summary>
 	public async ValueTask DisposeAsync()
 	{
+		var apps = started.OfType<TestApp>().Reverse().ToList();
+		foreach (var app in apps)
+			await app.DisposeAsync();
 		for (var i = started.Count - 1; i >= 0; i--)
-			await started[i].DisposeAsync();
+			if (started[i] is not TestApp)
+				await started[i].DisposeAsync();
 		directory.Dispose();
 		GC.SuppressFinalize(this);
 	}
