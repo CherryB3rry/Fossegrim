@@ -106,8 +106,8 @@ cd fossegrim-server-<version>-linux-x64
 ```
 
 On start, the server unpacks a few native libraries from its file: on Linux and macOS into the folder `.net` in the
-home directory of its user, which must be writable. For the service user that install-service creates, the home
-directory is the data directory.
+home directory of its user, which must be writable, or into the folder that `DOTNET_BUNDLE_EXTRACT_BASE_DIR` names. The
+systemd service sets it to `/var/cache/fossegrim`, which systemd creates for the service user.
 
 ### With install-service
 

@@ -43,6 +43,10 @@ internal static partial class SystemdUnit
 		{
 			text.AppendLine($"ReadWritePaths={Quote(dataDirectory)}");
 		}
+		// The program unpacks its native libraries below $HOME otherwise, and the home of the user may be elsewhere,
+		// not writable, or hidden by ProtectHome. systemd creates this directory for the user.
+		text.AppendLine("CacheDirectory=fossegrim");
+		text.AppendLine("Environment=DOTNET_BUNDLE_EXTRACT_BASE_DIR=/var/cache/fossegrim");
 		text.AppendLine("Restart=on-failure");
 		text.AppendLine("RestartSec=5");
 		text.AppendLine("NoNewPrivileges=true");

@@ -28,6 +28,8 @@ User=fossegrim
 Group=fossegrim
 StateDirectory=fossegrim
 StateDirectoryMode=0700
+CacheDirectory=fossegrim
+Environment=DOTNET_BUNDLE_EXTRACT_BASE_DIR=/var/cache/fossegrim
 Restart=on-failure
 RestartSec=5
 NoNewPrivileges=true

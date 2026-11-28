@@ -37,6 +37,19 @@ public sealed class SystemdUnitTests
 		Assert.DoesNotContain(Settings(unit), line => line.StartsWith("ReadWritePaths=", StringComparison.Ordinal));
 	}
 
+	// A single-file program unpacks its native libraries below $HOME unless told otherwise, and the home of the service
+	// user may be missing, elsewhere, or hidden by ProtectHome.
+	[Theory]
+	[InlineData("/var/lib/fossegrim")]
+	[InlineData("/srv/fossegrim")]
+	public void NativeLibrariesAreUnpackedIntoACacheDirectoryOfTheService(string dataDirectory)
+	{
+		var unit = Settings(SystemdUnit.Text(Example with { DataDirectory = dataDirectory }));
+
+		Assert.Contains("CacheDirectory=fossegrim", unit);
+		Assert.Contains("Environment=DOTNET_BUNDLE_EXTRACT_BASE_DIR=/var/cache/fossegrim", unit);
+	}
+
 	[Fact]
 	public void PortsBelow1024AreAllowedWithoutAdminRights()
 	{
