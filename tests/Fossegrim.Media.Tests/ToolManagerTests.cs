@@ -331,12 +331,15 @@ public sealed class ToolManagerTests : IAsyncDisposable
 		var reports = new List<bool>();
 		manager.YtDlpTooOld += reports.Add;
 		gitHub.Release(Version, Program);
+		var answering = gitHub.Hold();
 
 		tools.ReportYtDlpTooOld();
 		tools.ReportYtDlpTooOld();
 
 		Assert.Equal([true], reports);
 		Assert.Equal(new ToolStatus(ToolState.TooOld, "2026.10.26"), manager.Status.YtDlp);
+		await Until(() => gitHub.RequestedAddresses.Count(address => address == FakeGitHub.LatestRelease) == 2);
+		answering.SetResult();
 		await Until(() => manager.Status.YtDlp == new ToolStatus(ToolState.Found, Version));
 	}
 

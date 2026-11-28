@@ -15,6 +15,7 @@ internal sealed class FakeGitHub : HttpMessageHandler
 
 	private ImmutableDictionary<string, Func<HttpResponseMessage>> answers = ImmutableDictionary<string, Func<HttpResponseMessage>>.Empty;
 	private ImmutableList<HttpRequestMessage> requests = [];
+	private Task open = Task.CompletedTask;
 
 	/// <summary>The recorded checksum file of the release 2026.11.23.</summary>
 	public static string RecordedChecksums => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Recorded", "yt-dlp-release", "SHA2-256SUMS"));
@@ -51,15 +52,24 @@ internal sealed class FakeGitHub : HttpMessageHandler
 	public void GoOffline() =>
 		ImmutableInterlocked.Update(ref answers, _ => ImmutableDictionary<string, Func<HttpResponseMessage>>.Empty);
 
+	/// <summary>From now on requests are answered only once the returned gate is opened.</summary>
+	public TaskCompletionSource Hold()
+	{
+		var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+		open = gate.Task;
+		return gate;
+	}
+
 	public static HttpResponseMessage Text(string text) => new(HttpStatusCode.OK) { Content = new StringContent(text) };
 
-	protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+	protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
 	{
 		ImmutableInterlocked.Update(ref requests, all => all.Add(request));
+		await open.WaitAsync(cancellationToken);
 		if (answers.Count == 0)
 			throw new HttpRequestException("Name or service not known (api.github.com:443)");
-		return Task.FromResult(answers.TryGetValue(request.RequestUri!.AbsoluteUri, out var answer)
+		return answers.TryGetValue(request.RequestUri!.AbsoluteUri, out var answer)
 			? answer()
-			: new HttpResponseMessage(HttpStatusCode.NotFound));
+			: new HttpResponseMessage(HttpStatusCode.NotFound);
 	}
 }
