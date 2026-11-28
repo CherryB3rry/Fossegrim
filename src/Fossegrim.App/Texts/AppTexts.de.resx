@@ -52,4 +52,5 @@
   <data name="DesktopStopRefused" xml:space="preserve"><value>Der Bot auf diesem PC hat sich nicht beendet: {0}</value></data>
   <data name="DesktopStartAtLogin" xml:space="preserve"><value>Bot beim Anmelden starten</value></data>
   <data name="DesktopAutostartFailed" xml:space="preserve"><value>Der Start beim Anmelden konnte nicht geändert werden: {0}</value></data>
+  <data name="DesktopServerNotStarted" xml:space="preserve"><value>Der Bot auf diesem PC konnte nicht gestartet werden: {0}</value></data>
 </root>

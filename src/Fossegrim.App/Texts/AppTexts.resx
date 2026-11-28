@@ -52,4 +52,5 @@
   <data name="DesktopStopRefused" xml:space="preserve"><value>The bot on this PC did not stop: {0}</value></data>
   <data name="DesktopStartAtLogin" xml:space="preserve"><value>Start bot when I log in</value></data>
   <data name="DesktopAutostartFailed" xml:space="preserve"><value>The start at login could not be changed: {0}</value></data>
+  <data name="DesktopServerNotStarted" xml:space="preserve"><value>The bot on this PC could not be started: {0}</value></data>
 </root>
