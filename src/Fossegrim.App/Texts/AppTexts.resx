@@ -47,6 +47,16 @@
   <data name="NotificationYtDlpTooOld" xml:space="preserve"><value>yt-dlp on the server is too old for YouTube. Update it there.</value></data>
   <data name="NotificationTrackSkipped" xml:space="preserve"><value>{0}: a track could not be played and was skipped.</value></data>
   <data name="NotificationNotFound" xml:space="preserve"><value>{0}: nothing could be played for a link or search term, so it was removed.</value></data>
+  <data name="NotificationTrackSkippedBecause" xml:space="preserve"><value>{0}: {1} was skipped. {2}</value></data>
+  <data name="NotificationNotFoundBecause" xml:space="preserve"><value>{0}: nothing could be played for {1}, so it was removed. {2}</value></data>
+  <data name="PlaybackProblemNothingFound" xml:space="preserve"><value>Nothing was found.</value></data>
+  <data name="PlaybackProblemUnavailable" xml:space="preserve"><value>It is not available.</value></data>
+  <data name="PlaybackProblemNotPlayable" xml:space="preserve"><value>It cannot be played any more.</value></data>
+  <data name="PlaybackProblemToolTooOld" xml:space="preserve"><value>yt-dlp on the server is too old for YouTube.</value></data>
+  <data name="PlaybackProblemToolFailed" xml:space="preserve"><value>yt-dlp or ffmpeg on the server did not work.</value></data>
+  <data name="PlaybackProblemNoAudio" xml:space="preserve"><value>The audio could not be read.</value></data>
+  <data name="PlaybackProblemStreamBroke" xml:space="preserve"><value>The stream broke off.</value></data>
+  <data name="PlaybackProblemUnexpected" xml:space="preserve"><value>Something unexpected went wrong.</value></data>
   <data name="PlaybackNothingPlaying" xml:space="preserve"><value>Nothing is playing.</value></data>
   <data name="PlaybackPlay" xml:space="preserve"><value>Play</value></data>
   <data name="PlaybackPause" xml:space="preserve"><value>Pause</value></data>

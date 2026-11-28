@@ -47,6 +47,16 @@
   <data name="NotificationYtDlpTooOld" xml:space="preserve"><value>yt-dlp auf dem Server ist zu alt für YouTube. Aktualisiere es dort.</value></data>
   <data name="NotificationTrackSkipped" xml:space="preserve"><value>{0}: Ein Titel konnte nicht abgespielt werden und wurde übersprungen.</value></data>
   <data name="NotificationNotFound" xml:space="preserve"><value>{0}: Für einen Link oder Suchbegriff wurde nichts Abspielbares gefunden; er wurde entfernt.</value></data>
+  <data name="NotificationTrackSkippedBecause" xml:space="preserve"><value>{0}: {1} wurde übersprungen. {2}</value></data>
+  <data name="NotificationNotFoundBecause" xml:space="preserve"><value>{0}: Für {1} ließ sich nichts abspielen, deshalb wurde es entfernt. {2}</value></data>
+  <data name="PlaybackProblemNothingFound" xml:space="preserve"><value>Es wurde nichts gefunden.</value></data>
+  <data name="PlaybackProblemUnavailable" xml:space="preserve"><value>Es ist nicht verfügbar.</value></data>
+  <data name="PlaybackProblemNotPlayable" xml:space="preserve"><value>Es lässt sich nicht mehr abspielen.</value></data>
+  <data name="PlaybackProblemToolTooOld" xml:space="preserve"><value>yt-dlp auf dem Server ist zu alt für YouTube.</value></data>
+  <data name="PlaybackProblemToolFailed" xml:space="preserve"><value>yt-dlp oder ffmpeg auf dem Server hat nicht funktioniert.</value></data>
+  <data name="PlaybackProblemNoAudio" xml:space="preserve"><value>Der Ton ließ sich nicht lesen.</value></data>
+  <data name="PlaybackProblemStreamBroke" xml:space="preserve"><value>Der Stream ist abgebrochen.</value></data>
+  <data name="PlaybackProblemUnexpected" xml:space="preserve"><value>Etwas Unerwartetes ist schiefgegangen.</value></data>
   <data name="PlaybackNothingPlaying" xml:space="preserve"><value>Es wird nichts abgespielt.</value></data>
   <data name="PlaybackPlay" xml:space="preserve"><value>Abspielen</value></data>
   <data name="PlaybackPause" xml:space="preserve"><value>Pause</value></data>

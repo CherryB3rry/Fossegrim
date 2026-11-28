@@ -38,12 +38,32 @@ internal sealed class NotificationList(TimeProvider time, IUiThread ui) : IDispo
 		hiding.Clear();
 	}
 
-	/// <summary>In the language of the app. The text of the server is in English and only used for kinds the app does not know.</summary>
-	private static string TextOf(Notification notification, string? bot) => notification.Kind switch
+	/// <summary>
+	/// In the language of the app. The text of the server is in English and only used for kinds the app does not know.
+	/// A server that does not name the track and the reason yet gets a text without them.
+	/// </summary>
+	private static string TextOf(Notification notification, string? bot) => notification switch
 	{
-		NotificationKind.YtDlpTooOld => AppTexts.NotificationYtDlpTooOld,
-		NotificationKind.TrackSkipped => string.Format(AppTexts.Culture, AppTexts.NotificationTrackSkipped, bot),
-		NotificationKind.NotFound => string.Format(AppTexts.Culture, AppTexts.NotificationNotFound, bot),
+		{ Kind: NotificationKind.YtDlpTooOld } => AppTexts.NotificationYtDlpTooOld,
+		{ Kind: NotificationKind.TrackSkipped, Track: { } track, Reason: { } reason } =>
+			string.Format(AppTexts.Culture, AppTexts.NotificationTrackSkippedBecause, bot, track, ReasonText(reason, notification.SourceSays)),
+		{ Kind: NotificationKind.TrackSkipped } => string.Format(AppTexts.Culture, AppTexts.NotificationTrackSkipped, bot),
+		{ Kind: NotificationKind.NotFound, Track: { } link, Reason: { } reason } =>
+			string.Format(AppTexts.Culture, AppTexts.NotificationNotFoundBecause, bot, link, ReasonText(reason, notification.SourceSays)),
+		{ Kind: NotificationKind.NotFound } => string.Format(AppTexts.Culture, AppTexts.NotificationNotFound, bot),
 		_ => notification.Text,
+	};
+
+	/// <param name="sourceSays">What the source said; shown as it said it, since the app has no words for it.</param>
+	private static string ReasonText(PlaybackProblem reason, string? sourceSays) => reason switch
+	{
+		PlaybackProblem.NothingFound => AppTexts.PlaybackProblemNothingFound,
+		PlaybackProblem.Unavailable => sourceSays ?? AppTexts.PlaybackProblemUnavailable,
+		PlaybackProblem.NotPlayable => AppTexts.PlaybackProblemNotPlayable,
+		PlaybackProblem.ToolTooOld => AppTexts.PlaybackProblemToolTooOld,
+		PlaybackProblem.ToolFailed => AppTexts.PlaybackProblemToolFailed,
+		PlaybackProblem.NoAudio => AppTexts.PlaybackProblemNoAudio,
+		PlaybackProblem.StreamBroke => AppTexts.PlaybackProblemStreamBroke,
+		_ => AppTexts.PlaybackProblemUnexpected,
 	};
 }

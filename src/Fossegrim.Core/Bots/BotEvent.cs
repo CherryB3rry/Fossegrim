@@ -54,8 +54,8 @@ public abstract record BotEvent
 	}
 
 	/// <summary>An item was skipped because it could not be played.</summary>
-	/// <param name="Reason">Says why, without secrets.</param>
-	public sealed record TrackSkipped(Guid BotId, long Version, QueueItem Item, string Reason) : BotEvent
+	/// <param name="Failure">Says why, without secrets.</param>
+	public sealed record TrackSkipped(Guid BotId, long Version, QueueItem Item, Media.MediaFailure Failure) : BotEvent
 	{
 		public override Guid BotId { get; } = BotId;
 
@@ -65,8 +65,8 @@ public abstract record BotEvent
 	}
 
 	/// <summary>Nothing could be played for an item, so it was removed from the queue.</summary>
-	/// <param name="Reason">Says why, without secrets.</param>
-	public sealed record NotResolved(Guid BotId, long Version, QueueItem Item, string Reason) : BotEvent
+	/// <param name="Failure">Says why, without secrets.</param>
+	public sealed record NotResolved(Guid BotId, long Version, QueueItem Item, Media.MediaFailure Failure) : BotEvent
 	{
 		public override Guid BotId { get; } = BotId;
 

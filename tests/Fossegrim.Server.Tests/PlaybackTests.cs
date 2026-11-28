@@ -130,8 +130,12 @@ public sealed class PlaybackTests : BotTest
 		using var response = await bot.Enqueue(Zoo);
 
 		var notification = await events.NextOf<Notification>();
-		Assert.Equal(new Notification(NotificationKind.NotFound, $"Cannot play {Zoo}: This video is unavailable.", bot.Id),
-			notification);
+		Assert.Equal(new Notification(NotificationKind.NotFound, $"Cannot play {Zoo}: This video is unavailable.", bot.Id)
+		{
+			Track = Zoo,
+			Reason = PlaybackProblem.Unavailable,
+			SourceSays = "This video is unavailable.",
+		}, notification);
 		Assert.Empty(await bot.Queue());
 	}
 

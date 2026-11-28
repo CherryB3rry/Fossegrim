@@ -56,6 +56,27 @@ internal static class ContractMapping
 		_ => throw new ArgumentOutOfRangeException(nameof(status), status.State, null),
 	}, status.Version);
 
+	/// <summary>A notification about a track, which names it and says why in English and as a reason.</summary>
+	public static Contracts.Notification ToNotification(this Core.Media.MediaFailure failure, Contracts.NotificationKind kind,
+		Guid bot, string track, string text) => new(kind, text, bot)
+	{
+		Track = track,
+		Reason = failure.Problem.ToContract(),
+		SourceSays = failure.Problem == Core.Media.MediaProblem.Unavailable ? failure.Detail : null,
+	};
+
+	public static Contracts.PlaybackProblem ToContract(this Core.Media.MediaProblem problem) => problem switch
+	{
+		Core.Media.MediaProblem.NothingFound => Contracts.PlaybackProblem.NothingFound,
+		Core.Media.MediaProblem.Unavailable => Contracts.PlaybackProblem.Unavailable,
+		Core.Media.MediaProblem.NotPlayable => Contracts.PlaybackProblem.NotPlayable,
+		Core.Media.MediaProblem.ToolTooOld => Contracts.PlaybackProblem.ToolTooOld,
+		Core.Media.MediaProblem.ToolFailed => Contracts.PlaybackProblem.ToolFailed,
+		Core.Media.MediaProblem.NoAudio => Contracts.PlaybackProblem.NoAudio,
+		Core.Media.MediaProblem.StreamBroke => Contracts.PlaybackProblem.StreamBroke,
+		_ => Contracts.PlaybackProblem.Unexpected,
+	};
+
 	public static Contracts.Language ToContract(this Core.Settings.Language language) => language switch
 	{
 		Core.Settings.Language.English => Contracts.Language.English,

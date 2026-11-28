@@ -207,13 +207,32 @@ public sealed class PlaybackTests : AppTest
 		await Enqueue(app, bot, Zoo);
 
 		var shown = await app.Shows(() => app.BotList.Notifications.Shown.SingleOrDefault(), text => text is not null);
-		Assert.Equal(string.Format(AppTexts.Culture, AppTexts.NotificationNotFound, "Music"), shown);
+		Assert.Equal(string.Format(AppTexts.Culture, AppTexts.NotificationNotFoundBecause, "Music", Zoo,
+			"This video is unavailable."), shown);
 		Clock.Advance(TimeSpan.FromSeconds(5));
 		Assert.Single(app.Read(() => app.BotList.Notifications.Shown));
 
 		Clock.Advance(TimeSpan.FromSeconds(1));
 
 		await app.Shows(() => app.BotList.Notifications.Shown.Count, count => count == 0);
+	}
+
+	[Fact]
+	public async Task SkippedTrackIsNamedWithTheReason()
+	{
+		var (server, app, bot) = await StartWithBot();
+		await Playing(server, app, bot, Zoo, "Me at the zoo");
+		var audio = server.Voice.Connection.FakeAudio;
+		// Once the stream is opened again; it breaks off again.
+		audio.End(Core.Media.TrackEndReason.Error);
+		await audio.NextPlayed();
+		audio.Start();
+
+		audio.End(Core.Media.TrackEndReason.Error);
+
+		var shown = await app.Shows(() => app.BotList.Notifications.Shown.SingleOrDefault(), text => text is not null);
+		Assert.Equal(string.Format(AppTexts.Culture, AppTexts.NotificationTrackSkippedBecause, "Music", "Me at the zoo",
+			AppTexts.PlaybackProblemStreamBroke), shown);
 	}
 
 	/// <summary>Pairs the app with a new server that has one connected bot, and shows that bot.</summary>

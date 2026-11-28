@@ -48,8 +48,11 @@ public sealed class BrokenStreamTests : PlayerTest
 
 		Assert.Equal(new SentChat(ChatTarget.Channel.Instance, "Skipped Me at the zoo: The stream broke off."), await connection.NextChat());
 		var notification = await events.NextOf<Notification>();
-		Assert.Equal(new Notification(NotificationKind.TrackSkipped, "Track skipped: Me at the zoo. The stream broke off.", bot.Id),
-			notification);
+		Assert.Equal(new Notification(NotificationKind.TrackSkipped, "Track skipped: Me at the zoo. The stream broke off.", bot.Id)
+		{
+			Track = "Me at the zoo",
+			Reason = PlaybackProblem.StreamBroke,
+		}, notification);
 		await connection.FakeAudio.NextPlayed();
 		Assert.Equal(second, (await bot.State()).Player.Current?.Id);
 	}
@@ -69,8 +72,12 @@ public sealed class BrokenStreamTests : PlayerTest
 
 		Assert.Equal(new SentChat(ChatTarget.Channel.Instance, "Skipped Me at the zoo: The video is private."), await connection.NextChat());
 		var notification = await events.NextOf<Notification>();
-		Assert.Equal(new Notification(NotificationKind.TrackSkipped, "Track skipped: Me at the zoo. The video is private.", bot.Id),
-			notification);
+		Assert.Equal(new Notification(NotificationKind.TrackSkipped, "Track skipped: Me at the zoo. The video is private.", bot.Id)
+		{
+			Track = "Me at the zoo",
+			Reason = PlaybackProblem.Unavailable,
+			SourceSays = "The video is private.",
+		}, notification);
 		await bot.Plays(PlayerState.Idle);
 		Assert.Single(server.Media.Streamed);
 	}

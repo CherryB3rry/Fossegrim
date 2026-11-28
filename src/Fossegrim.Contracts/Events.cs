@@ -69,7 +69,57 @@ public sealed record DevicesChanged(long Version, IReadOnlyList<PairedDevice> De
 /// <summary>Something the app shows for a moment. It is no state, so it has no version.</summary>
 /// <param name="Text">The message in English; an app in another language shows its own text for the kind.</param>
 /// <param name="BotId">The bot it is about; <c>null</c> for the whole server.</param>
-public sealed record Notification(NotificationKind Kind, string Text, Guid? BotId);
+public sealed record Notification(NotificationKind Kind, string Text, Guid? BotId)
+{
+	/// <summary>
+	/// Of <see cref="NotificationKind.TrackSkipped"/>: the title of the track. Of <see cref="NotificationKind.NotFound"/>:
+	/// the link or search term. <c>null</c> for other kinds.
+	/// </summary>
+	public string? Track { get; init; }
+
+	/// <summary>Why the track was skipped or removed; <c>null</c> for other kinds.</summary>
+	public PlaybackProblem? Reason { get; init; }
+
+	/// <summary>What the source said, in its own words, usually English; only of <see cref="PlaybackProblem.Unavailable"/>.</summary>
+	public string? SourceSays { get; init; }
+}
+
+/// <summary>Why a track could not be found or played.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<PlaybackProblem>))]
+public enum PlaybackProblem
+{
+	/// <summary>A search or a link found nothing.</summary>
+	[JsonStringEnumMemberName("nothingFound")]
+	NothingFound,
+
+	/// <summary>The source refused the track and said why, in <see cref="Notification.SourceSays"/>.</summary>
+	[JsonStringEnumMemberName("unavailable")]
+	Unavailable,
+
+	/// <summary>The link or the source of a track can no longer be played.</summary>
+	[JsonStringEnumMemberName("notPlayable")]
+	NotPlayable,
+
+	/// <summary>yt-dlp on the server is too old for YouTube.</summary>
+	[JsonStringEnumMemberName("toolTooOld")]
+	ToolTooOld,
+
+	/// <summary>yt-dlp or ffmpeg did not start, did not answer in time, or gave no usable answer.</summary>
+	[JsonStringEnumMemberName("toolFailed")]
+	ToolFailed,
+
+	/// <summary>No audio could be read from the stream.</summary>
+	[JsonStringEnumMemberName("noAudio")]
+	NoAudio,
+
+	/// <summary>The stream broke off while it played.</summary>
+	[JsonStringEnumMemberName("streamBroke")]
+	StreamBroke,
+
+	/// <summary>Anything else.</summary>
+	[JsonStringEnumMemberName("unexpected")]
+	Unexpected,
+}
 
 [JsonConverter(typeof(JsonStringEnumConverter<NotificationKind>))]
 public enum NotificationKind

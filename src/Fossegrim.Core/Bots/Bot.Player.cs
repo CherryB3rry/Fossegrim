@@ -234,7 +234,7 @@ internal sealed partial class Bot
 		errors.PlaybackFailed(Id, item.Link, failure.Detail);
 		if (item.Track is { } track)
 			Tell(ChatTarget.Channel.Instance, new ChatNotice.TrackFailed(track, failure));
-		events.Publish(new BotEvent.TrackSkipped(Id, state.Version, item, failure.Detail));
+		events.Publish(new BotEvent.TrackSkipped(Id, state.Version, item, failure));
 		PlayNext();
 	}
 
