@@ -7,14 +7,14 @@ namespace Fossegrim.Release;
 /// <summary>A download: files in a folder of the package's name.</summary>
 internal sealed class Package(string name, Archive archive)
 {
-	private const UnixFileMode Program = (UnixFileMode)0b111_101_101;
-	private const UnixFileMode Document = (UnixFileMode)0b110_100_100;
+	private const UnixFileMode ProgramMode = (UnixFileMode)0b111_101_101;
+	private const UnixFileMode DocumentMode = (UnixFileMode)0b110_100_100;
 
 	// The Unix file type in the attributes of a .zip entry.
 	private const UnixFileMode RegularFile = (UnixFileMode)0x8000;
 
-	/// <summary>The files that can be started.</summary>
-	private static readonly string[] Programs = ["fossegrim", "fossegrim-server"];
+	/// <summary>The names of the files that can be started.</summary>
+	private static readonly string[] ProgramNames = ["fossegrim", "fossegrim-server"];
 
 	// By path in the package; a later file replaces an earlier one of the same path.
 	private readonly SortedDictionary<string, Func<Stream>> files = new(StringComparer.Ordinal);
@@ -67,7 +67,7 @@ internal sealed class Package(string name, Archive archive)
 		}
 	}
 
-	private static UnixFileMode ModeOf(string path) => Programs.Contains(Path.GetFileName(path)) ? Program : Document;
+	private static UnixFileMode ModeOf(string path) => ProgramNames.Contains(Path.GetFileName(path)) ? ProgramMode : DocumentMode;
 
 	private static string Combine(string directory, string path) => directory.Length == 0 ? path : $"{directory}/{path}";
 }

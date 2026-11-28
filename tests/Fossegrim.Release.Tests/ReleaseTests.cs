@@ -5,8 +5,8 @@ namespace Fossegrim.Release.Tests;
 
 public sealed class ReleaseTests : IDisposable
 {
-	private const UnixFileMode Program = (UnixFileMode)0b111_101_101;
-	private const UnixFileMode Document = (UnixFileMode)0b110_100_100;
+	private const UnixFileMode ProgramMode = (UnixFileMode)0b111_101_101;
+	private const UnixFileMode DocumentMode = (UnixFileMode)0b110_100_100;
 
 	private readonly string repository = Directory.CreateTempSubdirectory("fossegrim-release-").FullName;
 	private readonly FakePublisher publisher = new();
@@ -39,8 +39,8 @@ public sealed class ReleaseTests : IDisposable
 				"fossegrim-server-1.2.3-beta-linux-x64/fossegrim.service",
 			],
 			package.Keys.Order(StringComparer.Ordinal));
-		Assert.Equal(new Packages.Entry("server for linux-x64", Program), package["fossegrim-server-1.2.3-beta-linux-x64/fossegrim-server"]);
-		Assert.Equal(new Packages.Entry("how to install", Document), package["fossegrim-server-1.2.3-beta-linux-x64/INSTALL.md"]);
+		Assert.Equal(new Packages.Entry("server for linux-x64", ProgramMode), package["fossegrim-server-1.2.3-beta-linux-x64/fossegrim-server"]);
+		Assert.Equal(new Packages.Entry("how to install", DocumentMode), package["fossegrim-server-1.2.3-beta-linux-x64/INSTALL.md"]);
 	}
 
 	[Fact]
@@ -73,8 +73,8 @@ public sealed class ReleaseTests : IDisposable
 				"fossegrim-1.2.3-beta-linux-arm64/server/fossegrim.service",
 			],
 			package.Keys.Order(StringComparer.Ordinal));
-		Assert.Equal(new Packages.Entry("app for linux-arm64", Program), package["fossegrim-1.2.3-beta-linux-arm64/fossegrim"]);
-		Assert.Equal(new Packages.Entry("server for linux-arm64", Program), package["fossegrim-1.2.3-beta-linux-arm64/server/fossegrim-server"]);
+		Assert.Equal(new Packages.Entry("app for linux-arm64", ProgramMode), package["fossegrim-1.2.3-beta-linux-arm64/fossegrim"]);
+		Assert.Equal(new Packages.Entry("server for linux-arm64", ProgramMode), package["fossegrim-1.2.3-beta-linux-arm64/server/fossegrim-server"]);
 	}
 
 	[Fact]
@@ -108,8 +108,8 @@ public sealed class ReleaseTests : IDisposable
 				"fossegrim-1.2.3-beta-osx-arm64/NOTICE",
 			],
 			package.Keys.Order(StringComparer.Ordinal));
-		Assert.Equal(Program, package["fossegrim-1.2.3-beta-osx-arm64/Fossegrim.app/Contents/MacOS/fossegrim"].Mode);
-		Assert.Equal(Program, package["fossegrim-1.2.3-beta-osx-arm64/Fossegrim.app/Contents/MacOS/server/fossegrim-server"].Mode);
+		Assert.Equal(ProgramMode, package["fossegrim-1.2.3-beta-osx-arm64/Fossegrim.app/Contents/MacOS/fossegrim"].Mode);
+		Assert.Equal(ProgramMode, package["fossegrim-1.2.3-beta-osx-arm64/Fossegrim.app/Contents/MacOS/server/fossegrim-server"].Mode);
 
 		var info = InfoPlist(package["fossegrim-1.2.3-beta-osx-arm64/Fossegrim.app/Contents/Info.plist"].Content);
 		Assert.Equal("fossegrim", info["CFBundleExecutable"]);
@@ -126,7 +126,7 @@ public sealed class ReleaseTests : IDisposable
 
 		var package = Packages.Read(Path.Combine(Output, "fossegrim-server-1.2.3-beta-osx-x64.tar.gz"));
 
-		Assert.Equal(new Packages.Entry("server for osx-x64", Program), package["fossegrim-server-1.2.3-beta-osx-x64/fossegrim-server"]);
+		Assert.Equal(new Packages.Entry("server for osx-x64", ProgramMode), package["fossegrim-server-1.2.3-beta-osx-x64/fossegrim-server"]);
 	}
 
 	[Fact]
