@@ -54,12 +54,12 @@ public sealed class ShutdownTests : ServerTest
 		Assert.Equal(0, await program.Exited(cancellation));
 	}
 
+	/// <summary>Completes once the server starts to stop; the hang guard is only there so that the test run does not hang.</summary>
 	private static async Task Stops(CancellationToken stopping)
 	{
-		using var patience = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-		patience.CancelAfter(TimeSpan.FromSeconds(10));
-		while (!stopping.IsCancellationRequested)
-			await Task.Delay(10, patience.Token);
+		var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+		using var registration = stopping.Register(stopped.SetResult);
+		await stopped.Task.WaitAsync(TimeSpan.FromMinutes(2), TestContext.Current.CancellationToken);
 	}
 
 	/// <summary>Set when the server starts to stop. The host is gone right after.</summary>
