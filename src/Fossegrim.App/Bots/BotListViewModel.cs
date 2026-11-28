@@ -10,19 +10,14 @@ using Fossegrim.Contracts;
 namespace Fossegrim.App.Bots;
 
 /// <summary>
-/// The bots of the paired server with their connection state. Loads the state once on every connection to the server
-/// and follows the events in between. Lives on the UI thread.
+/// The bots of the paired server with their connection state. Loads them once on every connection to the server and
+/// follows the events in between. Opens the pages of a bot and of the devices in its place. Lives on the UI thread.
 /// </summary>
 internal sealed partial class BotListViewModel : ObservableObject, IEventClient, IAsyncDisposable
 {
 	private readonly AppEnvironment environment;
 	private readonly Action pairAgain;
-	private readonly Action tokenRefused;
-	private readonly CertificatePin pin;
-	private readonly ServerApi api;
-	private readonly EventStream events;
-	private readonly CancellationTokenSource stop = new();
-	private Task running = Task.CompletedTask;
+	private readonly ServerLink link;
 	private bool wizardOffered;
 	private readonly Guid thisDevice;
 
@@ -34,28 +29,27 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 	{
 		this.environment = environment;
 		this.pairAgain = pairAgain;
-		this.tokenRefused = tokenRefused;
 		CanManageBots = server.Role == DeviceRole.Owner;
 		thisDevice = server.DeviceId;
-		pin = new CertificatePin(server.Server.Pin);
-		api = new ServerApi(server.Server, pin, server.Token);
-		events = new EventStream(server, pin, this, environment.Ui, environment.ReconnectDelay, environment.Time);
+		link = new ServerLink(server, environment, this, LoadBots, Loaded, tokenRefused);
 		Notifications = new NotificationList(environment.Time, environment.Ui);
 		Bots.CollectionChanged += (_, _) => OnPropertyChanged(nameof(IsEmpty));
-		events.Closed += () =>
+		link.PropertyChanged += (_, change) =>
 		{
-			if (pin.Refused)
-				State = LinkState.CertificateRefused;
-			else if (events.TokenRefused)
-				RefuseToken();
-			else if (!stop.IsCancellationRequested)
+			if (change.PropertyName == nameof(ServerLink.State))
 			{
-				// Lost, or closed by the server, for example because this device was revoked. Connecting again tells.
-				State = LinkState.Reconnecting;
-				running = Run();
+				OnPropertyChanged(nameof(State));
+				OnPropertyChanged(nameof(StateText));
+				OnPropertyChanged(nameof(CanPairAgain));
+				OnPropertyChanged(nameof(IsEmpty));
 			}
 		};
 	}
+
+	private ServerApi Api => link.Api;
+
+	/// <summary>Cancelled once the list is closed.</summary>
+	private CancellationToken Closing => link.Closing;
 
 	public ObservableCollection<BotViewModel> Bots { get; } = [];
 
@@ -64,9 +58,7 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 	/// <summary>Whether the server has no bot, once its bots are loaded.</summary>
 	public bool IsEmpty => State == LinkState.Live && Bots.Count == 0;
 
-	[ObservableProperty]
-	[NotifyPropertyChangedFor(nameof(StateText), nameof(CanPairAgain), nameof(IsEmpty))]
-	public partial LinkState State { get; private set; }
+	public LinkState State => link.State;
 
 	public string StateText => State switch
 	{
@@ -80,7 +72,7 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 	public bool CanPairAgain => State == LinkState.CertificateRefused;
 
 	/// <summary>Connects to the server in the background.</summary>
-	public void Start() => running = Run();
+	public void Start() => link.Start();
 
 	[RelayCommand]
 	private void PairAgain() => pairAgain();
@@ -101,7 +93,7 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 	{
 		if (!CanManageBots)
 			return;
-		var wizard = new SetupWizardViewModel(api, WizardFinished, stop.Token);
+		var wizard = new SetupWizardViewModel(Api, WizardFinished, Closing);
 		Dialog = wizard;
 		await wizard.StartAsync();
 	}
@@ -111,11 +103,11 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 	{
 		if (!CanManageBots)
 			return;
-		var settings = new BotSettingsViewModel(api, bot.Id, () =>
+		var settings = new BotSettingsViewModel(Api, bot.Id, () =>
 		{
 			Dialog = null;
 			return Task.CompletedTask;
-		}, stop.Token);
+		}, Closing);
 		Dialog = settings;
 		await settings.LoadAsync();
 	}
@@ -125,7 +117,7 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 	{
 		if (!CanManageBots)
 			return;
-		var roles = new ChatRolesViewModel(api, bot.Id, CloseDialog, stop.Token);
+		var roles = new ChatRolesViewModel(Api, bot.Id, CloseDialog, Closing);
 		Dialog = roles;
 		await roles.LoadAsync();
 	}
@@ -141,7 +133,7 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 	{
 		if (!CanManageBots)
 			return;
-		var devices = new DevicesViewModel(api, thisDevice, CloseDialog, stop.Token);
+		var devices = new DevicesViewModel(Api, thisDevice, CloseDialog, Closing);
 		Dialog = devices;
 		await devices.LoadAsync();
 	}
@@ -152,8 +144,7 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 		Dialog = null;
 		if (created is null)
 			return;
-		running = Load();
-		await running;
+		await link.Reload();
 	}
 
 	/// <summary>Why the last thing the user asked of a bot was not done; <c>null</c> when it was.</summary>
@@ -161,119 +152,55 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 	public partial string? ActionProblem { get; private set; }
 
 	[RelayCommand]
-	private Task Connect(BotViewModel bot) => Act(async () => bot.Apply(await api.Connect(bot.Id, stop.Token)));
+	private Task Connect(BotViewModel bot) => Act(async () => bot.Apply(await Api.Connect(bot.Id, Closing)));
 
 	[RelayCommand]
-	private Task Disconnect(BotViewModel bot) => Act(async () => bot.Apply(await api.Disconnect(bot.Id, stop.Token)));
+	private Task Disconnect(BotViewModel bot) => Act(async () => bot.Apply(await Api.Disconnect(bot.Id, Closing)));
 
 	private Task Act(Func<Task> action)
 	{
 		ActionProblem = null;
-		return UserAction.Request(action, problem => ActionProblem = problem, stop.Token);
+		return UserAction.Request(action, problem => ActionProblem = problem, Closing);
 	}
 
 	public async ValueTask DisposeAsync()
 	{
-		await stop.CancelAsync();
-		await running.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-		await events.DisposeAsync();
+		await link.DisposeAsync();
 		foreach (var bot in Bots)
 			bot.Playback.Dispose();
 		Notifications.Dispose();
-		api.Dispose();
-		stop.Dispose();
 	}
 
-	private async Task Run()
+	/// <summary>Joins every bot and loads its state once.</summary>
+	private async Task LoadBots(CancellationToken cancellationToken)
 	{
-		try
+		CanManageBots = (await Api.ThisDevice(cancellationToken)).Role == DeviceRole.Owner;
+		var bots = await Api.Bots(cancellationToken);
+		foreach (var gone in Bots.Where(shown => bots.All(bot => bot.Id != shown.Id)).ToList())
 		{
-			await events.StartAsync(stop.Token);
+			Bots.Remove(gone);
+			gone.Playback.Dispose();
 		}
-		catch (CertificateRefusedException)
+		foreach (var summary in bots)
 		{
-			State = LinkState.CertificateRefused;
-			return;
-		}
-		catch (TokenRefusedException)
-		{
-			RefuseToken();
-			return;
-		}
-		await Load();
-	}
-
-	/// <summary>
-	/// Joins every bot and loads its state once. Joined first, so that no event between loading and joining is missed.
-	/// </summary>
-	private async Task Load()
-	{
-		for (var attempt = 0; !stop.IsCancellationRequested; attempt++)
-		{
-			try
-			{
-				CanManageBots = (await api.ThisDevice(stop.Token)).Role == DeviceRole.Owner;
-				var bots = await api.Bots(stop.Token);
-				foreach (var gone in Bots.Where(shown => bots.All(bot => bot.Id != shown.Id)).ToList())
+			var bot = Bot(summary.Id);
+			if (bot is null)
+				Bots.Add(bot = new BotViewModel(summary.Id)
 				{
-					Bots.Remove(gone);
-					gone.Playback.Dispose();
-				}
-				foreach (var summary in bots)
-				{
-					var bot = Bots.FirstOrDefault(shown => shown.Id == summary.Id);
-					if (bot is null)
-						Bots.Add(bot = new BotViewModel(summary.Id)
-						{
-							Playback = new PlaybackViewModel(summary.Id, api, environment.Time, environment.Ui),
-						});
-					bot.ForgetVersions();
-					await events.JoinBot(bot.Id, stop.Token);
-					bot.Apply(await api.State(bot.Id, stop.Token));
-				}
-				State = LinkState.Live;
-				// Changes while the connection was away came without an event.
-				if (Dialog is DevicesViewModel devices)
-					await devices.LoadAsync();
-				OfferWizard();
-				return;
-			}
-			catch (Exception) when (pin.Refused)
-			{
-				State = LinkState.CertificateRefused;
-				return;
-			}
-			catch (ServerProblemException e) when (e.Status == System.Net.HttpStatusCode.Unauthorized)
-			{
-				RefuseToken();
-				return;
-			}
-			catch (OperationCanceledException) when (stop.IsCancellationRequested)
-			{
-				return;
-			}
-			catch (Exception e) when (e is HttpRequestException or ServerProblemException or TaskCanceledException
-				or InvalidOperationException or Microsoft.AspNetCore.SignalR.HubException)
-			{
-				// Without the connection of the events, connecting again loads everything once it is back.
-				if (State == LinkState.Reconnecting || !events.IsConnected)
-					return;
-				await Task.Delay(environment.ReconnectDelay(attempt), environment.Time, stop.Token)
-					.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-			}
+					Playback = new PlaybackViewModel(summary.Id, Api, environment.Time, environment.Ui),
+				});
+			bot.ForgetVersions();
+			await link.JoinBot(bot.Id, cancellationToken);
+			bot.Apply(await Api.State(bot.Id, cancellationToken));
 		}
 	}
 
-	/// <summary>
-	/// The token is of no use any more, so nothing is tried again. The owner of the list is told after the current work
-	/// is done, so that it can close the list.
-	/// </summary>
-	private void RefuseToken()
+	private async Task Loaded()
 	{
-		if (State == LinkState.TokenRefused)
-			return;
-		State = LinkState.TokenRefused;
-		environment.Ui.Post(tokenRefused);
+		// Changes while the connection was away came without an event.
+		if (Dialog is DevicesViewModel devices)
+			await devices.LoadAsync();
+		OfferWizard();
 	}
 
 	/// <summary>An Owner whose server has no bot gets the wizard once, without asking for it.</summary>
@@ -287,25 +214,25 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 
 	public Task BotStateChanged(BotStateChanged change)
 	{
-		Bots.FirstOrDefault(bot => bot.Id == change.BotId)?.Apply(change);
+		Bot(change.BotId)?.Apply(change);
 		return Task.CompletedTask;
 	}
 
 	public Task QueueChanged(QueueChanged change)
 	{
-		Bots.FirstOrDefault(bot => bot.Id == change.BotId)?.Playback.Apply(change);
+		Bot(change.BotId)?.Playback.Apply(change);
 		return Task.CompletedTask;
 	}
 
 	public Task NowPlayingChanged(NowPlayingChanged change)
 	{
-		Bots.FirstOrDefault(bot => bot.Id == change.BotId)?.Playback.Apply(change);
+		Bot(change.BotId)?.Playback.Apply(change);
 		return Task.CompletedTask;
 	}
 
 	public Task PlayerPositionChanged(PlayerPositionChanged change)
 	{
-		Bots.FirstOrDefault(bot => bot.Id == change.BotId)?.Playback.Apply(change);
+		Bot(change.BotId)?.Playback.Apply(change);
 		return Task.CompletedTask;
 	}
 
@@ -321,7 +248,9 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 
 	public Task Notification(Notification notification)
 	{
-		Notifications.Show(notification, Bots.FirstOrDefault(bot => bot.Id == notification.BotId)?.Nickname);
+		Notifications.Show(notification, notification.BotId is { } bot ? Bot(bot)?.Nickname : null);
 		return Task.CompletedTask;
 	}
+
+	private BotViewModel? Bot(Guid id) => Bots.FirstOrDefault(bot => bot.Id == id);
 }
