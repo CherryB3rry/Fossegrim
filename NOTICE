@@ -1,0 +1,16 @@
+Fossegrim
+Copyright (C) 2026 Fossegrim contributors
+
+This product is a Derivative Work of TS3AudioBot
+(https://github.com/Splamy/TS3AudioBot),
+Copyright (C) 2017 TS3AudioBot contributors,
+licensed under the Open Software License version 3.0 (OSL-3.0).
+
+This repository was started from TS3AudioBot's "develop" branch at commit
+142e4e2fab19f75b8bd00068134992263b6f0c1c. All changes made after that commit
+are modifications by the Fossegrim contributors and are likewise licensed
+under the OSL-3.0. See LICENSE for the full license text.
+
+Copyright, license and attribution notices of the original source files are
+retained. Third-party components and their licenses are listed in
+LICENSE_COMPLETE.
