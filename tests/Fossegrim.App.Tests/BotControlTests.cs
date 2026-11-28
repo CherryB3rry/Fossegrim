@@ -15,7 +15,7 @@ public sealed class BotControlTests : AppTest
 		var bot = await app.Shows(() => app.BotList.Bots.SingleOrDefault(), b => b?.State == ConnectionState.Connected);
 		Assert.False(app.Read(() => bot!.CanConnect));
 
-		server.Voice.Connection.Kick("Kicked by an admin");
+		server.Voice.Connection.Lose("Kicked by an admin", Core.Bots.ConnectionFailure.KickedFromServer);
 		await app.Shows(() => bot!.State, state => state == ConnectionState.Failed);
 		Assert.Contains("Kicked by an admin", app.Read(() => bot!.Reason));
 		Assert.True(app.Read(() => bot!.CanConnect));

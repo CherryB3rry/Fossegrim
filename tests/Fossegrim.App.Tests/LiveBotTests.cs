@@ -28,7 +28,7 @@ public sealed class LiveBotTests : AppTest
 		var app = await StartApp();
 		await app.Shows(() => Bots(app).SingleOrDefault()?.State, state => state == ConnectionState.Connected);
 
-		server.Voice.Connection.Kick("Kicked by an admin");
+		server.Voice.Connection.Lose("Kicked by an admin", Core.Bots.ConnectionFailure.KickedFromServer);
 
 		var bot = await app.Shows(() => Bots(app).Single(), b => b.State == ConnectionState.Failed);
 		Assert.Contains("Kicked by an admin", app.Read(() => bot.Reason));
@@ -52,7 +52,7 @@ public sealed class LiveBotTests : AppTest
 
 		network.Cut();
 		await app.Shows(() => app.BotList.State, state => state == LinkState.Reconnecting);
-		server.Voice.Connection.Kick("Kicked while the app was away");
+		server.Voice.Connection.Lose("Kicked while the app was away", Core.Bots.ConnectionFailure.KickedFromServer);
 		var loadsBefore = StateLoads(server, id);
 		network.Restore();
 

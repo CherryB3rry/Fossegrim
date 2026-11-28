@@ -78,7 +78,7 @@ internal sealed partial class RunningServer : IAsyncDisposable
 		int port = 0)
 	{
 		var output = new StringWriter();
-		var voice = new FakeVoice();
+		var voice = new FakeVoice { ConnectsAtOnce = true };
 		var media = new FakeMedia();
 		var requests = new RequestLog();
 		var programs = new Programs();

@@ -1,3 +1,4 @@
+using Fossegrim.Server.Tests;
 using Fossegrim.App.Bots;
 using Fossegrim.Contracts;
 

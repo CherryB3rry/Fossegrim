@@ -29,6 +29,7 @@
     <ItemGroup>
         <Compile Include="../Fossegrim.Server.Tests/FakeMedia.cs" Link="FakeMedia.cs"/>
         <Compile Include="../Fossegrim.Server.Tests/FakeAudioPlayback.cs" Link="FakeAudioPlayback.cs"/>
+        <Compile Include="../Fossegrim.Server.Tests/FakeVoice.cs" Link="FakeVoice.cs"/>
     </ItemGroup>
 
 </Project>

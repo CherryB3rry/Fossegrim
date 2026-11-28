@@ -10,6 +10,15 @@ internal sealed class FakeVoice : IVoiceConnectionFactory
 {
 	private ImmutableList<FakeVoiceConnection> connections = [];
 
+	/// <summary>Whether every attempt to connect works at once, instead of the test deciding each.</summary>
+	public bool ConnectsAtOnce { get; init; }
+
+	/// <summary>The server groups that the voice servers of bots created from now on have.</summary>
+	public IReadOnlyList<ServerGroup> ServerGroups { get; set; } = [];
+
+	/// <summary>The users besides the bot on the voice servers of bots created from now on.</summary>
+	public IReadOnlyList<VoiceUser> OnlineUsers { get; set; } = [];
+
 	/// <summary>The connections of all bots in the order the bots were created in.</summary>
 	public IReadOnlyList<FakeVoiceConnection> Connections => connections;
 
@@ -18,7 +27,12 @@ internal sealed class FakeVoice : IVoiceConnectionFactory
 
 	public IVoiceConnection Create()
 	{
-		var connection = new FakeVoiceConnection();
+		var connection = new FakeVoiceConnection
+		{
+			ConnectsAtOnce = ConnectsAtOnce,
+			ServerGroups = ServerGroups,
+			OnlineUsers = OnlineUsers,
+		};
 		ImmutableInterlocked.Update(ref connections, all => all.Add(connection));
 		return connection;
 	}
@@ -46,6 +60,12 @@ internal sealed class FakeVoiceConnection : IVoiceConnection
 	public IAudioPlayback Audio => FakeAudio;
 
 	public bool IsConnected { get; private set; }
+
+	/// <inheritdoc cref="FakeVoice.ConnectsAtOnce"/>
+	public bool ConnectsAtOnce { get; init; }
+
+	/// <summary>What the bot connected with last; <c>null</c> before it tried.</summary>
+	public ConnectionSettings? Settings { get; private set; }
 
 	/// <summary>Every chat message the bot sent so far, in order.</summary>
 	public IReadOnlyList<SentChat> SentChats => sentChats;
@@ -99,7 +119,10 @@ internal sealed class FakeVoiceConnection : IVoiceConnection
 
 	public async Task<string?> ConnectAsync(ConnectionSettings settings, CancellationToken cancellationToken)
 	{
+		Settings = settings;
 		var attempt = new FakeConnectAttempt(settings, cancellationToken);
+		if (ConnectsAtOnce)
+			attempt.Succeed();
 		attempts.Writer.TryWrite(attempt);
 		BlockConnect?.Wait(CancellationToken.None);
 		var channelProblem = await attempt.Result;
