@@ -76,12 +76,15 @@ internal sealed partial class DevicesViewModel(ServerApi api, Guid thisDevice, F
 	private Task Promote(DeviceViewModel device) => Guarded(async () =>
 		device.Apply(await api.ChangeDevice(device.Id, new ChangeDeviceRequest(null, DeviceRole.Owner), stop)));
 
+	/// <summary>Never this device: one click would lock the user out of the server.</summary>
 	[RelayCommand]
-	private Task Revoke(DeviceViewModel device) => Guarded(async () =>
-	{
-		await api.RevokeDevice(device.Id, stop);
-		Devices.Remove(device);
-	});
+	private Task Revoke(DeviceViewModel device) => device.CanRevoke
+		? Guarded(async () =>
+		{
+			await api.RevokeDevice(device.Id, stop);
+			Devices.Remove(device);
+		})
+		: Task.CompletedTask;
 
 	[RelayCommand]
 	private Task CreateCode(DeviceRole role) => Guarded(async () => Code = await api.CreatePairingCode(role, stop));
@@ -107,6 +110,9 @@ internal sealed partial class DeviceViewModel : ObservableObject
 
 	/// <summary>Whether it is the device the app runs on.</summary>
 	public bool IsThisDevice { get; }
+
+	/// <summary>Whether it may be revoked from here: every device but this one.</summary>
+	public bool CanRevoke => !IsThisDevice;
 
 	[ObservableProperty]
 	public partial string Name { get; set; } = "";

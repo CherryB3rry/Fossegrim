@@ -183,6 +183,23 @@ public sealed class PlaybackTests : AppTest
 	}
 
 	[Fact]
+	public async Task ProgressStandsStillWhileTheServerCannotBeReached()
+	{
+		var server = await StartServer();
+		await using var network = new TcpRelay(server.Address.Port);
+		var (_, app, bot) = await StartWithBot(server, server.LinkTo(network.Port));
+		await Playing(server, app, bot, Zoo, "Me at the zoo", TimeSpan.FromMinutes(3));
+		server.Voice.Connection.FakeAudio.Progress(TimeSpan.FromSeconds(10));
+		await app.Shows(() => bot.Playback.Position, position => position == TimeSpan.FromSeconds(10));
+
+		network.Cut();
+		await app.Shows(() => bot.Playback.IsKnown, known => !known);
+		Clock.Advance(TimeSpan.FromSeconds(5));
+
+		Assert.Equal(TimeSpan.FromSeconds(10), app.Read(() => bot.Playback.Position));
+	}
+
+	[Fact]
 	public async Task ProgressKeepsMovingWhenOnlyTheVolumeChanges()
 	{
 		var (server, app, bot) = await StartWithBot();
@@ -236,10 +253,13 @@ public sealed class PlaybackTests : AppTest
 	}
 
 	/// <summary>Pairs the app with a new server that has one connected bot, and shows that bot.</summary>
-	private async Task<(RunningServer Server, TestApp App, BotViewModel Bot)> StartWithBot()
+	/// <param name="server">The server to use; <c>null</c> for a new one.</param>
+	/// <param name="link">The link to pair with; <c>null</c> for the one of the server.</param>
+	private async Task<(RunningServer Server, TestApp App, BotViewModel Bot)> StartWithBot(RunningServer? server = null,
+		string? link = null)
 	{
-		var server = await StartServer();
-		await PairAndClose(server.Link);
+		server ??= await StartServer();
+		await PairAndClose(link ?? server.Link);
 		await server.CreateConnectedBot(Token);
 		var app = await StartApp();
 		var bot = await app.Shows(() => app.BotList.Bots.SingleOrDefault(), b => b?.State == ConnectionState.Connected);

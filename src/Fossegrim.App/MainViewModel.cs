@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Fossegrim.App.Bots;
@@ -120,6 +121,39 @@ internal sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 			await page.DisposeAsync();
 	}
 
+	/// <summary>How long the app waits at most for the page to close before it ends.</summary>
+	private static readonly TimeSpan ClosePatience = TimeSpan.FromSeconds(5);
+
+	private Task? closing;
+	private bool closed;
+
+	/// <summary>
+	/// Whether the app may end now. The first time, it may not: the page is closed in the background, since its work
+	/// comes back to the UI thread that asks, and <paramref name="end"/> is called once that is done, or after a while
+	/// at most. From then on it may.
+	/// </summary>
+	public bool MayEnd(Action end)
+	{
+		if (closed)
+			return true;
+		closing ??= CloseThenEnd(end);
+		return false;
+	}
+
+	private async Task CloseThenEnd(Action end)
+	{
+		try
+		{
+			await DisposeAsync().AsTask().WaitAsync(ClosePatience, environment.Time);
+		}
+		catch (Exception)
+		{
+			// The app ends anyway; the server notices that the connection is gone.
+		}
+		closed = true;
+		end();
+	}
+
 	private async Task PairWithAnotherServer()
 	{
 		if (Page is IAsyncDisposable page)
@@ -195,16 +229,47 @@ internal sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 		shown = server;
 		BotListViewModel? bots = null;
 		bots = new BotListViewModel(server, environment, () => _ = PairAgain(bots!), () => _ = TokenRefused(bots!, server));
-		if (Desktop is { } desktop)
-		{
-			desktop.IsOwner = bots.CanManageBots;
-			bots.PropertyChanged += (_, change) =>
-			{
-				if (change.PropertyName == nameof(BotListViewModel.CanManageBots))
-					desktop.IsOwner = bots.CanManageBots;
-			};
-		}
 		Page = bots;
+		if (Desktop is { } desktop)
+			Connect(bots, desktop);
 		bots.Start();
+	}
+
+	/// <summary>Stops the bots page that is no longer shown from following the server on this machine.</summary>
+	private Action? unfollowDesktop;
+
+	partial void OnPageChanged(ObservableObject? value)
+	{
+		unfollowDesktop?.Invoke();
+		unfollowDesktop = null;
+	}
+
+	/// <summary>
+	/// The bots page and the bar of the server on this machine tell each other what they know: whether this device is an
+	/// Owner, whether the server answers, and whether it was stopped on purpose.
+	/// </summary>
+	private void Connect(BotListViewModel bots, DesktopViewModel desktop)
+	{
+		desktop.IsOwner = bots.CanManageBots;
+		bots.ServerStopped = desktop.WasStopped;
+		PropertyChangedEventHandler fromBots = (_, change) =>
+		{
+			if (change.PropertyName == nameof(BotListViewModel.CanManageBots))
+				desktop.IsOwner = bots.CanManageBots;
+			else if (change.PropertyName == nameof(BotListViewModel.State))
+				desktop.Follow(bots.State);
+		};
+		PropertyChangedEventHandler fromDesktop = (_, change) =>
+		{
+			if (change.PropertyName == nameof(DesktopViewModel.WasStopped))
+				bots.ServerStopped = desktop.WasStopped;
+		};
+		bots.PropertyChanged += fromBots;
+		desktop.PropertyChanged += fromDesktop;
+		unfollowDesktop = () =>
+		{
+			bots.PropertyChanged -= fromBots;
+			desktop.PropertyChanged -= fromDesktop;
+		};
 	}
 }

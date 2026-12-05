@@ -1,4 +1,5 @@
 using Fossegrim.App.Bots;
+using Fossegrim.App.Texts;
 using Fossegrim.Contracts;
 
 namespace Fossegrim.App.Tests;
@@ -127,11 +128,52 @@ public sealed class DesktopModeTests : AppTest
 		var app = await StartDesktopApp();
 		var server = await LocalServers.Last;
 
-		await app.Do(() => app.Desktop.StopServerCommand.ExecuteAsync(null));
+		await StopServer(app);
 
 		Assert.True(server.Stopping);
 		Assert.False(app.Read(() => app.Desktop.IsRunning));
 		Assert.Null(app.Read(() => app.Desktop.Problem));
+	}
+
+	[Fact]
+	public async Task AfterStopServerTheBotIsUnknownAndTheListSaysTheServerWasStopped()
+	{
+		var (app, bot) = await StartDesktopAppWithBot();
+
+		await StopServer(app);
+
+		await app.Shows(() => bot.IsKnown, known => !known);
+		Assert.False(app.Read(() => bot.CanConnect || bot.CanDisconnect));
+		Assert.Equal(AppTexts.LinkServerStopped, app.Read(() => app.BotList.StateText));
+	}
+
+	[Fact]
+	public async Task ServerStartedOutsideTheAppIsShownAsRunning()
+	{
+		var (app, bot) = await StartDesktopAppWithBot();
+		await StopServer(app);
+
+		// As systemd does, at login or by hand.
+		LocalServers.Start(LocalDataDirectory);
+
+		await app.Shows(() => app.Desktop.IsRunning, running => running);
+		await app.Shows(() => bot.IsKnown, known => known);
+		// The one of the first start, and the one started outside: the app started none of its own.
+		Assert.Equal(2, LocalServers.Starts);
+		Assert.Equal(AppTexts.LinkLive, app.Read(() => app.BotList.StateText));
+	}
+
+	[Fact]
+	public async Task ServerThatEndsWithoutTheAppIsShownAsStopped()
+	{
+		var (app, bot) = await StartDesktopAppWithBot();
+
+		await (await LocalServers.Last).DisposeAsync();
+
+		await app.Shows(() => app.Desktop.IsRunning, running => !running);
+		await app.Shows(() => bot.IsKnown, known => !known);
+		// Not stopped on purpose: the app keeps trying to reach it.
+		Assert.Equal(AppTexts.LinkReconnecting, app.Read(() => app.BotList.StateText));
 	}
 
 	[Fact]
@@ -161,7 +203,7 @@ public sealed class DesktopModeTests : AppTest
 	public async Task StoppedServerIsStartedAgainFromTheApp()
 	{
 		var app = await StartDesktopApp();
-		await app.Do(() => app.Desktop.StopServerCommand.ExecuteAsync(null));
+		await StopServer(app);
 
 		await app.Do(() => app.Desktop.StartServerCommand.ExecuteAsync(null));
 
@@ -232,4 +274,27 @@ public sealed class DesktopModeTests : AppTest
 	}
 
 	private string OwnerLinkFile => Path.Combine(LocalDataDirectory, "owner-pairing-link");
+
+	/// <summary>The app with a server on this machine that has one connected bot, which the app shows.</summary>
+	/// <summary>
+	/// Presses "Stop server" and waits until the app is done. An app that did not start the server itself watches its
+	/// port by the clock of the app until it is closed, so the clock is moved on meanwhile.
+	/// </summary>
+	private async Task StopServer(TestApp app)
+	{
+		var stopping = app.Do(() => app.Desktop.StopServerCommand.ExecuteAsync(null));
+		while (await Task.WhenAny(stopping, Task.Delay(10, TestContext.Current.CancellationToken)) != stopping)
+			Clock.Advance(TimeSpan.FromMilliseconds(50));
+		await stopping;
+	}
+
+	private async Task<(TestApp App, BotViewModel Bot)> StartDesktopAppWithBot()
+	{
+		await (await StartDesktopApp()).DisposeAsync();
+		await (await LocalServers.Last).CreateConnectedBot(Token);
+		var app = await StartDesktopApp();
+		var bot = await app.Shows(() => app.BotList.Bots.SingleOrDefault(), b => b is { IsKnown: true });
+		await app.Shows(() => app.BotList.State, state => state == LinkState.Live);
+		return (app, bot!);
+	}
 }

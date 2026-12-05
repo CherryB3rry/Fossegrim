@@ -51,15 +51,29 @@ public sealed class DevicesPageTests : AppTest
 	}
 
 	[Fact]
-	public async Task RefusalIsShown()
+	public async Task ThisDeviceCannotBeRevokedFromItself()
 	{
-		var (_, app, devices) = await OpenDevices();
-		var self = app.Read(() => devices.Devices.Single());
+		var (server, app, devices) = await OpenDevices(laptop: true);
+		var self = app.Read(() => devices.Devices.Single(device => device.IsThisDevice));
 
+		Assert.False(app.Read(() => self.CanRevoke));
+		Assert.True(app.Read(() => devices.Devices.Single(device => !device.IsThisDevice).CanRevoke));
 		await app.Do(() => devices.RevokeCommand.ExecuteAsync(self));
 
+		Assert.Equal(["Test PC", "Laptop"], (await server.Devices(Token)).Select(device => device.Name));
+		Assert.Equal(2, app.Read(() => devices.Devices.Count));
+	}
+
+	[Fact]
+	public async Task RefusalIsShown()
+	{
+		var (server, app, devices) = await OpenDevices(laptop: true);
+		var laptop = app.Read(() => devices.Devices.Single(device => device.Name == "Laptop"));
+		await server.Revoke(Token, "Laptop");
+
+		await app.Do(() => devices.RevokeCommand.ExecuteAsync(laptop));
+
 		Assert.NotNull(app.Read(() => devices.Problem));
-		Assert.Single(app.Read(() => devices.Devices));
 	}
 
 	[Fact]

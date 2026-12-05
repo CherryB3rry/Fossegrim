@@ -40,7 +40,7 @@
                                         <Button Content="{x:Static t:AppTexts.DevicePromote}" IsVisible="{Binding CanPromote}"
                                                 Command="{Binding #Root.((bots:DevicesViewModel)DataContext).PromoteCommand}"
                                                 CommandParameter="{Binding}"/>
-                                        <Button Content="{x:Static t:AppTexts.DeviceRevoke}"
+                                        <Button Content="{x:Static t:AppTexts.DeviceRevoke}" IsVisible="{Binding CanRevoke}"
                                                 Command="{Binding #Root.((bots:DevicesViewModel)DataContext).RevokeCommand}"
                                                 CommandParameter="{Binding}"/>
                                     </StackPanel>

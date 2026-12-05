@@ -38,6 +38,11 @@
         <ProjectReference Include="../Fossegrim.Contracts/Fossegrim.Contracts.csproj"/>
     </ItemGroup>
 
+    <!-- The icon of the window, made from Assets/fossegrim.svg. -->
+    <ItemGroup>
+        <AvaloniaResource Include="Assets/fossegrim.png"/>
+    </ItemGroup>
+
     <!-- Every text of the app, in English and German. The class is generated on build. -->
     <ItemGroup>
         <EmbeddedResource Update="Texts/AppTexts.resx">

@@ -261,7 +261,10 @@ public sealed partial class ToolManager : IMediaToolSwitch, IAsyncDisposable
 		// The old copy goes at once; a yt-dlp that runs keeps its file on Unix. On Windows a running one makes this fail,
 		// and the next check tries again.
 		File.Move(download, file, overwrite: true);
-		LogUpdated(release.Version, installed);
+		if (installed is null)
+			LogDownloaded(release.Version);
+		else
+			LogUpdated(release.Version, installed);
 		return true;
 	}
 
@@ -354,8 +357,11 @@ public sealed partial class ToolManager : IMediaToolSwitch, IAsyncDisposable
 	[LoggerMessage(LogLevel.Warning, "yt-dlp {Version} is too old for YouTube")]
 	private partial void LogTooOld(string? version);
 
+	[LoggerMessage(LogLevel.Information, "yt-dlp {Version} was downloaded")]
+	private partial void LogDownloaded(string version);
+
 	[LoggerMessage(LogLevel.Information, "yt-dlp {Version} was downloaded, in place of {Before}")]
-	private partial void LogUpdated(string version, string? before);
+	private partial void LogUpdated(string version, string before);
 
 	[LoggerMessage(LogLevel.Warning, "yt-dlp could not be updated: {Reason}")]
 	private partial void LogUpdateFailed(string reason);

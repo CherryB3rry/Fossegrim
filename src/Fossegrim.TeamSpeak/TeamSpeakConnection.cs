@@ -19,6 +19,10 @@ internal sealed partial class TeamSpeakConnection(ILogger<TeamSpeakConnection> l
 	// Set and cleared by connect and disconnect; read by chat as well.
 	private volatile TeamSpeakSession? session;
 
+	// The connection on which a refused description was logged, so that it is logged once per connection only: a
+	// server that refuses it does so for every track.
+	private TeamSpeakSession? descriptionRefusedOn;
+
 	public event Action<ConnectionEvent>? ConnectionChanged;
 
 	public event Action<ChatMessage>? MessageReceived;
@@ -51,7 +55,8 @@ internal sealed partial class TeamSpeakConnection(ILogger<TeamSpeakConnection> l
 		catch (VoiceConnectionException e)
 		{
 			// Usually a missing permission on the server, which does not keep the bot from playing.
-			LogDescriptionNotSet(e.Message);
+			if (Interlocked.Exchange(ref descriptionRefusedOn, open) != open)
+				LogDescriptionNotSet(e.Message);
 			throw;
 		}
 	}
@@ -160,7 +165,7 @@ internal sealed partial class TeamSpeakConnection(ILogger<TeamSpeakConnection> l
 	[LoggerMessage(LogLevel.Warning, "A chat message could not be sent: {Reason}")]
 	private partial void LogChatNotSent(string reason);
 
-	[LoggerMessage(LogLevel.Warning, "The description could not be set: {Reason}")]
+	[LoggerMessage(LogLevel.Warning, "The description could not be set, and is not reported again on this connection: {Reason}")]
 	private partial void LogDescriptionNotSet(string reason);
 
 	[LoggerMessage(LogLevel.Warning, "The server address could not be resolved")]

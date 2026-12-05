@@ -83,13 +83,19 @@ internal sealed class TestApp : IAsyncDisposable
 
 	private bool closed;
 
-	/// <summary>Closes the app. Again does nothing.</summary>
+	/// <summary>
+	/// Closes the app as its window does: asked on its thread, which must not wait for the closing. Again does nothing.
+	/// </summary>
 	public async ValueTask DisposeAsync()
 	{
 		if (closed)
 			return;
 		closed = true;
-		await ui.Run(Main.DisposeAsync().AsTask);
+		var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+		var mayEnd = await ui.Run(() => Main.MayEnd(ended.SetResult)).WaitAsync(HangGuard);
+		if (!mayEnd)
+			await ended.Task.WaitAsync(HangGuard);
+		Assert.True(await ui.Run(() => Main.MayEnd(() => Assert.Fail("The app was ended twice"))));
 		ui.Dispose();
 	}
 }

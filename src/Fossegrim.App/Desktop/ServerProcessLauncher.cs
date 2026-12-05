@@ -6,7 +6,8 @@ namespace Fossegrim.App.Desktop;
 
 /// <summary>
 /// Starts the server program that comes with the app, in desktop mode and without a window. Nothing ties it to the
-/// app: it keeps running when the app closes.
+/// app: it keeps running when the app closes. On Linux and macOS it leaves the session and the terminal of the app by
+/// itself, as soon as it starts.
 /// </summary>
 /// <param name="extraArguments">More arguments for the server, after the ones of desktop mode.</param>
 /// <param name="adjust">Changes the start further, for example its environment.</param>

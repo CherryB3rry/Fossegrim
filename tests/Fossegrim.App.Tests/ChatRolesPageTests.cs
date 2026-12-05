@@ -67,16 +67,19 @@ public sealed class ChatRolesPageTests : AppTest
 			return roles.SaveCommand.ExecuteAsync(null);
 		});
 		var alice = app.Read(() => roles.OnlineUsers.Single(user => user.Nickname == "Alice"));
+		Assert.True(app.Read(() => roles.HasNoDjUsers));
 
 		await app.Do(() => roles.MakeDjCommand.ExecuteAsync(alice));
 
 		Assert.Equal(["alice-unique-id="], (await server.RolesOf(Token, roles.Bot)).DjUsers);
 		Assert.Equal(["Alice"], app.Read(() => roles.DjUsers.Select(dj => dj.Name).ToList()));
 		Assert.True(app.Read(() => alice.IsDj));
+		Assert.False(app.Read(() => roles.HasNoDjUsers));
 		var dj = app.Read(() => roles.DjUsers.Single());
 		await app.Do(() => roles.RemoveDjCommand.ExecuteAsync(dj));
 		Assert.Empty((await server.RolesOf(Token, roles.Bot)).DjUsers!);
 		Assert.False(app.Read(() => alice.IsDj));
+		Assert.True(app.Read(() => roles.HasNoDjUsers));
 	}
 
 	[Fact]

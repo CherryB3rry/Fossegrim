@@ -3,7 +3,6 @@ using System.Text;
 using Fossegrim.Core.Settings;
 using Fossegrim.Media.Processes;
 using Fossegrim.Media.Tools;
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Fossegrim.Media.Tests;
@@ -24,6 +23,7 @@ public sealed class ToolManagerTests : IAsyncDisposable
 	private readonly FakeSearchPath searchPath = new();
 	private readonly FakeTimeProvider clock = new(new DateTimeOffset(2026, 11, 27, 12, 0, 0, TimeSpan.Zero));
 	private readonly MediaTools tools = new();
+	private readonly RecordingLogger<ToolManager> log = new();
 	private readonly ToolManager manager;
 
 	public ToolManagerTests()
@@ -33,7 +33,7 @@ public sealed class ToolManagerTests : IAsyncDisposable
 			? new ProcessResult(0, Encoding.UTF8.GetString(File.ReadAllBytes(request.FileName)).Split("echo ")[1], "")
 			: throw new Core.Media.MediaException(Core.Media.MediaProblem.ToolFailed, "yt-dlp could not be started"));
 		manager = new ToolManager(runner, new GitHubReleases(gitHub, clock), searchPath,
-			new ManagedYtDlp(directory, "yt-dlp_linux"), tools, clock, NullLogger<ToolManager>.Instance);
+			new ManagedYtDlp(directory, "yt-dlp_linux"), tools, clock, log);
 	}
 
 	private string ManagedFile => Path.Combine(directory, "yt-dlp");
@@ -64,6 +64,8 @@ public sealed class ToolManagerTests : IAsyncDisposable
 				$"https://github.com/yt-dlp/yt-dlp/releases/download/{Version}/yt-dlp_linux"],
 			gitHub.RequestedAddresses);
 		Assert.Equal([ManagedFile], Directory.GetFiles(directory));
+		// There was none before it.
+		Assert.Contains($"yt-dlp {Version} was downloaded", log.Messages);
 	}
 
 	[Fact]
@@ -137,6 +139,7 @@ public sealed class ToolManagerTests : IAsyncDisposable
 
 		Assert.Equal(Program, await File.ReadAllBytesAsync(ManagedFile, TestContext.Current.CancellationToken));
 		Assert.Equal(new ToolStatus(ToolState.Found, Version), manager.Status.YtDlp);
+		Assert.Contains($"yt-dlp {Version} was downloaded, in place of 2026.10.26", log.Messages);
 	}
 
 	[Fact]

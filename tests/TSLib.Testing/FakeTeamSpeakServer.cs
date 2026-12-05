@@ -66,6 +66,12 @@ public sealed class FakeTeamSpeakServer : IAsyncDisposable
 	/// <summary>The channel the client is in once it is connected, whichever one it asked for.</summary>
 	public ulong EntryChannel { get; set; } = 1;
 
+	/// <summary>
+	/// The commands the server refuses for missing permissions, by name, as a server does to a guest. Set before the
+	/// client sends them.
+	/// </summary>
+	public IReadOnlySet<string> Refused { get; set; } = new HashSet<string>();
+
 	/// <summary>Every command the client sent, as text, including the one in the handshake.</summary>
 	public IReadOnlyList<string> Commands => commands;
 
@@ -270,7 +276,9 @@ public sealed class FakeTeamSpeakServer : IAsyncDisposable
 		}
 
 		if (parameters.TryGetValue("return_code", out var returnCode))
-			SendCommand($"error id=0 msg=ok return_code={returnCode}");
+			SendCommand(Refused.Contains(NameOf(command))
+				? $"error id=2568 msg=insufficient\\sclient\\spermissions failed_permid=4 return_code={returnCode}"
+				: $"error id=0 msg=ok return_code={returnCode}");
 	}
 
 	private async Task TransferAsync()

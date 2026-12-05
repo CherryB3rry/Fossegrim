@@ -1,6 +1,5 @@
 using System.Threading.Channels;
 using Fossegrim.Core.Bots;
-using Microsoft.Extensions.Logging.Abstractions;
 using TSLib.Commands;
 using TSLib.Testing;
 
@@ -12,11 +11,15 @@ public sealed class TeamSpeakChatTests : IAsyncDisposable
 	private static readonly Secret Identity = new TeamSpeakIdentities().Create();
 
 	private readonly FakeTeamSpeakServer server = FakeTeamSpeakServer.Start();
-	private readonly IVoiceConnection connection =
-		new TeamSpeakConnectionFactory(NullLoggerFactory.Instance, TimeProvider.System).Create();
+	private readonly RecordingLoggers log = new();
+	private readonly IVoiceConnection connection;
 	private readonly Channel<ChatMessage> messages = Channel.CreateUnbounded<ChatMessage>();
 
-	public TeamSpeakChatTests() => connection.MessageReceived += message => messages.Writer.TryWrite(message);
+	public TeamSpeakChatTests()
+	{
+		connection = new TeamSpeakConnectionFactory(log, TimeProvider.System).Create();
+		connection.MessageReceived += message => messages.Writer.TryWrite(message);
+	}
 
 	[Fact]
 	public async Task MessagesInTheChannelAndToTheBotAreReceived()
@@ -157,6 +160,34 @@ public sealed class TeamSpeakChatTests : IAsyncDisposable
 	}
 
 	[Fact]
+	public async Task RefusedDescriptionIsLoggedOncePerConnection()
+	{
+		server.Refused = new HashSet<string> { "clientedit" };
+		await Connect();
+
+		for (var track = 0; track < 3; track++)
+			await Assert.ThrowsAsync<VoiceConnectionException>(() =>
+				connection.SetDescriptionAsync($"Track {track}", TestContext.Current.CancellationToken));
+
+		Assert.Contains("insufficient client permissions", Assert.Single(DescriptionWarnings()));
+
+		// The fake server takes one connection only; another one is the next connection as well.
+		await using var next = FakeTeamSpeakServer.Start();
+		next.Refused = new HashSet<string> { "clientedit" };
+		await connection.DisconnectAsync(TestContext.Current.CancellationToken);
+		await Connect(next);
+		await Assert.ThrowsAsync<VoiceConnectionException>(() =>
+			connection.SetDescriptionAsync("Track 3", TestContext.Current.CancellationToken));
+
+		Assert.Equal(2, DescriptionWarnings().Count);
+		// While the server is still there to let go of it.
+		await connection.DisconnectAsync(TestContext.Current.CancellationToken);
+
+		List<string> DescriptionWarnings() =>
+			[.. log.Warnings.Where(warning => warning.StartsWith("The description could not be set", StringComparison.Ordinal))];
+	}
+
+	[Fact]
 	public async Task NothingIsSentWhileNotConnected()
 	{
 		await connection.SendChatAsync(ChatTarget.Channel.Instance, "hello", TestContext.Current.CancellationToken);
@@ -165,11 +196,13 @@ public sealed class TeamSpeakChatTests : IAsyncDisposable
 		Assert.Empty(server.Commands);
 	}
 
-	private async Task Connect()
+	/// <param name="to">The server to connect to; <c>null</c> for the one of the test.</param>
+	private async Task Connect(FakeTeamSpeakServer? to = null)
 	{
 		using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
 		timeout.CancelAfter(TimeSpan.FromSeconds(10));
-		await connection.ConnectAsync(new ConnectionSettings(server.Address, "Music", null, Identity, null, null), timeout.Token);
+		await connection.ConnectAsync(new ConnectionSettings((to ?? server).Address, "Music", null, Identity, null, null),
+			timeout.Token);
 	}
 
 	private async Task<ChatMessage> NextMessage() =>

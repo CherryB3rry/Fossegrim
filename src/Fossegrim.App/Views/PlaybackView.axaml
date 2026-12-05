@@ -4,7 +4,8 @@
              xmlns:t="using:Fossegrim.App.Texts"
              x:Class="Fossegrim.App.Views.PlaybackView"
              x:DataType="bots:PlaybackViewModel">
-    <StackPanel Spacing="8" Margin="0,8,0,0">
+    <!-- While the server cannot be reached, the last state stays in sight, but nothing can be asked of it. -->
+    <StackPanel Spacing="8" Margin="0,8,0,0" IsEnabled="{Binding IsKnown}">
         <!-- The current track, with its progress. -->
         <TextBlock Text="{x:Static t:AppTexts.PlaybackNothingPlaying}" Opacity="0.7"
                    IsVisible="{Binding Current, Converter={x:Static ObjectConverters.IsNull}}"/>

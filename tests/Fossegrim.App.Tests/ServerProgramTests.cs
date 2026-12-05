@@ -53,6 +53,40 @@ public sealed class ServerProgramTests : IDisposable
 	}
 
 	[Fact]
+	public async Task OnLinuxTheServerLeavesTheSessionAndTheStreamsOfTheApp()
+	{
+		if (!OperatingSystem.IsLinux())
+			Assert.Skip("The session and the streams of a process are read from /proc, which only Linux has.");
+		var cancellation = TestContext.Current.CancellationToken;
+		var launcher = new Recording(new ServerProcessLauncher(ProgramFile, ["--listen", $"127.0.0.1:{port}"], Offline));
+		var local = new LocalServer(new DesktopEnvironment(directory.NewPath("data"), port, launcher, new FakeAutostart()),
+			TimeProvider.System);
+
+		await local.EnsureRunning(cancellation);
+		var process = Assert.IsType<ServerProcessLauncher.StartedProcess>(launcher.Started).Process;
+		try
+		{
+			// Ctrl+C in a terminal reaches its process group, and closing it the session: neither is the one of the app.
+			Assert.Equal(process.Id, SessionOf(process.Id.ToString()));
+			Assert.NotEqual(SessionOf("self"), SessionOf(process.Id.ToString()));
+			Assert.Equal("/dev/null", new FileInfo($"/proc/{process.Id}/fd/0").LinkTarget);
+		}
+		finally
+		{
+			process.Kill();
+			await process.WaitForExitAsync(cancellation);
+			process.Dispose();
+		}
+	}
+
+	/// <summary>The session of the process, from the fields of /proc after its name, which may hold anything.</summary>
+	private static int SessionOf(string process)
+	{
+		var stat = File.ReadAllText($"/proc/{process}/stat");
+		return int.Parse(stat[(stat.LastIndexOf(')') + 2)..].Split(' ')[3], System.Globalization.CultureInfo.InvariantCulture);
+	}
+
+	[Fact]
 	public void TheServerIsFoundInTheFolderOfTheApp()
 	{
 		var app = directory.NewPath("app");

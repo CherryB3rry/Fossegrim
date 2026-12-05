@@ -39,6 +39,9 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 		{
 			if (change.PropertyName == nameof(ServerLink.State))
 			{
+				if (State != LinkState.Live)
+					foreach (var bot in Bots)
+						bot.Forget();
 				OnPropertyChanged(nameof(State));
 				OnPropertyChanged(nameof(StateText));
 				OnPropertyChanged(nameof(CanPairAgain));
@@ -61,10 +64,19 @@ internal sealed partial class BotListViewModel : ObservableObject, IEventClient,
 
 	public LinkState State => link.State;
 
+	/// <summary>
+	/// Whether the server was stopped on purpose, from the app on its machine, and has not been started again. The link
+	/// keeps trying, so that it finds the server once it is started some other way.
+	/// </summary>
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(StateText))]
+	public partial bool ServerStopped { get; set; }
+
 	public string StateText => State switch
 	{
 		LinkState.Connecting => AppTexts.LinkConnecting,
 		LinkState.Live => AppTexts.LinkLive,
+		LinkState.Reconnecting when ServerStopped => AppTexts.LinkServerStopped,
 		LinkState.Reconnecting => AppTexts.LinkReconnecting,
 		LinkState.TokenRefused => AppTexts.LinkTokenRefused,
 		_ => AppTexts.LinkCertificateRefused,

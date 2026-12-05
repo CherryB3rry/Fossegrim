@@ -12,6 +12,8 @@
         <!-- The server has no files to serve and does not run in IIS. -->
         <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>
         <IsTransformWebConfigDisabled>true</IsTransformWebConfigDisabled>
+        <!-- For the calls into the C library that give the server of the app a session of its own. -->
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     </PropertyGroup>
 
     <!--

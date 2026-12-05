@@ -27,7 +27,8 @@ public sealed class App : Application
 				Desktop = Desktop.ThisMachine.Desktop(),
 			});
 			desktop.MainWindow = new MainWindow { DataContext = main };
-			desktop.ShutdownRequested += (_, _) => main.DisposeAsync().AsTask().GetAwaiter().GetResult();
+			// Waiting here would hold up the UI thread, which the closing needs; the app ends once it is done.
+			desktop.ShutdownRequested += (_, request) => request.Cancel = !main.MayEnd(() => desktop.Shutdown());
 			_ = main.StartAsync();
 		}
 		base.OnFrameworkInitializationCompleted();

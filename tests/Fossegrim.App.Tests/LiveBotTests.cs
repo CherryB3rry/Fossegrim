@@ -1,4 +1,5 @@
 using Fossegrim.App.Bots;
+using Fossegrim.App.Texts;
 using Fossegrim.Contracts;
 
 namespace Fossegrim.App.Tests;
@@ -63,6 +64,42 @@ public sealed class LiveBotTests : AppTest
 		await server.Connect(Token, id);
 		await app.Shows(() => Bots(app).Single().State, state => state == ConnectionState.Connected);
 		Assert.Equal(1, StateLoads(server, id) - loadsBefore);
+	}
+
+	[Fact]
+	public async Task WhileTheServerCannotBeReachedTheBotIsShownAsUnknown()
+	{
+		var server = await StartServer();
+		await using var network = new TcpRelay(server.Address.Port);
+		await PairAndClose(server.LinkTo(network.Port));
+		await server.CreateConnectedBot(Token);
+		var app = await StartApp();
+		var bot = await app.Shows(() => Bots(app).SingleOrDefault(), b => b is { State: ConnectionState.Connected, IsKnown: true });
+		Assert.True(app.Read(() => bot!.Playback.IsKnown));
+
+		network.Cut();
+
+		await app.Shows(() => bot!.IsKnown, known => !known);
+		Assert.Equal(AppTexts.BotStateUnknown, app.Read(() => bot!.StateText));
+		Assert.False(app.Read(() => bot!.CanConnect || bot.CanDisconnect || bot.Playback.IsKnown));
+
+		network.Restore();
+
+		await app.Shows(() => bot!.IsKnown, known => known);
+		Assert.True(app.Read(() => bot!.CanDisconnect && bot.Playback.IsKnown));
+	}
+
+	[Fact]
+	public async Task ClosingTheAppDoesNotWaitOnItsOwnThread()
+	{
+		var server = await StartServer();
+		await PairAndClose(server.Link);
+		await server.CreateConnectedBot(Token);
+		var app = await StartApp();
+		await app.Shows(() => app.BotList.State, state => state == LinkState.Live);
+
+		// Closes the app as its window does, on the thread of the app; it fails if that waits for the closing.
+		await app.DisposeAsync();
 	}
 
 	private static IReadOnlyList<BotViewModel> Bots(TestApp app) => [.. app.BotList.Bots];

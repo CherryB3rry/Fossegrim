@@ -49,7 +49,10 @@ internal sealed partial class ChatRolesViewModel(ServerApi api, Guid bot, Func<T
 	[ObservableProperty]
 	public partial bool ChannelOnly { get; set; }
 
-	/// <summary>Whether Listeners may add to the queue with <c>!play</c>.</summary>
+	/// <summary>
+	/// Whether Listeners may add to the queue with <c>!play</c>. Only selected groups and users have Listeners: with
+	/// everyone, every user is a DJ.
+	/// </summary>
 	[ObservableProperty]
 	public partial bool ListenersMayPlay { get; set; }
 
@@ -64,6 +67,9 @@ internal sealed partial class ChatRolesViewModel(ServerApi api, Guid bot, Func<T
 
 	/// <summary>The DJ users, by nickname while they are online, else by unique ID.</summary>
 	public ObservableCollection<DjUserViewModel> DjUsers { get; } = [];
+
+	/// <summary>Whether no user is a DJ by name, so that the page says how to make one.</summary>
+	public bool HasNoDjUsers => DjUsers.Count == 0;
 
 	/// <summary>
 	/// Whether the groups and users of the TeamSpeak server are unknown, because the bot is not connected to it.
@@ -96,6 +102,7 @@ internal sealed partial class ChatRolesViewModel(ServerApi api, Guid bot, Func<T
 			return Task.CompletedTask;
 		user.IsDj = true;
 		DjUsers.Add(new DjUserViewModel(user.UniqueId, user.Nickname));
+		OnPropertyChanged(nameof(HasNoDjUsers));
 		return Save();
 	}
 
@@ -103,6 +110,7 @@ internal sealed partial class ChatRolesViewModel(ServerApi api, Guid bot, Func<T
 	private Task RemoveDj(DjUserViewModel dj)
 	{
 		DjUsers.Remove(dj);
+		OnPropertyChanged(nameof(HasNoDjUsers));
 		foreach (var user in OnlineUsers.Where(user => user.UniqueId == dj.UniqueId))
 			user.IsDj = false;
 		return Save();
@@ -133,6 +141,7 @@ internal sealed partial class ChatRolesViewModel(ServerApi api, Guid bot, Func<T
 		DjUsers.Clear();
 		foreach (var id in djUsers)
 			DjUsers.Add(new DjUserViewModel(id, online.FirstOrDefault(user => user.UniqueId == id)?.Nickname ?? id));
+		OnPropertyChanged(nameof(HasNoDjUsers));
 	}
 
 	[RelayCommand]

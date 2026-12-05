@@ -1,6 +1,7 @@
 using System.Net.Http;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Fossegrim.App.Bots;
 using Fossegrim.App.Connection;
 using Fossegrim.App.Pairing;
 using Fossegrim.App.Texts;
@@ -8,8 +9,9 @@ using Fossegrim.App.Texts;
 namespace Fossegrim.App.Desktop;
 
 /// <summary>
-/// The server that the app runs on this machine: whether it runs, and the buttons to stop and start it. Lives on the
-/// UI thread.
+/// The server that the app runs on this machine: whether it runs, and the buttons to stop and start it. While the app
+/// shows its bots, whether it runs follows the connection to it, so that a server started or ended some other way is
+/// shown as it is. Lives on the UI thread.
 /// </summary>
 /// <param name="paired">The server this device is paired with now, if any.</param>
 /// <param name="pairWithAnotherServer">Shows the pairing for a server on another machine.</param>
@@ -56,6 +58,28 @@ internal sealed partial class DesktopViewModel(
 	[ObservableProperty]
 	[NotifyPropertyChangedFor(nameof(StateText), nameof(CanStopServer))]
 	public partial bool IsRunning { get; private set; }
+
+	/// <summary>Whether the server was stopped from here and has not run since.</summary>
+	[ObservableProperty]
+	public partial bool WasStopped { get; private set; }
+
+	partial void OnIsRunningChanged(bool value)
+	{
+		if (value)
+			WasStopped = false;
+	}
+
+	/// <summary>
+	/// The connection of the bots page to this server changed. A server that answers runs; one that is lost no longer
+	/// does, as far as the app knows, whether it was stopped, ended or crashed.
+	/// </summary>
+	public void Follow(LinkState link)
+	{
+		if (link == LinkState.Reconnecting)
+			IsRunning = false;
+		else if (link != LinkState.Connecting)
+			IsRunning = true;
+	}
 
 	/// <summary>Whether this device is an Owner of the server, as the bots page knows it now.</summary>
 	[ObservableProperty]
@@ -121,6 +145,7 @@ internal sealed partial class DesktopViewModel(
 		}
 		await Server.WaitUntilStopped(CancellationToken.None);
 		IsRunning = false;
+		WasStopped = true;
 	});
 
 	/// <summary>For a bot on another machine. The server on this one keeps running until it is stopped.</summary>

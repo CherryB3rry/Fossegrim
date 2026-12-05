@@ -81,13 +81,29 @@ internal sealed partial class PlaybackViewModel(Guid bot, ServerApi api, TimePro
 	[ObservableProperty]
 	public partial string? Problem { get; private set; }
 
+	/// <inheritdoc cref="BotViewModel.IsKnown"/>
+	[ObservableProperty]
+	public partial bool IsKnown { get; private set; }
+
 	/// <inheritdoc cref="BotViewModel.ForgetVersions"/>
 	public void ForgetVersions() => queueVersion = playerVersion = long.MinValue;
 
+	/// <inheritdoc cref="BotViewModel.Apply(BotState)"/>
 	public void Apply(BotState state)
 	{
 		ApplyQueue(state.Version, state.Queue);
 		ApplyPlayer(state.Version, state.Player);
+		IsKnown = true;
+	}
+
+	/// <summary>
+	/// The server cannot be reached: the position no longer moves on, and nothing can be asked of the player until its
+	/// state is loaded again.
+	/// </summary>
+	public void Forget()
+	{
+		IsKnown = false;
+		StopTicking();
 	}
 
 	public void Apply(QueueChanged change) => ApplyQueue(change.Version, change.Queue);
@@ -173,7 +189,9 @@ internal sealed partial class PlaybackViewModel(Guid bot, ServerApi api, TimePro
 			return;
 		playerVersion = version;
 		// A change of the volume alone tells the position that arrived already; the bar keeps moving from where it is.
-		var movedOn = player.State != State || player.Current?.Id != Current?.Id || player.Position != toldPosition;
+		// A bar that stands still, also one that stopped while the server could not be reached, starts from the told one.
+		var movedOn = ticking is null || player.State != State || player.Current?.Id != Current?.Id
+			|| player.Position != toldPosition;
 		State = player.State;
 		Current = player.Current is { } current ? Entry(current) : null;
 		if (movedOn)

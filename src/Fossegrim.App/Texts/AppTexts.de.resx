@@ -36,12 +36,14 @@
   <data name="LinkConnecting" xml:space="preserve"><value>Verbinde mit dem Server…</value></data>
   <data name="LinkLive" xml:space="preserve"><value>Mit dem Server verbunden</value></data>
   <data name="LinkReconnecting" xml:space="preserve"><value>Verbindung zum Server verloren. Versuche es erneut…</value></data>
+  <data name="LinkServerStopped" xml:space="preserve"><value>Der Bot auf diesem PC wurde gestoppt. Starte ihn wieder, um die Bots zu steuern.</value></data>
   <data name="LinkTokenRefused" xml:space="preserve"><value>Dieses Gerät ist nicht mehr mit dem Server gekoppelt.</value></data>
   <data name="DeviceNoLongerPaired" xml:space="preserve"><value>Dieses Gerät wurde vom Server entfernt. Kopple es erneut, um die Bots zu nutzen.</value></data>
   <data name="LinkCertificateRefused" xml:space="preserve"><value>Der Server hat ein anderes Zertifikat vorgelegt als beim Koppeln dieses Geräts. Die Verbindung wurde abgelehnt, es wurde nichts gesendet.</value></data>
   <data name="LinkNotPaired" xml:space="preserve"><value>Der Server kennt dieses Gerät nicht mehr. Kopple es erneut.</value></data>
   <data name="PairAgainButton" xml:space="preserve"><value>Erneut koppeln</value></data>
   <data name="TryAgainButton" xml:space="preserve"><value>Erneut versuchen</value></data>
+  <data name="BotStateUnknown" xml:space="preserve"><value>Zustand unbekannt, solange der Server nicht erreichbar ist</value></data>
   <data name="BotStopped" xml:space="preserve"><value>Gestoppt</value></data>
   <data name="BotConnecting" xml:space="preserve"><value>Verbindet</value></data>
   <data name="BotConnected" xml:space="preserve"><value>Verbunden</value></data>
@@ -104,9 +106,12 @@
   <data name="RolesSelected" xml:space="preserve"><value>Ausgewählte Gruppen und Benutzer</value></data>
   <data name="RolesNobody" xml:space="preserve"><value>Niemand, nur die App</value></data>
   <data name="RolesChannelOnly" xml:space="preserve"><value>Nur Benutzer im Channel des Bots</value></data>
+  <data name="RolesChannelOnlyExplained" xml:space="preserve"><value>Es zählt der Channel, in dem der Benutzer ist, nicht wo er die Nachricht schreibt. Solange das aus ist, können Benutzer in jedem Channel des Servers den Bot steuern.</value></data>
   <data name="RolesListenersMayPlay" xml:space="preserve"><value>Zuhörer dürfen !play benutzen</value></data>
+  <data name="RolesListenersExplained" xml:space="preserve"><value>Zuhörer sind alle Benutzer, die weder in einer DJ-Gruppe noch DJ-Benutzer sind. Sie sehen, was läuft und was in der Warteschlange steht, und dürfen nur überspringen oder entfernen, was sie selbst hinzugefügt haben.</value></data>
   <data name="RolesDjGroups" xml:space="preserve"><value>DJ-Gruppen</value></data>
   <data name="RolesDjUsers" xml:space="preserve"><value>DJ-Benutzer</value></data>
+  <data name="RolesNoDjUsers" xml:space="preserve"><value>Noch keine. Wer online ist, kann unter „Gerade online“ zum DJ gemacht werden.</value></data>
   <data name="RolesOnlineUsers" xml:space="preserve"><value>Gerade online</value></data>
   <data name="RolesMakeDj" xml:space="preserve"><value>Zum DJ machen</value></data>
   <data name="RolesRemoveDj" xml:space="preserve"><value>Entfernen</value></data>

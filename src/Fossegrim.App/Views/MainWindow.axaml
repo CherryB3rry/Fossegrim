@@ -6,6 +6,7 @@
         x:Class="Fossegrim.App.Views.MainWindow"
         x:DataType="app:MainViewModel"
         Title="{x:Static t:AppTexts.WindowTitle}"
+        Icon="/Assets/fossegrim.png"
         Width="720" Height="560" MinWidth="420" MinHeight="360">
     <views:MainView/>
 </Window>
