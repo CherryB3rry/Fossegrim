@@ -78,7 +78,7 @@ public sealed class ChatTextsTests
 		Refusal.BotNotFound, Refusal.InvalidServerAddress, Refusal.InvalidNickname, Refusal.InvalidChannel,
 		Refusal.InvalidPassword, Refusal.InvalidIdentity, Refusal.DeviceNotFound, Refusal.InvalidDeviceName,
 		Refusal.OwnerCannotBeDemoted, Refusal.LastOwner, Refusal.InvalidPlaylistLimit, Refusal.InvalidToolPath,
-		Refusal.InvalidChatRoles,
+		Refusal.InvalidChatRoles, Refusal.InvalidPosition,
 	];
 
 	[Theory]
@@ -99,14 +99,29 @@ public sealed class ChatTextsTests
 	{
 		var texts = new ChatTexts();
 
-		Assert.Equal("Hinzugefügt: Me at the zoo (0:19), Platz 3", texts.Format(new ChatNotice.Added(Zoo, 3), Language.German));
+		Assert.Equal("Hinzugefügt: Me at the zoo (0:\u206019), Platz 3", texts.Format(new ChatNotice.Added(Zoo, 3), Language.German));
 		Assert.Equal("Das darfst du nicht.", texts.Format(new ChatNotice.Refused(Refusal.Forbidden), Language.German));
 		Assert.Equal(
 			"Me at the zoo übersprungen: Der Stream ist abgebrochen.",
 			texts.Format(new ChatNotice.TrackFailed(Zoo, new MediaFailure(MediaProblem.StreamBroke, "The stream broke off.")), Language.German));
 		Assert.Equal(
-			"Warteschlange (1):\n1. Me at the zoo (0:19), gewünscht von Alice",
+			"Warteschlange (1):\n1. Me at the zoo (0:\u206019), gewünscht von Alice",
 			texts.Format(new ChatNotice.Queue([Item], 1), Language.German));
+	}
+
+	[Theory]
+	[InlineData(19, "0:⁠19")]
+	[InlineData(185, "3:⁠05")]
+	[InlineData(11156, "3:⁠05:⁠56")]
+	public void DurationsKeepTheClientFromMakingEmoticonsOfThem(int seconds, string written)
+	{
+		var texts = new ChatTexts();
+		var track = Zoo with { Duration = TimeSpan.FromSeconds(seconds) };
+
+		var text = texts.Format(new ChatNotice.Added(track, 1), Language.English);
+
+		Assert.Equal($"Added: Me at the zoo ({written}), position 1", text);
+		Assert.DoesNotContain(":0", text, StringComparison.Ordinal);
 	}
 
 	[Fact]

@@ -10,6 +10,7 @@ public sealed class PlaybackTests : AppTest
 {
 	private const string Zoo = "https://www.youtube.com/watch?v=jNQXAC9IVRw";
 	private const string Next = "https://youtu.be/dQw4w9WgXcQ";
+	private const string Third = "https://youtu.be/9bZkp7q19f0";
 
 	[Fact]
 	public async Task EnqueuedLinkShowsAsResolvingThenWithItsTitle()
@@ -214,6 +215,80 @@ public sealed class PlaybackTests : AppTest
 		await app.Shows(() => server.Voice.Connection.FakeAudio.Volume, volume => volume == 20);
 		Clock.Advance(TimeSpan.FromSeconds(0.2));
 		await app.Shows(() => bot.Playback.Position, position => position == TimeSpan.FromSeconds(10.8));
+	}
+
+	[Fact]
+	public async Task ItemIsMovedUpAndDownInTheQueue()
+	{
+		var (server, app, bot) = await StartWithBot();
+		await Playing(server, app, bot, Zoo, "Me at the zoo");
+		server.Media.Add(Next, "Never Gonna Give You Up", TimeSpan.FromSeconds(213));
+		server.Media.Add(Third, "Gangnam Style", TimeSpan.FromSeconds(253));
+		await Enqueue(app, bot, Next);
+		await Enqueue(app, bot, Third);
+		var queue = await app.Shows(() => bot.Playback.Queue, items => items.Count == 2 && items.All(item => !item.IsResolving));
+		Assert.False(app.Read(() => queue[0].MoveUpCommand.CanExecute(null)));
+		Assert.False(app.Read(() => queue[1].MoveDownCommand.CanExecute(null)));
+
+		await app.Do(() => queue[1].MoveUpCommand.ExecuteAsync(null));
+
+		await app.Shows(() => bot.Playback.Queue.Select(item => item.Title).ToList(),
+			titles => titles is ["Gangnam Style", "Never Gonna Give You Up"]);
+		await app.Do(() => app.Read(() => bot.Playback.Queue[0]).MoveDownCommand.ExecuteAsync(null));
+		await app.Shows(() => bot.Playback.Queue.Select(item => item.Title).ToList(),
+			titles => titles is ["Never Gonna Give You Up", "Gangnam Style"]);
+		Assert.Null(app.Read(() => bot.Playback.Problem));
+	}
+
+	[Fact]
+	public async Task TrackGoesOnWhereTheSliderIsLetGo()
+	{
+		var (server, app, bot) = await StartWithBot();
+		await Playing(server, app, bot, Zoo, "Me at the zoo", TimeSpan.FromMinutes(3));
+		await server.Media.NextOpened();
+		Assert.True(app.Read(() => bot.Playback.CanSeek));
+
+		app.Read(() =>
+		{
+			bot.Playback.BeginSeek();
+			bot.Playback.PositionSeconds = 30;
+			bot.Playback.PositionSeconds = 60;
+			return 0;
+		});
+		// While it is held, the clock does not move it, and nothing is sent.
+		Clock.Advance(TimeSpan.FromSeconds(1));
+		Assert.Equal(("1:00", 0), app.Read(() => (bot.Playback.PositionText, server.Media.OpenedCount - 1)));
+
+		app.Read(() =>
+		{
+			bot.Playback.EndSeek();
+			return 0;
+		});
+
+		Assert.Equal(TimeSpan.FromSeconds(60), (await server.Media.NextOpened()).Start);
+		await app.Shows(() => bot.Playback.State, state => state == PlayerState.Starting);
+		Assert.Equal(TimeSpan.FromSeconds(60), app.Read(() => bot.Playback.Position));
+	}
+
+	[Fact]
+	public async Task ClickOnTheSliderGoesThereAtOnce()
+	{
+		var (server, app, bot) = await StartWithBot();
+		await Playing(server, app, bot, Zoo, "Me at the zoo", TimeSpan.FromMinutes(3));
+		await server.Media.NextOpened();
+
+		app.Read(() => bot.Playback.PositionSeconds = 90);
+
+		Assert.Equal(TimeSpan.FromSeconds(90), (await server.Media.NextOpened()).Start);
+		Assert.Null(app.Read(() => bot.Playback.Problem));
+	}
+
+	[Fact]
+	public async Task NothingCanBeSoughtWhileNothingPlays()
+	{
+		var (_, app, bot) = await StartWithBot();
+
+		Assert.False(app.Read(() => bot.Playback.CanSeek));
 	}
 
 	[Fact]

@@ -117,6 +117,13 @@ internal sealed class Database(DataDirectory directory)
 			PRIMARY KEY (bot_id, unique_id)
 		) STRICT;
 		""",
+		"""
+		ALTER TABLE bots ADD COLUMN connect_on_start INTEGER NOT NULL DEFAULT 1;
+		ALTER TABLE bots ADD COLUMN volume INTEGER NOT NULL DEFAULT 50;
+		ALTER TABLE bots ADD COLUMN current_item TEXT;
+		ALTER TABLE bots ADD COLUMN current_position_ms INTEGER;
+		ALTER TABLE bots ADD COLUMN current_paused INTEGER;
+		""",
 	];
 
 	// No pooling: the server and the pair command use the same file from two processes,

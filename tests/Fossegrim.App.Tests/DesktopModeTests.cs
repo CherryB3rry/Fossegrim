@@ -31,6 +31,33 @@ public sealed class DesktopModeTests : AppTest
 	}
 
 	[Fact]
+	public async Task ClosingTheAppStopsTheServerWhenTheUserWantsThat()
+	{
+		var app = await StartDesktopApp();
+		var server = await LocalServers.Last;
+		await app.Shows(() => app.Desktop.CanStopServer, can => can);
+		app.Read(() => app.Desktop.StopsWithApp = true);
+
+		await app.DisposeAsync();
+
+		Assert.True(server.Stopping);
+	}
+
+	[Fact]
+	public async Task WhetherTheServerStopsWithTheAppIsKeptForTheNextStart()
+	{
+		var first = await StartDesktopApp();
+		Assert.False(first.Read(() => first.Desktop.StopsWithApp));
+		first.Read(() => first.Desktop.StopsWithApp = true);
+		await first.DisposeAsync();
+
+		var app = await StartDesktopApp();
+
+		Assert.True(app.Read(() => app.Desktop.StopsWithApp));
+		Assert.Null(app.Read(() => app.Desktop.Problem));
+	}
+
+	[Fact]
 	public async Task NextStartConnectsToTheRunningServer()
 	{
 		await (await StartDesktopApp()).DisposeAsync();

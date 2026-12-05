@@ -93,4 +93,10 @@ public enum Refusal
 
 	/// <summary>The bot is not on its server.</summary>
 	NotConnected,
+
+	/// <summary>
+	/// A place in the queue counts from 0, and a position in a track goes from 0 to its end. A track whose length is not
+	/// known, such as a live stream, has no position to go to.
+	/// </summary>
+	InvalidPosition,
 }

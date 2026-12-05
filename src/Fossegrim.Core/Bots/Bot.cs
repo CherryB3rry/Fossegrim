@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 using System.Threading.Channels;
 using Fossegrim.Core.Media;
@@ -67,7 +68,7 @@ internal sealed partial class Bot
 	private volatile ConnectionAttempt? openAttempt;
 
 	/// <param name="runtime">What the bot was doing when the server stopped last.</param>
-	/// <param name="queue">The queue as it was when the server stopped last.</param>
+	/// <param name="queue">The queue as it was when the server stopped last, with the item that played first.</param>
 	/// <param name="history">The last played tracks, newest first.</param>
 	/// <param name="chatReceived">Hears every chat message to the bot, on any thread.</param>
 	public Bot(Guid id, BotConfiguration configuration, BotRuntime runtime, IReadOnlyList<QueueItem> queue,
@@ -79,10 +80,22 @@ internal sealed partial class Bot
 		this.voice = voice;
 		(events, errors, media, audioSources, texts, settings, time) = dependencies;
 		configuring = Task.FromResult(configuration);
-		(shouldConnect, lastChannel) = storedRuntime = runtime;
-		state = new BotState(id, 1, configuration.Settings.Nickname, new BotConnection(ConnectionState.Stopped),
-			new PlayerView(PlayerState.Idle, null, PlayerView.DefaultVolume), [.. queue]);
-		storedQueue = (null, state.Queue);
+		(shouldConnect, lastChannel, var volume, var current) = storedRuntime = runtime;
+		// Stored as it is from the first message on, so that the next start of the server knows it was not connected.
+		shouldConnect &= configuration.Settings.ConnectOnStart;
+		var player = new PlayerView(PlayerState.Idle, null, Math.Clamp(volume, 0, PlayerView.MaxVolume));
+		var waiting = queue.ToImmutableList();
+		// The item that played goes on where it was, as after a lost connection: by itself once the bot is connected,
+		// unless someone had paused it.
+		if (current is not null && waiting is [{ IsResolved: true } first, ..] && first.Id == current.Item)
+		{
+			player = new PlayerView(PlayerState.Paused, first, player.Volume) { Position = current.Position };
+			waiting = waiting.RemoveAt(0);
+			resumeOnConnect = !current.PausedByUser;
+			announced = true;
+		}
+		state = new BotState(id, 1, configuration.Settings.Nickname, new BotConnection(ConnectionState.Stopped), player, waiting);
+		storedQueue = (state.Player.Current, state.Queue);
 		this.history = [.. history];
 		voice.ConnectionChanged += OnConnectionChanged;
 		voice.MessageReceived += message => chatReceived(id, message);
@@ -188,6 +201,7 @@ internal sealed partial class Bot
 			await foreach (var message in mailbox.Reader.ReadAllAsync(stopping.Token))
 			{
 				HandleSafely(message);
+				FetchNextStream();
 				Store();
 			}
 		}
@@ -195,8 +209,9 @@ internal sealed partial class Bot
 		{
 			// Asked to stop.
 		}
-		// The bot is still supposed to be connected when the server starts again.
+		// The bot is still supposed to be connected when the server starts again, and what played goes on where it is.
 		EndConnection(new BotConnection(ConnectionState.Stopped));
+		Store();
 		await StopPlaybackAsync();
 		await voiceWork;
 		await configuring;
@@ -288,6 +303,14 @@ internal sealed partial class Bot
 			command.Reply.SetResult(HandleVolume(volume));
 			break;
 
+		case BotMessage.Move(var item, var position) move:
+			move.Reply.SetResult(HandleMove(item, position));
+			break;
+
+		case BotMessage.Seek(var current, var position) seek:
+			seek.Reply.SetResult(HandleSeek(current, position));
+			break;
+
 		case BotMessage.Skip skip:
 			skip.Reply.SetResult(HandleSkip(skip.Current, skip.OnlyOf));
 			break;
@@ -304,8 +327,8 @@ internal sealed partial class Bot
 			OnNotResolved(item, reason);
 			break;
 
-		case BotMessage.StreamOpened(var start, var source):
-			OnStreamOpened(start, source);
+		case BotMessage.StreamOpened(var start, var source, var stream):
+			OnStreamOpened(start, source, stream);
 			break;
 
 		case BotMessage.StreamFailed(var start, var reason):
@@ -446,7 +469,7 @@ internal sealed partial class Bot
 
 	private void StoreRuntime()
 	{
-		var current = new BotRuntime(shouldConnect, lastChannel);
+		var current = new BotRuntime(shouldConnect, lastChannel, state.Player.Volume, CurrentItemToKeep());
 		if (current == storedRuntime)
 			return;
 		storedRuntime = current;

@@ -31,6 +31,10 @@
                 <TextBox Text="{Binding Nickname}" MaxLength="30"/>
                 <TextBlock Text="{x:Static t:AppTexts.FieldChannel}" FontSize="12" TextWrapping="Wrap"/>
                 <TextBox Text="{Binding Channel}"/>
+                <ToggleSwitch Content="{x:Static t:AppTexts.SettingsConnectOnStart}" IsChecked="{Binding ConnectOnStart}"
+                              Margin="0,6,0,0"/>
+                <TextBlock Text="{x:Static t:AppTexts.SettingsConnectOnStartHint}" FontSize="12" TextWrapping="Wrap"
+                           Opacity="0.8"/>
 
                 <Separator Margin="0,8"/>
                 <DockPanel>

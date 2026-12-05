@@ -127,7 +127,14 @@ internal sealed class ChatTexts : IChatTexts
 	/// <summary>The title, or the link while it is not known.</summary>
 	private static string NameOf(QueueItem item) => item.Track?.Title ?? item.Link;
 
-	/// <summary>3:45, or 1:02:03 from an hour on.</summary>
+	/// <summary>
+	/// An invisible character that keeps what is on both sides of it together. After a colon, it keeps the TeamSpeak
+	/// client from reading the colon and the digit after it as an emoticon, such as <c>:0</c> in <c>3:05:56</c>.
+	/// </summary>
+	internal const char WordJoiner = '⁠';
+
+	/// <summary>3:45, or 1:02:03 from an hour on, with a <see cref="WordJoiner"/> after each colon.</summary>
 	private static string Duration(TimeSpan duration) => duration.ToString(
-		duration >= TimeSpan.FromHours(1) ? @"h\:mm\:ss" : @"m\:ss", CultureInfo.InvariantCulture);
+		duration >= TimeSpan.FromHours(1) ? @"h\:mm\:ss" : @"m\:ss", CultureInfo.InvariantCulture)
+		.Replace(":", $":{WordJoiner}", StringComparison.Ordinal);
 }

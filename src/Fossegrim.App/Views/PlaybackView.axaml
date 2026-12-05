@@ -16,7 +16,11 @@
                            VerticalAlignment="Center"/>
                 <TextBlock DockPanel.Dock="Right" Text="{Binding Current.DurationText, FallbackValue=''}" FontSize="12"
                            Margin="8,0,0,0" VerticalAlignment="Center"/>
-                <ProgressBar Minimum="0" Maximum="1" Value="{Binding Progress}" VerticalAlignment="Center"/>
+                <!-- Shows the progress, and goes to another position where it is clicked or let go. -->
+                <Slider x:Name="PositionSlider" Minimum="0" Maximum="{Binding DurationSeconds}"
+                        Value="{Binding PositionSeconds}" IsEnabled="{Binding CanSeek}"
+                        SmallChange="5" LargeChange="30" VerticalAlignment="Center"
+                        ToolTip.Tip="{x:Static t:AppTexts.PlaybackSeekHint}"/>
             </DockPanel>
         </StackPanel>
 
@@ -54,6 +58,12 @@
                     <DockPanel Margin="0,2">
                         <Button DockPanel.Dock="Right" Content="{x:Static t:AppTexts.PlaybackRemove}"
                                 Command="{Binding RemoveCommand}" Padding="8,2" Margin="8,0,0,0"/>
+                        <Button DockPanel.Dock="Right" Content="↓" Command="{Binding MoveDownCommand}" Padding="8,2"
+                                Margin="4,0,0,0" ToolTip.Tip="{x:Static t:AppTexts.PlaybackMoveDown}"
+                                AutomationProperties.Name="{x:Static t:AppTexts.PlaybackMoveDown}"/>
+                        <Button DockPanel.Dock="Right" Content="↑" Command="{Binding MoveUpCommand}" Padding="8,2"
+                                Margin="8,0,0,0" ToolTip.Tip="{x:Static t:AppTexts.PlaybackMoveUp}"
+                                AutomationProperties.Name="{x:Static t:AppTexts.PlaybackMoveUp}"/>
                         <TextBlock DockPanel.Dock="Right" Text="{Binding DurationText}" Margin="8,0,0,0"
                                    VerticalAlignment="Center"/>
                         <StackPanel VerticalAlignment="Center">

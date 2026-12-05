@@ -30,7 +30,16 @@ public sealed record StoredBot(Guid Id, BotSettings Settings, BotRuntime Runtime
 /// <summary>What a bot was doing, so that it can go on with it after a restart of the server.</summary>
 /// <param name="ShouldConnect">Whether the bot is supposed to be connected.</param>
 /// <param name="LastChannel">The channel someone moved the bot to, see <see cref="ConnectionSettings.LastChannel"/>.</param>
-public sealed record BotRuntime(bool ShouldConnect, string? LastChannel)
+/// <param name="Volume">From 0 to <see cref="PlayerView.MaxVolume"/>.</param>
+/// <param name="Current">How far the item that played had got; <c>null</c> when nothing played.</param>
+public sealed record BotRuntime(bool ShouldConnect, string? LastChannel, int Volume = PlayerView.DefaultVolume,
+	CurrentItem? Current = null)
 {
 	public static BotRuntime Stopped { get; } = new(false, null);
 }
+
+/// <summary>The item that played, so that it goes on where it was after a restart of the server.</summary>
+/// <param name="Item">The first item of the stored queue, as long as nothing else came first meanwhile.</param>
+/// <param name="Position">Where it goes on.</param>
+/// <param name="PausedByUser">Whether someone paused it; then it waits to be resumed instead of going on by itself.</param>
+public sealed record CurrentItem(Guid Item, TimeSpan Position, bool PausedByUser);

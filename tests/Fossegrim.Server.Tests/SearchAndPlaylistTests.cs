@@ -38,7 +38,7 @@ public sealed class SearchAndPlaylistTests : BotTest
 
 		connection.Say("!play   me at the zoo ");
 
-		Assert.Equal(new SentChat(ChatTarget.Channel.Instance, "Added: Me at the zoo (0:19), position 1"), await connection.NextChat());
+		Assert.Equal(new SentChat(ChatTarget.Channel.Instance, "Added: Me at the zoo (0:\u206019), position 1"), await connection.NextChat());
 		Assert.Equal("Me at the zoo", Assert.Single(await bot.Queue()).Title);
 	}
 

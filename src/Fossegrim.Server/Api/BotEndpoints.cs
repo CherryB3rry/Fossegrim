@@ -48,6 +48,10 @@ internal static partial class BotEndpoints
 		bots.MapDelete("/{id:guid}/queue/{itemId:guid}", async (Guid id, Guid itemId, BotService service, ClaimsPrincipal user) =>
 			(await service.Remove(id, itemId, user.ToRequester())).ToHttp(_ => TypedResults.NoContent()));
 
+		bots.MapPut("/{id:guid}/queue/{itemId:guid}/position",
+			async (Guid id, Guid itemId, MoveRequest request, BotService service, ClaimsPrincipal user) =>
+				(await service.Move(id, itemId, request.Position, user.ToRequester())).ToHttp(_ => TypedResults.NoContent()));
+
 		bots.MapGet("/{id:guid}/history", (Guid id, BotService service, ClaimsPrincipal user) =>
 			service.History(id, user.ToRequester()).ToHttp(history => TypedResults.Ok(history.Select(entry => entry.ToContract()))));
 
@@ -72,11 +76,15 @@ internal static partial class BotEndpoints
 		player.MapPost("/skip", async (Guid id, SkipRequest request, BotService service, ClaimsPrincipal user) =>
 			(await service.Skip(id, request.CurrentItemId, user.ToRequester())).ToHttp(Player));
 
+		player.MapPut("/position", async (Guid id, SeekRequest request, BotService service, ClaimsPrincipal user) =>
+			(await service.Seek(id, request.CurrentItemId, request.Position, user.ToRequester())).ToHttp(Player));
+
 		bots.MapGet("/{id:guid}/settings", (Guid id, BotService service, ClaimsPrincipal user) =>
 			service.Configuration(id, user.ToRequester()).ToHttp(current => TypedResults.Ok(current.ToContract())));
 
 		bots.MapPut("/{id:guid}/settings", async (Guid id, BotSettingsRequest request, BotService service, ClaimsPrincipal user) =>
-			(await service.Configure(id, request.Settings(), request.Passwords(), user.ToRequester()))
+			(await service.Configure(id, request.Settings(), request.Passwords(), user.ToRequester(),
+				keepConnectOnStart: request.ConnectOnStart is null))
 			.ToHttp(changed => TypedResults.Ok(changed.ToContract())));
 
 		bots.MapGet("/{id:guid}/roles", (Guid id, BotService service, ClaimsPrincipal user) =>
@@ -107,7 +115,7 @@ internal static partial class BotEndpoints
 	private static IResult Player(PlayerView player) => TypedResults.Ok(player.ToContract());
 
 	private static BotSettings Settings(this BotSettingsRequest request) =>
-		new(request.ServerAddress ?? "", request.Nickname ?? "", request.Channel);
+		new(request.ServerAddress ?? "", request.Nickname ?? "", request.Channel, request.ConnectOnStart ?? true);
 
 	private static PasswordChanges Passwords(this BotSettingsRequest request) =>
 		new(ToSecret(request.ServerPassword), ToSecret(request.ChannelPassword));

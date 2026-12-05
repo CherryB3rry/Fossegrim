@@ -32,6 +32,10 @@ internal sealed partial class BotSettingsViewModel(ServerApi api, Guid bot, Func
 	[ObservableProperty]
 	public partial string Channel { get; set; } = "";
 
+	/// <summary>Whether the bot connects when the server starts, if it was connected when the server stopped.</summary>
+	[ObservableProperty]
+	public partial bool ConnectOnStart { get; set; } = true;
+
 	[ObservableProperty]
 	[NotifyPropertyChangedFor(nameof(ServerPasswordText), nameof(PasswordsGoWithTheAddress))]
 	public partial SecretState ServerPasswordState { get; private set; }
@@ -117,7 +121,8 @@ internal sealed partial class BotSettingsViewModel(ServerApi api, Guid bot, Func
 				Nickname.Trim(),
 				Channel.Trim(),
 				PasswordChange(NewServerPassword, RemoveServerPassword),
-				PasswordChange(NewChannelPassword, RemoveChannelPassword));
+				PasswordChange(NewChannelPassword, RemoveChannelPassword),
+				ConnectOnStart);
 			Apply(await api.ChangeSettings(Bot, request, stop));
 			NewServerPassword = "";
 			NewChannelPassword = "";
@@ -141,6 +146,7 @@ internal sealed partial class BotSettingsViewModel(ServerApi api, Guid bot, Func
 		ServerAddress = savedAddress = settings.ServerAddress;
 		Nickname = settings.Nickname;
 		Channel = settings.Channel ?? "";
+		ConnectOnStart = settings.ConnectOnStart;
 		ServerPasswordState = settings.ServerPassword;
 		ChannelPasswordState = settings.ChannelPassword;
 		IdentityState = settings.Identity;

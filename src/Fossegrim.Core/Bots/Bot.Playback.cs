@@ -11,8 +11,8 @@ internal sealed partial class Bot
 	// Where to answer the requests that came by chat, for the items that are still being resolved.
 	private readonly Dictionary<Guid, ChatOrigin> origins = [];
 
-	// Whether the items that were being resolved when the server stopped are being resolved again.
-	private bool resolvingStoredItems;
+	// Whether the loop ran before, and so has crashed when it starts again.
+	private bool ranBefore;
 
 	// The last chat message or description that was started. The next one waits for it, so that they arrive in order.
 	private Task chatWork = Task.CompletedTask;
@@ -33,11 +33,14 @@ internal sealed partial class Bot
 	private void StartPlayback()
 	{
 		Audio.Volume = state.Player.Volume;
-		if (!resolvingStoredItems)
+		if (!ranBefore)
 		{
-			resolvingStoredItems = true;
+			// The items that were being resolved when the server stopped are resolved again. The item that played then
+			// waits where it was.
+			ranBefore = true;
 			foreach (var item in state.Queue.Where(item => !item.IsResolved))
 				Resolve(item);
+			return;
 		}
 		// After a crash, nobody knows how far the current item got; it plays again from its start.
 		if (state.Player.Current is { } current)
@@ -52,6 +55,8 @@ internal sealed partial class Bot
 	private async Task StopPlaybackAsync()
 	{
 		CancelStart();
+		nextStream?.Cancel();
+		nextStream = null;
 		StopAudio();
 		await chatWork;
 		await storingQueue;

@@ -41,6 +41,14 @@ internal sealed class ServerApi : IDisposable
 	public Task Remove(Guid bot, Guid item, CancellationToken cancellationToken) =>
 		Send(HttpMethod.Delete, $"api/v1/bots/{bot}/queue/{item}", null, cancellationToken);
 
+	/// <param name="position">From 0 for the item that plays next; beyond the end for the last place.</param>
+	public Task Move(Guid bot, Guid item, int position, CancellationToken cancellationToken) =>
+		Send(HttpMethod.Put, $"api/v1/bots/{bot}/queue/{item}/position", new MoveRequest(position), cancellationToken);
+
+	/// <param name="current">The item the app shows playing; nothing changes when another one plays by now.</param>
+	public Task Seek(Guid bot, Guid current, TimeSpan position, CancellationToken cancellationToken) =>
+		Send(HttpMethod.Put, $"api/v1/bots/{bot}/player/position", new SeekRequest(current, position), cancellationToken);
+
 	/// <summary>Plays the queue, or the current item on where it was paused.</summary>
 	public Task Play(Guid bot, CancellationToken cancellationToken) => Player(bot, "play", null, cancellationToken);
 

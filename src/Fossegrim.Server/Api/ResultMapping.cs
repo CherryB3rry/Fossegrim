@@ -81,6 +81,8 @@ internal static class ResultMapping
 				"The chat roles of the bot do not allow this."),
 			Refusal.NotConnected => (StatusCodes.Status409Conflict,
 				"The bot is not connected."),
+			Refusal.InvalidPosition => (StatusCodes.Status400BadRequest,
+				"A place in the queue counts from 0, and a position in a track goes from 0 to its end. A track of unknown length has no position to go to."),
 			_ => throw new ArgumentOutOfRangeException(nameof(reason), reason, null),
 		};
 	}

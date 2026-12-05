@@ -56,8 +56,8 @@ The setup wizard of the app shows what is missing.
 4. The app starts the server in the background, pairs with it by itself and opens the setup wizard.
 
 Keep the folder `server` next to the app (on macOS it is inside `Fossegrim.app`): the app runs the server from there.
-The server keeps running when the app is closed; **Stop server** in the app ends it. **Start bot when I log in**
-starts it with your login. The server on your PC is reachable from this PC only, so the firewall needs no change.
+The server keeps running when the app is closed; **Stop server** in the app ends it, and with
+**Stop server when the app closes** closing the app ends it too. **Start bot when I log in** starts it with your login. The server on your PC is reachable from this PC only, so the firewall needs no change.
 
 To control a bot on another machine instead, choose **Pair with a bot on another machine** and paste the pairing link
 that the server there printed.

@@ -98,7 +98,7 @@ public sealed class ChatPermissionTests : PlayerTest
 
 		connection.Say($"!play {Next}", Lena);
 
-		Assert.Equal(new SentChat(Channel, "Added: Never Gonna Give You Up (3:33), position 1"), await connection.NextChat());
+		Assert.Equal(new SentChat(Channel, "Added: Never Gonna Give You Up (3:\u206033), position 1"), await connection.NextChat());
 	}
 
 	[Fact]
@@ -113,7 +113,7 @@ public sealed class ChatPermissionTests : PlayerTest
 		Assert.Empty(await bot.Queue());
 
 		connection.Say($"!play {Next}", Dora);
-		Assert.Equal(new SentChat(Channel, "Added: Never Gonna Give You Up (3:33), position 1"), await connection.NextChat());
+		Assert.Equal(new SentChat(Channel, "Added: Never Gonna Give You Up (3:\u206033), position 1"), await connection.NextChat());
 	}
 
 	[Fact]

@@ -174,7 +174,7 @@ public sealed class ChatCommandTests : PlayerTest
 		Assert.Equal(
 			string.Join('\n', [
 				"Queue (12):",
-				.. Enumerable.Range(1, 10).Select(i => $"{i}. Track {i} (3:33), requested by Test PC"),
+				.. Enumerable.Range(1, 10).Select(i => $"{i}. Track {i} (3:\u206033), requested by Test PC"),
 				"… and 2 more.",
 			]),
 			answer.Text);
@@ -216,7 +216,7 @@ public sealed class ChatCommandTests : PlayerTest
 		connection.Say("!np");
 		connection.Say("!NP", isPrivate: true);
 
-		const string Text = $"Now playing: Me at the zoo (0:19), requested by Test PC: {Zoo}";
+		const string Text = $"Now playing: Me at the zoo (0:\u206019), requested by Test PC: {Zoo}";
 		Assert.Equal(new SentChat(Channel, Text), await connection.NextChat());
 		Assert.Equal(new SentChat(Alice, Text), await connection.NextChat());
 	}

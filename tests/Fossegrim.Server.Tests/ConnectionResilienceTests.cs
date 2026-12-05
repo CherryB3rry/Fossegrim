@@ -308,6 +308,27 @@ public sealed class ConnectionResilienceTests : BotTest
 		await bot.On(second).Reaches(ConnectionState.Connected);
 	}
 
+	[Fact]
+	public async Task ConnectedBotThatShouldNotConnectOnStartWaitsAfterARestartOfTheServer()
+	{
+		var (first, bot) = await StartWithBot();
+		using (var changed = await bot.Put("settings", new { serverAddress = "ts.example.net:9988", nickname = "Music", connectOnStart = false }))
+			changed.EnsureSuccessStatusCode();
+		await ConnectSuccessfully(first, bot);
+		await first.DisposeAsync();
+
+		var second = StartServer();
+
+		Assert.Equal(ConnectionState.Stopped, (await bot.On(second).State()).Connection.State);
+		await NoAttemptAfter(bot.On(second), second.Voice.Connection, TimeSpan.FromMinutes(5));
+		// It was not connected when this server stopped, so not after the next start either, once it should again.
+		using (var changed = await bot.On(second).Put("settings", new { serverAddress = "ts.example.net:9988", nickname = "Music", connectOnStart = true }))
+			changed.EnsureSuccessStatusCode();
+		await second.DisposeAsync();
+		var third = StartServer();
+		await NoAttemptAfter(bot.On(third), third.Voice.Connection, TimeSpan.FromMinutes(5));
+	}
+
 	[Theory]
 	[InlineData(false)]
 	[InlineData(true)]

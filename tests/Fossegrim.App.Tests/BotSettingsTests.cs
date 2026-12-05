@@ -60,6 +60,20 @@ public sealed class BotSettingsTests : AppTest
 	}
 
 	[Fact]
+	public async Task OwnerDecidesWhetherTheBotConnectsWhenTheServerStarts()
+	{
+		var (server, app, settings) = await OpenSettings();
+		Assert.True(app.Read(() => settings.ConnectOnStart));
+
+		app.Read(() => settings.ConnectOnStart = false);
+		await app.Do(() => settings.SaveCommand.ExecuteAsync(null));
+
+		Assert.Null(app.Read(() => settings.Problem));
+		Assert.False((await server.SettingsOf(Token, settings.Bot)).ConnectOnStart);
+		Assert.False(app.Read(() => settings.ConnectOnStart));
+	}
+
+	[Fact]
 	public async Task PasswordIsKeptUnlessItIsRemoved()
 	{
 		var (server, app, settings) = await OpenSettings();

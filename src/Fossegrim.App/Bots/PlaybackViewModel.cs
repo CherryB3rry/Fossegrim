@@ -38,6 +38,16 @@ internal sealed partial class PlaybackViewModel(Guid bot, ServerApi api, TimePro
 	// Moves the position on while an item plays; null otherwise.
 	private ITimer? ticking;
 
+	// Whether the user holds the position slider; then neither the clock nor the server moves it.
+	private bool seeking;
+
+	// Where the user moved the slider to while holding it, to be sent once it is let go.
+	private TimeSpan? seekTo;
+
+	// Whether the position or the current item is being changed from here; then the slider only follows. A slider whose
+	// end moves before its value, for a shorter item, would otherwise send the value it was cut to.
+	private bool showing;
+
 	/// <summary>The link or search term to add.</summary>
 	[ObservableProperty]
 	[NotifyCanExecuteChangedFor(nameof(EnqueueCommand))]
@@ -48,7 +58,7 @@ internal sealed partial class PlaybackViewModel(Guid bot, ServerApi api, TimePro
 	public partial IReadOnlyList<QueueEntryViewModel> Queue { get; private set; } = [];
 
 	[ObservableProperty]
-	[NotifyPropertyChangedFor(nameof(IsPlaying))]
+	[NotifyPropertyChangedFor(nameof(IsPlaying), nameof(CanSeek))]
 	public partial PlayerState State { get; private set; }
 
 	/// <summary>Whether pause is what the user can do, rather than play.</summary>
@@ -60,6 +70,7 @@ internal sealed partial class PlaybackViewModel(Guid bot, ServerApi api, TimePro
 
 	/// <summary>The item that plays or is about to; <c>null</c> when nothing does.</summary>
 	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(CanSeek), nameof(DurationSeconds))]
 	public partial QueueEntryViewModel? Current { get; private set; }
 
 	/// <summary>
@@ -67,7 +78,7 @@ internal sealed partial class PlaybackViewModel(Guid bot, ServerApi api, TimePro
 	/// to the end of the item.
 	/// </summary>
 	[ObservableProperty]
-	[NotifyPropertyChangedFor(nameof(Progress), nameof(PositionText))]
+	[NotifyPropertyChangedFor(nameof(Progress), nameof(PositionText), nameof(PositionSeconds))]
 	public partial TimeSpan Position { get; private set; }
 
 	/// <summary>From 0 to 1; 0 when the duration is not known, as for live streams.</summary>
@@ -77,12 +88,62 @@ internal sealed partial class PlaybackViewModel(Guid bot, ServerApi api, TimePro
 
 	public string PositionText => TimeText.Of(Position);
 
+	/// <summary>Whether the user can move to another position of the current item: only of one whose duration is known.</summary>
+	public bool CanSeek => IsKnown && State != PlayerState.Idle && Current?.Duration > TimeSpan.Zero;
+
+	/// <summary>The duration of the current item, for the position slider; 0 when it is not known.</summary>
+	public double DurationSeconds => Current?.Duration?.TotalSeconds ?? 0;
+
+	/// <summary>
+	/// The <see cref="Position"/> for the position slider. What the user sets is sent to the server: at once, or once the
+	/// slider is let go while the user holds it (<see cref="BeginSeek"/>).
+	/// </summary>
+	public double PositionSeconds
+	{
+		get => Position.TotalSeconds;
+		set
+		{
+			// The slider also tells what it was given.
+			if (showing || !CanSeek || Math.Abs(value - Position.TotalSeconds) < 0.001)
+				return;
+			var position = TimeSpan.FromSeconds(Math.Clamp(value, 0, DurationSeconds));
+			Position = position;
+			if (seeking)
+				seekTo = position;
+			else
+				_ = Seek(position);
+		}
+	}
+
+	/// <summary>The user takes hold of the position slider: it goes where the user moves it until it is let go.</summary>
+	public void BeginSeek()
+	{
+		if (CanSeek)
+			seeking = true;
+	}
+
+	/// <summary>The user lets go of the position slider: the current item goes on where it was let go.</summary>
+	public void EndSeek()
+	{
+		if (!seeking)
+			return;
+		seeking = false;
+		if (seekTo is { } position)
+		{
+			seekTo = null;
+			_ = Seek(position);
+		}
+		else
+			Show(Estimated());
+	}
+
 	/// <summary>What went wrong with what the user last asked; <c>null</c> when it worked.</summary>
 	[ObservableProperty]
 	public partial string? Problem { get; private set; }
 
 	/// <inheritdoc cref="BotViewModel.IsKnown"/>
 	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(CanSeek))]
 	public partial bool IsKnown { get; private set; }
 
 	/// <inheritdoc cref="BotViewModel.ForgetVersions"/>
@@ -148,6 +209,17 @@ internal sealed partial class PlaybackViewModel(Guid bot, ServerApi api, TimePro
 
 	private Task Remove(Guid item) => Ask(token => api.Remove(bot, item, token));
 
+	private Task Move(Guid item, int position) => Ask(token => api.Move(bot, item, position, token));
+
+	/// <summary>The bar goes on from there at once; what the server makes of it arrives as events.</summary>
+	private Task Seek(TimeSpan position)
+	{
+		if (Current is not { Id: var current })
+			return Task.CompletedTask;
+		Tell(position);
+		return Ask(token => api.Seek(bot, current, position, token));
+	}
+
 	partial void OnVolumeChanged(int value)
 	{
 		if (volumeFromServer)
@@ -180,7 +252,7 @@ internal sealed partial class PlaybackViewModel(Guid bot, ServerApi api, TimePro
 		if (version <= queueVersion)
 			return;
 		queueVersion = version;
-		Queue = [.. queue.Select(Entry)];
+		Queue = [.. queue.Select((item, index) => new QueueEntryViewModel(item, Remove, index, queue.Count, Move))];
 	}
 
 	private void ApplyPlayer(long version, NowPlaying player)
@@ -188,6 +260,19 @@ internal sealed partial class PlaybackViewModel(Guid bot, ServerApi api, TimePro
 		if (version <= playerVersion)
 			return;
 		playerVersion = version;
+		showing = true;
+		try
+		{
+			ApplyPlayer(player);
+		}
+		finally
+		{
+			showing = false;
+		}
+	}
+
+	private void ApplyPlayer(NowPlaying player)
+	{
 		// A change of the volume alone tells the position that arrived already; the bar keeps moving from where it is.
 		// A bar that stands still, also one that stopped while the server could not be reached, starts from the told one.
 		var movedOn = ticking is null || player.State != State || player.Current?.Id != Current?.Id
@@ -214,8 +299,25 @@ internal sealed partial class PlaybackViewModel(Guid bot, ServerApi api, TimePro
 	{
 		toldPosition = position;
 		toldAt = time.GetTimestamp();
-		Position = position;
+		if (seeking)
+			return;
+		Show(position);
 		OnPropertyChanged(nameof(Progress));
+	}
+
+	/// <summary>Shows a position that does not come from the user.</summary>
+	private void Show(TimeSpan position)
+	{
+		var before = showing;
+		showing = true;
+		try
+		{
+			Position = position;
+		}
+		finally
+		{
+			showing = before;
+		}
 	}
 
 	private void StopTicking()
@@ -226,10 +328,18 @@ internal sealed partial class PlaybackViewModel(Guid bot, ServerApi api, TimePro
 
 	private void MoveOn()
 	{
-		if (ticking is null)
+		if (ticking is null || seeking)
 			return;
+		Show(Estimated());
+	}
+
+	/// <summary>The position the server told last, moved on by the time since while it plays, up to the end of the item.</summary>
+	private TimeSpan Estimated()
+	{
+		if (ticking is null)
+			return toldPosition;
 		var position = toldPosition + time.GetElapsedTime(toldAt);
-		Position = Current?.Duration is { } duration && position > duration ? duration : position;
+		return Current?.Duration is { } duration && position > duration ? duration : position;
 	}
 
 	/// <summary>Sends what the user asked. What changes because of it arrives as events.</summary>

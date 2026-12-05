@@ -96,6 +96,19 @@ public sealed class BotService(BotManager manager, IVoiceIdentities identities)
 				? bot.Remove(queue[number - 1].Id, OwnItemsOnly(by))
 				: Task.FromResult<Result<QueueItem>>(Refusal.ItemNotFound));
 
+	/// <summary>Puts an item of the queue at another place.</summary>
+	/// <param name="position">From 0 for the item that plays next; beyond the end for the last place.</param>
+	/// <returns>The item that was moved.</returns>
+	public Task<Result<QueueItem>> Move(Guid id, Guid item, int position, Requester by) =>
+		Find(id, by, RequesterRole.DJ).Then(bot => bot.Move(item, position));
+
+	/// <summary>
+	/// Goes on at another position of the current item, from 0 to its end. What is paused stays paused there.
+	/// </summary>
+	/// <param name="current">The item the requester saw playing; when another one plays by now, nothing changes.</param>
+	public Task<Result<PlayerView>> Seek(Guid id, Guid current, TimeSpan position, Requester by) =>
+		Find(id, by, RequesterRole.DJ).Then(bot => bot.Seek(current, position));
+
 	/// <param name="volume">From 0 to <see cref="PlayerView.MaxVolume"/>.</param>
 	public Task<Result<PlayerView>> SetVolume(Guid id, int volume, Requester by) =>
 		Find(id, by, RequesterRole.DJ).Then(bot => bot.SetVolume(volume));
@@ -135,11 +148,19 @@ public sealed class BotService(BotManager manager, IVoiceIdentities identities)
 	public Result<BotConfigurationView> Configuration(Guid id, Requester by) =>
 		Find(id, by, RequesterRole.Owner).Then<BotConfigurationView>(bot => bot.Configuration.View);
 
-	/// <summary>Takes effect with the next connection. Another server address drops the passwords that are not given again.</summary>
-	public Task<Result<BotConfigurationView>> Configure(Guid id, BotSettings settings, PasswordChanges passwords, Requester by) =>
+	/// <summary>
+	/// Takes effect with the next connection, and whether the bot connects when the server starts with the next start.
+	/// Another server address drops the passwords that are not given again.
+	/// </summary>
+	/// <param name="keepConnectOnStart">
+	/// Whether <see cref="BotSettings.ConnectOnStart"/> stays as it is, for a requester that does not know it.
+	/// </param>
+	public Task<Result<BotConfigurationView>> Configure(Guid id, BotSettings settings, PasswordChanges passwords, Requester by,
+		bool keepConnectOnStart = false) =>
 		Find(id, by, RequesterRole.Owner).Then(bot =>
 			Validate(settings, passwords).Then(valid =>
-				bot.Configure(current => current.With(valid, passwords))));
+				bot.Configure(current => current.With(
+					keepConnectOnStart ? valid with { ConnectOnStart = current.Settings.ConnectOnStart } : valid, passwords))));
 
 	/// <summary>Who may control the bot in chat.</summary>
 	public Result<ChatRoles> Roles(Guid id, Requester by) =>

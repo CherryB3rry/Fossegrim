@@ -77,7 +77,7 @@ public sealed class PlaybackTests : BotTest
 
 		connection.Say($"!play {Zoo}");
 
-		Assert.Equal(new SentChat(ChatTarget.Channel.Instance, "Added: Me at the zoo (0:19), position 1"), await connection.NextChat());
+		Assert.Equal(new SentChat(ChatTarget.Channel.Instance, "Added: Me at the zoo (0:\u206019), position 1"), await connection.NextChat());
 		var item = Assert.Single(await bot.Queue());
 		Assert.Equal(new QueueItem(item.Id, Zoo, "Me at the zoo", ZooLength, "Alice", QueueItemState.Ready), item);
 	}
@@ -91,7 +91,7 @@ public sealed class PlaybackTests : BotTest
 
 		connection.Say($"!PLAY   {Zoo}  ", isPrivate: true);
 
-		Assert.Equal(new SentChat(new ChatTarget.User("7"), "Added: Me at the zoo (0:19), position 1"), await connection.NextChat());
+		Assert.Equal(new SentChat(new ChatTarget.User("7"), "Added: Me at the zoo (0:\u206019), position 1"), await connection.NextChat());
 	}
 
 	[Fact]
@@ -150,7 +150,7 @@ public sealed class PlaybackTests : BotTest
 		connection.Say($"!exec {Zoo}");
 		connection.Say($"!play {Zoo}");
 
-		Assert.Equal("Added: Me at the zoo (0:19), position 1", (await connection.NextChat()).Text);
+		Assert.Equal("Added: Me at the zoo (0:\u206019), position 1", (await connection.NextChat()).Text);
 		Assert.Single(await bot.Queue());
 	}
 
@@ -305,7 +305,7 @@ public sealed class PlaybackTests : BotTest
 	}
 
 	[Fact]
-	public async Task ItemThatPlayedWhenTheServerStoppedComesFirstAfterARestart()
+	public async Task ItemThatPlayedWhenTheServerStoppedWaitsWhereItWasAfterARestart()
 	{
 		var (server, bot) = await StartWithBot();
 		server.Media.Add(Zoo, "Me at the zoo", ZooLength);
@@ -319,14 +319,16 @@ public sealed class PlaybackTests : BotTest
 			await bot.Has(state => state.Player.State == PlayerState.Playing && state.Queue is [{ State: QueueItemState.Ready }],
 				"playing with the next item resolved");
 		}
+		server.Voice.Connection.FakeAudio.Progress(TimeSpan.FromSeconds(7));
+		await bot.Has(state => state.Player.Position == TimeSpan.FromSeconds(7), "at 7 seconds");
 		await server.DisposeAsync();
 		await server.Voice.Connection.FakeAudio.Stopped();
 
 		var after = bot.On(StartServer());
 
 		var state = await after.State();
-		Assert.Equal(PlayerState.Idle, state.Player.State);
-		Assert.Equal([Zoo, Next], state.Queue.Select(item => item.Link));
+		Assert.Equal((PlayerState.Paused, Zoo, TimeSpan.FromSeconds(7)), (state.Player.State, state.Player.Current?.Link, state.Player.Position));
+		Assert.Equal([Next], state.Queue.Select(item => item.Link));
 	}
 
 	private async Task<(InMemoryServer Server, BotClient Bot, string Token)> StartWithEvents()

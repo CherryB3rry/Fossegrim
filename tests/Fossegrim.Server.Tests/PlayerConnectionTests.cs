@@ -86,7 +86,7 @@ public sealed class PlayerConnectionTests : PlayerTest
 		await Reconnect(bot, connection);
 
 		Assert.Equal(PlayerState.Idle, (await bot.State()).Player.State);
-		Assert.Single(server.Media.Streamed);
+		Assert.Equal(1, server.Media.OpenedCount);
 	}
 
 	[Fact]

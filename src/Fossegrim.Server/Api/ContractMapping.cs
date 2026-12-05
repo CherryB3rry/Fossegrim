@@ -155,7 +155,8 @@ internal static class ContractMapping
 		configuration.Settings.Channel,
 		SecretState(configuration.HasServerPassword),
 		SecretState(configuration.HasChannelPassword),
-		SecretState(configuration.HasIdentity));
+		SecretState(configuration.HasIdentity),
+		configuration.Settings.ConnectOnStart);
 
 	public static Contracts.ChatRoles ToContract(this Core.Bots.ChatRoles roles) => new(
 		roles.Mode switch

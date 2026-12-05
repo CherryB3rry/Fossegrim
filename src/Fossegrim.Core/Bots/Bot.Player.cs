@@ -12,6 +12,12 @@ internal sealed partial class Bot
 	/// <summary>"At most about once per second", with room for the playback to report a little early.</summary>
 	private static readonly TimeSpan PositionInterval = TimeSpan.FromMilliseconds(900);
 
+	/// <summary>
+	/// How often the position of an item that plays is stored, at most. After a crash of the whole server it goes on at
+	/// most this much earlier; a server that stops on its own stores where it is.
+	/// </summary>
+	private static readonly TimeSpan StoredPositionStep = TimeSpan.FromSeconds(5);
+
 	// What was given to the playback last; null when nothing plays.
 	private IAudioSource? playing;
 
@@ -20,6 +26,13 @@ internal sealed partial class Bot
 
 	// The start of the current item that is under way; null when none is.
 	private TrackStart? starting;
+
+	// The stream of the current item since it was opened, for a jump to another position; null before.
+	private ItemStream? currentStream;
+
+	// The stream of the item that plays next, got while the current one plays, so that it starts at once; null when none
+	// is being got.
+	private ItemStream? nextStream;
 
 	// Whether the current item was started again after its stream broke off. It is not tried a third time.
 	private bool retried;
@@ -59,6 +72,14 @@ internal sealed partial class Bot
 	public async Task<Result<PlayerView>> SetVolume(int volume) =>
 		(await Ask(new BotMessage.SetVolume(volume))).Then(player => player);
 
+	/// <param name="position">From 0 for the item that plays next; beyond the end for the last place.</param>
+	public async Task<Result<QueueItem>> Move(Guid item, int position) =>
+		(await Ask(new BotMessage.Move(item, position))).Then(moved => moved);
+
+	/// <param name="current">The item the caller saw playing. Nothing changes when another one plays by now.</param>
+	public async Task<Result<PlayerView>> Seek(Guid current, TimeSpan position) =>
+		(await Ask(new BotMessage.Seek(current, position))).Then(player => player);
+
 	/// <param name="onlyOf">The requester whose items alone may be skipped; <c>null</c> for anyone's.</param>
 	public async Task<Result<PlayerView>> Skip(Guid current, string? onlyOf) =>
 		(await Ask(new BotMessage.Skip(current, onlyOf))).Then(player => player);
@@ -75,8 +96,8 @@ internal sealed partial class Bot
 			break;
 
 		case PlayerState.Paused when state.Connection.State == ConnectionState.Connected:
-			// Its stream is gone; a fresh one goes on where it was paused.
-			Start(state.Player.Current!, state.Player.Position);
+			// Its source is gone; it goes on where it was paused.
+			Start(state.Player.Current!, state.Player.Position, KnownStreamOf(state.Player.Current!));
 			break;
 
 		case PlayerState.Paused:
@@ -133,6 +154,48 @@ internal sealed partial class Bot
 		return state.Player;
 	}
 
+	private Result<QueueItem> HandleMove(Guid id, int position)
+	{
+		if (position < 0)
+			return Refusal.InvalidPosition;
+		var index = state.Queue.FindIndex(item => item.Id == id);
+		if (index < 0)
+			return Refusal.ItemNotFound;
+		var moved = state.Queue[index];
+		var to = Math.Min(position, state.Queue.Count - 1);
+		if (to != index)
+			Change(state with { Queue = state.Queue.RemoveAt(index).Insert(to, moved) });
+		return moved;
+	}
+
+	/// <summary>
+	/// What plays goes on at once from there, with the stream it plays from while that is young enough. What is paused
+	/// stays paused and goes on from there when it is resumed.
+	/// </summary>
+	private Result<PlayerView> HandleSeek(Guid current, TimeSpan position)
+	{
+		if (state.Player.Current is not { } item || item.Id != current)
+			return Refusal.NotCurrent;
+		if (item.Track?.Duration is not { } duration || position < TimeSpan.Zero || position > duration)
+			return Refusal.InvalidPosition;
+		switch (state.Player.State)
+		{
+		case PlayerState.Playing or PlayerState.Starting:
+			if (playing is not null)
+				StopAudio();
+			Start(item, position, KnownStreamOf(item));
+			break;
+
+		case PlayerState.Paused:
+			// The source that waits would go on where it was paused.
+			if (playing is not null)
+				StopAudio();
+			Change(state with { Player = state.Player with { Position = position } });
+			break;
+		}
+		return state.Player;
+	}
+
 	/// <summary>Also when paused: the next item plays.</summary>
 	private Result<PlayerView> HandleSkip(Guid current, string? onlyOf)
 	{
@@ -148,7 +211,7 @@ internal sealed partial class Bot
 	/// <param name="requester">The ID of a requester; <c>null</c> for anyone.</param>
 	private static bool IsOf(QueueItem item, string? requester) => requester is null || item.RequestedBy.Id == requester;
 
-	private void OnStreamOpened(TrackStart start, IAudioSource source)
+	private void OnStreamOpened(TrackStart start, IAudioSource source, ItemStream stream)
 	{
 		if (start != starting)
 		{
@@ -156,6 +219,7 @@ internal sealed partial class Bot
 			return;
 		}
 		starting = null;
+		currentStream = stream;
 		playing = source;
 		playingFrom = start.From;
 		Audio.Play(source);
@@ -288,23 +352,82 @@ internal sealed partial class Bot
 				StopAudio();
 			retried = false;
 			announced = false;
+			currentStream = null;
+			// Its stream may be on its way already; then the start waits for it instead of asking again.
+			var early = nextStream is { } fetched && fetched.Fits(next.Id, time) ? fetched : null;
+			nextStream = null;
 			Change(state with { Queue = state.Queue.RemoveAt(0) });
-			Start(next, TimeSpan.Zero);
+			Start(next, TimeSpan.Zero, early);
 			return;
 		}
 		if (state.Player.State != PlayerState.Idle)
 			GoIdle();
 	}
 
-	/// <summary>Gets a fresh stream for the item and plays it from there once it is open.</summary>
-	private void Start(QueueItem item, TimeSpan from)
+	/// <summary>Gets a stream for the item and plays it from there once it is open.</summary>
+	/// <param name="early">A stream that was got before; <c>null</c> to get a fresh one.</param>
+	private void Start(QueueItem item, TimeSpan from, ItemStream? early = null)
 	{
 		CancelStart();
-		starting = new TrackStart(item, from);
+		starting = new TrackStart(item, from, early);
 		positionPublishedAt = null;
 		Change(state with { Player = state.Player with { State = PlayerState.Starting, Current = item, Position = from } });
 		_ = OpenAsync(starting);
 	}
+
+	/// <summary>The stream the item played from last, while it is young enough to be used again.</summary>
+	private ItemStream? KnownStreamOf(QueueItem item) =>
+		currentStream is { } stream && stream.Fits(item.Id, time) ? stream : null;
+
+	/// <summary>
+	/// Gets the stream of the item that plays next while the current one plays, so that a skip or the end of the current
+	/// one does not wait for it. Gives it up when another item comes next, nothing plays, or it got too old. One that
+	/// could not be got is not asked for again; its start asks once more.
+	/// </summary>
+	private void FetchNextStream()
+	{
+		var next = state.Player.State == PlayerState.Idle ? null : state.Queue.FirstOrDefault();
+		if (nextStream is { } fetched && (next is null || !fetched.Fits(next.Id, time)))
+		{
+			fetched.Cancel();
+			nextStream = null;
+		}
+		if (nextStream is null && state.Player.State == PlayerState.Playing && next is { IsResolved: true })
+			nextStream = FetchStream(next);
+	}
+
+	private ItemStream FetchStream(QueueItem item)
+	{
+		var cancellation = new CancellationTokenSource();
+		return new ItemStream(item.Id, FetchStreamAsync(item, cancellation.Token), time.GetTimestamp(), cancellation);
+	}
+
+	/// <returns><c>null</c> when it could not be got or was given up.</returns>
+	private async Task<StreamInfo?> FetchStreamAsync(QueueItem item, CancellationToken cancellationToken)
+	{
+		await LeaveTheLoop(Task.CompletedTask);
+		using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, stopping.Token);
+		try
+		{
+			var track = item.Track!;
+			return media.Of(track) is { } source ? await source.GetStreamAsync(track, cancellation.Token) : null;
+		}
+		catch (Exception)
+		{
+			// Its start gets a fresh one, and says what is wrong when that fails too.
+			return null;
+		}
+	}
+
+	/// <summary>What to keep of the current item, so that it goes on there after a restart of the server.</summary>
+	private CurrentItem? CurrentItemToKeep() => state.Player switch
+	{
+		{ Current: null } => null,
+		{ State: PlayerState.Playing, Current: var item, Position: var position } =>
+			new CurrentItem(item.Id, TimeSpan.FromTicks(position.Ticks - position.Ticks % StoredPositionStep.Ticks), false),
+		{ Current: var item, Position: var position, State: var current } =>
+			new CurrentItem(item.Id, position, current == PlayerState.Paused && !resumeOnConnect),
+	};
 
 	/// <summary>Stops getting a stream for the current item, if that is under way.</summary>
 	private void CancelStart()
@@ -318,6 +441,7 @@ internal sealed partial class Bot
 	{
 		CancelStart();
 		StopAudio();
+		currentStream = null;
 		Change(state with { Player = state.Player.ToIdle() });
 		Describe("");
 	}
@@ -339,9 +463,25 @@ internal sealed partial class Bot
 		{
 			var track = start.Item.Track!;
 			var source = media.Of(track) ?? throw new MediaException(MediaProblem.NotPlayable, "The source of this track is gone.");
-			var stream = await source.GetStreamAsync(track, cancellation.Token);
-			opened = await audioSources.OpenAsync(stream, start.From, cancellation.Token);
-			result = new BotMessage.StreamOpened(start, opened);
+			var (stream, since) = start.Early is { } early ? (await early.Stream.WaitAsync(cancellation.Token), early.Since) : (null, 0);
+			if (stream is not null)
+			{
+				try
+				{
+					opened = await audioSources.OpenAsync(stream, start.From, cancellation.Token);
+				}
+				catch (MediaException)
+				{
+					// It may have expired after all; a fresh one says whether the track can be played.
+				}
+			}
+			if (opened is null)
+			{
+				since = time.GetTimestamp();
+				stream = await source.GetStreamAsync(track, cancellation.Token);
+				opened = await audioSources.OpenAsync(stream, start.From, cancellation.Token);
+			}
+			result = new BotMessage.StreamOpened(start, opened, ItemStream.Known(start.Item.Id, stream!, since));
 		}
 		catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
 		{

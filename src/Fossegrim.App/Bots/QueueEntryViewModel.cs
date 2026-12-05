@@ -4,7 +4,11 @@ using Fossegrim.Contracts;
 namespace Fossegrim.App.Bots;
 
 /// <summary>An item of the queue, or the current one, as the server last told.</summary>
-internal sealed class QueueEntryViewModel(QueueItem item, Func<Guid, Task> remove)
+/// <param name="index">Its place in the queue, from 0; the current item is not in the queue and cannot be moved.</param>
+/// <param name="count">How many items the queue has.</param>
+/// <param name="move">Puts an item at a place of the queue.</param>
+internal sealed class QueueEntryViewModel(QueueItem item, Func<Guid, Task> remove, int index = 0, int count = 1,
+	Func<Guid, int, Task>? move = null)
 {
 	public Guid Id => item.Id;
 
@@ -22,6 +26,14 @@ internal sealed class QueueEntryViewModel(QueueItem item, Func<Guid, Task> remov
 	public string RequestedBy => item.RequestedBy;
 
 	public IAsyncRelayCommand RemoveCommand { get; } = new AsyncRelayCommand(() => remove(item.Id));
+
+	/// <summary>Plays it one item earlier; not for the first one.</summary>
+	public IAsyncRelayCommand MoveUpCommand { get; } =
+		new AsyncRelayCommand(() => move!(item.Id, index - 1), () => move is not null && index > 0);
+
+	/// <summary>Plays it one item later; not for the last one.</summary>
+	public IAsyncRelayCommand MoveDownCommand { get; } =
+		new AsyncRelayCommand(() => move!(item.Id, index + 1), () => move is not null && index < count - 1);
 
 	public override string ToString() => $"{Title} ({DurationText}) by {RequestedBy}, {item.State}";
 }

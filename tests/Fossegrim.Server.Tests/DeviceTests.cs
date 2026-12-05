@@ -141,6 +141,11 @@ public sealed class DeviceTests : ServerTest
 			ALTER TABLE bots DROP COLUMN listeners_may_play;
 			DROP TABLE dj_groups;
 			DROP TABLE dj_users;
+			ALTER TABLE bots DROP COLUMN connect_on_start;
+			ALTER TABLE bots DROP COLUMN volume;
+			ALTER TABLE bots DROP COLUMN current_item;
+			ALTER TABLE bots DROP COLUMN current_position_ms;
+			ALTER TABLE bots DROP COLUMN current_paused;
 			PRAGMA user_version = 4;
 			""");
 		Clock.Advance(TimeSpan.FromMinutes(1));

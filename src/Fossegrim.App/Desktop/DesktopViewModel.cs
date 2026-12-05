@@ -15,13 +15,40 @@ namespace Fossegrim.App.Desktop;
 /// </summary>
 /// <param name="paired">The server this device is paired with now, if any.</param>
 /// <param name="pairWithAnotherServer">Shows the pairing for a server on another machine.</param>
+/// <param name="stopsWithApp">Whether the server stops when the app closes, as the user set it last.</param>
+/// <param name="keepStopsWithApp">Keeps that setting for the next start of the app; throws when it cannot.</param>
 internal sealed partial class DesktopViewModel(
-	LocalServer server, IAutostart autostart, Func<PairedServer?> paired, Func<Task> pairWithAnotherServer)
+	LocalServer server, IAutostart autostart, Func<PairedServer?> paired, Func<Task> pairWithAnotherServer,
+	bool stopsWithApp = false, Action<bool>? keepStopsWithApp = null)
 	: ObservableObject
 {
 	private bool switchingBack;
 
 	public LocalServer Server { get; } = server;
+
+	/// <summary>
+	/// Whether closing the app also stops the server, for those who want the bot gone with the app. Kept on this machine
+	/// when set. Only an Owner can stop the server.
+	/// </summary>
+	[ObservableProperty]
+	public partial bool StopsWithApp { get; set; } = stopsWithApp;
+
+	partial void OnStopsWithAppChanged(bool value)
+	{
+		Problem = null;
+		try
+		{
+			keepStopsWithApp?.Invoke(value);
+		}
+		catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+		{
+			// It still applies until the app closes.
+			Problem = AppTexts.DesktopStopWithAppNotKept;
+		}
+	}
+
+	/// <summary>The app closes and the user wants the server stopped with it: stops it, if this device may.</summary>
+	public Task StopWithApp() => CanStopServer ? StopServerCommand.ExecuteAsync(null) : Task.CompletedTask;
 
 	/// <summary>Whether the operating system starts the server when this user logs in. Changes it when set.</summary>
 	[ObservableProperty]

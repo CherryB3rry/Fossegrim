@@ -61,6 +61,31 @@ public sealed class BotSettingsTests : ServerTest
 	}
 
 	[Fact]
+	public async Task ConnectOnStartIsOnUntilAnOwnerTurnsItOffAndStaysWhenItIsLeftOut()
+	{
+		var (_, owner, bot) = await StartWithBot();
+		Assert.True((await owner.Get<BotSettings>($"{bot.Path}/settings")).ConnectOnStart);
+
+		using (var off = await bot.Put("settings", new { serverAddress = "ts.example.net", nickname = "Music", connectOnStart = false }))
+			Assert.False((await off.Read<BotSettings>()).ConnectOnStart);
+		using (var leftOut = await bot.Put("settings", new { serverAddress = "ts.example.net", nickname = "Radio" }))
+			Assert.False((await leftOut.Read<BotSettings>()).ConnectOnStart);
+
+		Assert.False((await owner.Get<BotSettings>($"{bot.Path}/settings")).ConnectOnStart);
+	}
+
+	[Fact]
+	public async Task NewBotThatShouldNotConnectOnStartKeepsThat()
+	{
+		var server = StartServer();
+		var owner = await PairOwner(server);
+
+		var bot = await BotClient.Create(server, owner, new { serverAddress = "ts.example.net", nickname = "Music", connectOnStart = false });
+
+		Assert.False((await owner.Get<BotSettings>($"{bot.Path}/settings")).ConnectOnStart);
+	}
+
+	[Fact]
 	public async Task PasswordThatIsLeftOutStays()
 	{
 		var (server, _, bot) = await StartWithBot();

@@ -48,6 +48,14 @@ internal abstract record BotMessage
 
 	public sealed record SetVolume(int Volume) : Command<Result<PlayerView>>;
 
+	/// <summary>Put an item of the queue at another place.</summary>
+	/// <param name="Position">From 0 for the item that plays next; beyond the end for the last place.</param>
+	public sealed record Move(Guid Item, int Position) : Command<Result<QueueItem>>;
+
+	/// <summary>Go on at another position of the current item.</summary>
+	/// <param name="Current">The item the caller saw playing. Nothing changes when another one plays by now.</param>
+	public sealed record Seek(Guid Current, TimeSpan Position) : Command<Result<PlayerView>>;
+
 	/// <param name="Current">The item the caller saw playing. Nothing is skipped when another one plays by now.</param>
 	/// <param name="OnlyOf">The requester whose items alone may be skipped; <c>null</c> for anyone's.</param>
 	public sealed record Skip(Guid Current, string? OnlyOf) : Command<Result<PlayerView>>;
@@ -63,7 +71,8 @@ internal abstract record BotMessage
 	public sealed record NotResolved(Guid Item, MediaFailure Failure) : BotMessage;
 
 	/// <summary>The audio of an item that is starting can be read.</summary>
-	public sealed record StreamOpened(TrackStart Start, IAudioSource Source) : BotMessage;
+	/// <param name="Stream">The stream it is read from, for a jump to another position of the item.</param>
+	public sealed record StreamOpened(TrackStart Start, IAudioSource Source, ItemStream Stream) : BotMessage;
 
 	/// <summary>An item that is starting cannot be played.</summary>
 	public sealed record StreamFailed(TrackStart Start, MediaFailure Failure) : BotMessage;

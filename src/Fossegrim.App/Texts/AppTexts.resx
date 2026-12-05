@@ -181,4 +181,11 @@
   <data name="AutostartCommandTimedOut" xml:space="preserve"><value>{0} did not end in time.</value></data>
   <data name="AutostartCommandFailed" xml:space="preserve"><value>{0} failed: {1}</value></data>
   <data name="AutostartCommandNotStarted" xml:space="preserve"><value>{0} could not be started: {1}</value></data>
+  <data name="PlaybackMoveUp" xml:space="preserve"><value>Play earlier</value></data>
+  <data name="PlaybackMoveDown" xml:space="preserve"><value>Play later</value></data>
+  <data name="PlaybackSeekHint" xml:space="preserve"><value>Click or drag to go to another part of the track</value></data>
+  <data name="SettingsConnectOnStart" xml:space="preserve"><value>Connect when the server starts</value></data>
+  <data name="SettingsConnectOnStartHint" xml:space="preserve"><value>If the bot was connected when the server stopped, it joins the TeamSpeak server again as soon as the server starts. Off: it waits until someone connects it.</value></data>
+  <data name="DesktopStopWithApp" xml:space="preserve"><value>Stop server when the app closes</value></data>
+  <data name="DesktopStopWithAppNotKept" xml:space="preserve"><value>The switch was changed, but the app could not keep it for its next start.</value></data>
 </root>

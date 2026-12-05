@@ -17,6 +17,7 @@ internal sealed class FakeMedia : IMediaSource, IAudioSourceFactory
 	private readonly Channel<FakeAudioSource> opened = Channel.CreateUnbounded<FakeAudioSource>();
 	private ImmutableList<(string Query, int MaxItems)> resolutions = [];
 	private ImmutableList<TrackInfo> streamed = [];
+	private int openedCount;
 
 	public string Id => "youtube";
 
@@ -28,6 +29,9 @@ internal sealed class FakeMedia : IMediaSource, IAudioSourceFactory
 
 	/// <summary>Every track a stream was asked for, in order.</summary>
 	public IReadOnlyList<TrackInfo> Streamed => streamed;
+
+	/// <summary>How many audio sources were opened.</summary>
+	public int OpenedCount => openedCount;
 
 	/// <summary>Makes a link resolve to a track.</summary>
 	public TrackInfo Add(string link, string title, TimeSpan? duration = null)
@@ -98,6 +102,7 @@ internal sealed class FakeMedia : IMediaSource, IAudioSourceFactory
 	public Task<IAudioSource> OpenAsync(StreamInfo stream, TimeSpan start, CancellationToken cancellationToken)
 	{
 		var source = new FakeAudioSource(stream, start);
+		Interlocked.Increment(ref openedCount);
 		opened.Writer.TryWrite(source);
 		return Task.FromResult<IAudioSource>(source);
 	}

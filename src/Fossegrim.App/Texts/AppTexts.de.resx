@@ -181,4 +181,11 @@
   <data name="AutostartCommandTimedOut" xml:space="preserve"><value>{0} wurde nicht rechtzeitig fertig.</value></data>
   <data name="AutostartCommandFailed" xml:space="preserve"><value>{0} ist fehlgeschlagen: {1}</value></data>
   <data name="AutostartCommandNotStarted" xml:space="preserve"><value>{0} konnte nicht gestartet werden: {1}</value></data>
+  <data name="PlaybackMoveUp" xml:space="preserve"><value>Früher spielen</value></data>
+  <data name="PlaybackMoveDown" xml:space="preserve"><value>Später spielen</value></data>
+  <data name="PlaybackSeekHint" xml:space="preserve"><value>Klicken oder ziehen, um an eine andere Stelle des Titels zu springen</value></data>
+  <data name="SettingsConnectOnStart" xml:space="preserve"><value>Beim Start des Servers verbinden</value></data>
+  <data name="SettingsConnectOnStartHint" xml:space="preserve"><value>War der Bot verbunden, als der Server beendet wurde, betritt er den TeamSpeak-Server wieder, sobald der Server startet. Aus: Er wartet, bis ihn jemand verbindet.</value></data>
+  <data name="DesktopStopWithApp" xml:space="preserve"><value>Server beim Schließen der App stoppen</value></data>
+  <data name="DesktopStopWithAppNotKept" xml:space="preserve"><value>Der Schalter wurde umgestellt, aber die App konnte ihn nicht für ihren nächsten Start speichern.</value></data>
 </root>

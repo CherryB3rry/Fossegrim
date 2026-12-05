@@ -19,6 +19,9 @@ internal sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 	private readonly ServerStore servers;
 	private readonly LocalSettings settings;
 
+	/// <summary>The settings of the app as they were kept last.</summary>
+	private AppSettings kept;
+
 	/// <summary>Whether the chosen language has been loaded; until then a change of it is not saved.</summary>
 	private readonly bool languageLoaded;
 
@@ -29,8 +32,9 @@ internal sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 			environment.PrivateFileFallback);
 		servers = new ServerStore(environment.Directory, tokens);
 		settings = new LocalSettings(environment.Directory);
+		kept = settings.Load();
 		// Before the window is shown, so that it shows the chosen language from the start.
-		AppLanguage = settings.LoadLanguage();
+		AppLanguage = kept.Language;
 		AppLanguages.Apply(AppLanguage, environment.SystemLanguage);
 		languageLoaded = true;
 	}
@@ -48,7 +52,7 @@ internal sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 			return;
 		try
 		{
-			settings.SaveLanguage(value);
+			Keep(kept with { Language = value });
 		}
 		catch (Exception e) when (e is IOException or UnauthorizedAccessException)
 		{
@@ -76,7 +80,8 @@ internal sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 		var server = await Task.Run(servers.Load);
 		if (environment.Desktop is { } desktop && (server is null || new LocalServer(desktop, environment.Time).Serves(server.Server)))
 		{
-			Desktop = new DesktopViewModel(new LocalServer(desktop, environment.Time), desktop.Autostart, () => shown, PairWithAnotherServer);
+			Desktop = new DesktopViewModel(new LocalServer(desktop, environment.Time), desktop.Autostart, () => shown,
+				PairWithAnotherServer, kept.StopServerOnClose, stop => Keep(kept with { StopServerOnClose = stop }));
 			if (await StartLocalServer(server is null))
 				return;
 		}
@@ -124,13 +129,16 @@ internal sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 	/// <summary>How long the app waits at most for the page to close before it ends.</summary>
 	private static readonly TimeSpan ClosePatience = TimeSpan.FromSeconds(5);
 
+	/// <summary>How long the app waits at most for the server on this machine to stop when it closes, as the user wants.</summary>
+	private static readonly TimeSpan StopPatience = TimeSpan.FromSeconds(30);
+
 	private Task? closing;
 	private bool closed;
 
 	/// <summary>
 	/// Whether the app may end now. The first time, it may not: the page is closed in the background, since its work
-	/// comes back to the UI thread that asks, and <paramref name="end"/> is called once that is done, or after a while
-	/// at most. From then on it may.
+	/// comes back to the UI thread that asks, and so is the server on this machine when the user wants it stopped with
+	/// the app. <paramref name="end"/> is called once that is done, or after a while at most. From then on it may.
 	/// </summary>
 	public bool MayEnd(Action end)
 	{
@@ -150,8 +158,25 @@ internal sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 		{
 			// The app ends anyway; the server notices that the connection is gone.
 		}
+		try
+		{
+			if (Desktop is { StopsWithApp: true } desktop)
+				await desktop.StopWithApp().WaitAsync(StopPatience, environment.Time);
+		}
+		catch (Exception)
+		{
+			// The app ends anyway; the server was told to stop, if it could be.
+		}
 		closed = true;
 		end();
+	}
+
+	/// <exception cref="IOException"/>
+	/// <exception cref="UnauthorizedAccessException"/>
+	private void Keep(AppSettings next)
+	{
+		settings.Save(next);
+		kept = next;
 	}
 
 	private async Task PairWithAnotherServer()

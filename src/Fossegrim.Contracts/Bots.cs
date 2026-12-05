@@ -11,12 +11,17 @@ namespace Fossegrim.Contracts;
 /// Path of channel names such as <c>Lobby/Music</c> (a slash in a name is written as <c>\/</c>), or <c>/5</c> for a channel ID.
 /// <c>null</c> or empty for the default channel of the TeamSpeak server.
 /// </param>
+/// <param name="ConnectOnStart">
+/// Whether the bot connects when the server starts, if it was connected when the server stopped. <c>null</c> or left out
+/// keeps it as it is; a new bot does.
+/// </param>
 public sealed record BotSettingsRequest(
 	string? ServerAddress,
 	string? Nickname,
 	string? Channel,
 	string? ServerPassword,
-	string? ChannelPassword);
+	string? ChannelPassword,
+	bool? ConnectOnStart = null);
 
 /// <summary>One entry of <c>GET /api/v1/bots</c>.</summary>
 public sealed record BotSummary(Guid Id, string Nickname, BotConnection Connection);
@@ -60,13 +65,15 @@ public enum ConnectionState
 }
 
 /// <summary>Answer of <c>GET</c> and <c>PUT /api/v1/bots/{id}/settings</c>. Secrets cannot be read.</summary>
+/// <param name="ConnectOnStart">Whether the bot connects when the server starts, if it was connected when the server stopped.</param>
 public sealed record BotSettings(
 	string ServerAddress,
 	string Nickname,
 	string? Channel,
 	SecretState ServerPassword,
 	SecretState ChannelPassword,
-	SecretState Identity);
+	SecretState Identity,
+	bool ConnectOnStart = true);
 
 [JsonConverter(typeof(JsonStringEnumConverter<SecretState>))]
 public enum SecretState
