@@ -19,6 +19,9 @@ public sealed class ToolTests : BotTest
 
 	private string ManagedFile => Path.Combine(DataDirectory, "tools", "yt-dlp");
 
+	/// <summary>A path that is absolute on this machine, as the server requires of one the Owner sets.</summary>
+	private static string AbsolutePath(params string[] parts) => Path.Combine([Path.GetPathRoot(Path.GetTempPath())!, .. parts]);
+
 	[Fact]
 	public async Task ServerStartsWithoutAnyToolAndListsWhatIsMissing()
 	{
@@ -107,12 +110,13 @@ public sealed class ToolTests : BotTest
 	[Fact]
 	public async Task OwnerSwitchesToTheSystemYtDlpWithoutUpdates()
 	{
-		var server = StartServer(prepare: server => server.Tools.InstallAt("/opt/yt-dlp/yt-dlp", _ => new ProcessResult(0, "2026.10.26\n", "")));
+		var path = AbsolutePath("opt", "yt-dlp", "yt-dlp");
+		var server = StartServer(prepare: server => server.Tools.InstallAt(path, _ => new ProcessResult(0, "2026.10.26\n", "")));
 		using var owner = await PairOwner(server);
 		await server.CheckedStatus();
 		var asked = server.Tools.GitHub.Requests.Count;
 
-		const string system = """{"source":"system","path":"/opt/yt-dlp/yt-dlp","updates":false,"denoPath":null}""";
+		var system = $$"""{"source":"system","path":{{JsonSerializer.Serialize(path)}},"updates":false,"denoPath":null}""";
 		using var response = await Put(owner, $$"""{"ytDlp":{{system}}}""");
 
 		Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -142,11 +146,12 @@ public sealed class ToolTests : BotTest
 	[Fact]
 	public async Task OwnerSetsWhereDenoIs()
 	{
-		var server = StartServer(prepare: server => server.Tools.InstallAt(@"/opt/deno/deno", _ => new ProcessResult(0, Deno, "")));
+		var path = AbsolutePath("opt", "deno", "deno");
+		var server = StartServer(prepare: server => server.Tools.InstallAt(path, _ => new ProcessResult(0, Deno, "")));
 		using var owner = await PairOwner(server);
 		await server.CheckedStatus();
 
-		using var _ = await Put(owner, """{"ytDlp":{"source":"managed","updates":true,"denoPath":"/opt/deno/deno"}}""");
+		using var _ = await Put(owner, $$$"""{"ytDlp":{"source":"managed","updates":true,"denoPath":{{{JsonSerializer.Serialize(path)}}}}}""");
 
 		await Until(server, status => status.Tools.Deno == new ToolStatus(ToolState.Found, "2.9.8"));
 	}

@@ -17,9 +17,14 @@ internal sealed partial class Bot
 	// The last chat message or description that was started. The next one waits for it, so that they arrive in order.
 	private Task chatWork = Task.CompletedTask;
 
-	// What was last given to be stored of the queue, and the storing of it. The next one waits for it.
+	// What was last given to be stored of the queue, and the storing of it. The next one waits for it, and then stores
+	// what was given last, so that a slow disk is one write behind at most and not every change since.
 	private (QueueItem? Current, ImmutableList<QueueItem> Queue) storedQueue;
+	private volatile IReadOnlyList<QueueItem> queueToStore = [];
 	private Task storingQueue = Task.CompletedTask;
+
+	// What the storing wrote last. Only the storing uses it, one after the other.
+	private IReadOnlyList<QueueItem>? writtenQueue;
 
 	private IAudioPlayback Audio => voice.Audio;
 
@@ -182,13 +187,18 @@ internal sealed partial class Bot
 		if (current == storedQueue)
 			return;
 		storedQueue = current;
-		var items = current.Current is null ? current.Queue : current.Queue.Insert(0, current.Current);
-		storingQueue = StoreQueueAsync(storingQueue, items);
+		queueToStore = current.Current is null ? current.Queue : current.Queue.Insert(0, current.Current);
+		storingQueue = StoreQueueAsync(storingQueue);
 	}
 
-	private async Task StoreQueueAsync(Task previous, IReadOnlyList<QueueItem> items)
+	private async Task StoreQueueAsync(Task previous)
 	{
 		await previous;
+		var items = queueToStore;
+		// A storing before this one took it already.
+		if (ReferenceEquals(items, writtenQueue))
+			return;
+		writtenQueue = items;
 		await Task.Run(() => storage.SaveQueue(items));
 	}
 }
