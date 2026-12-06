@@ -35,6 +35,12 @@ internal sealed class LogFileProvider(DataDirectory directory, TimeProvider time
 
 	public ILogger CreateLogger(string categoryName) => new FileLogger(this, categoryName);
 
+	/// <summary>
+	/// Completes once the log file is closed: after <see cref="Dispose"/> has written what was left, or when writing failed.
+	/// Before the start there is no file, and it is complete.
+	/// </summary>
+	public Task Closed => writing;
+
 	/// <summary>Waits a moment for the entries that are not written yet.</summary>
 	public void Dispose()
 	{

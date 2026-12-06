@@ -7,12 +7,14 @@ using Fossegrim.Core.Bots;
 using Fossegrim.Core.Media;
 using Fossegrim.Server.Events;
 using Fossegrim.Server.Installation;
+using Fossegrim.Server.Logging;
 using Fossegrim.Server.Networking;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using TSLib.Testing;
@@ -120,6 +122,31 @@ internal sealed partial class InMemoryServer(string dataDirectory, FakeTimeProvi
 			HttpStatusCode.Unauthorized => false,
 			var other => throw new InvalidOperationException($"Unexpected status {other}"),
 		};
+	}
+
+	/// <summary>How long disposing waits for the server to close its log.</summary>
+	private static readonly TimeSpan ClosePatience = TimeSpan.FromSeconds(10);
+
+	/// <summary>The log of the started server.</summary>
+	private LogFileProvider? log;
+
+	protected override IHost CreateHost(IHostBuilder builder)
+	{
+		var host = base.CreateHost(builder);
+		log = host.Services.GetRequiredService<LogFileProvider>();
+		return host;
+	}
+
+	/// <summary>
+	/// Returns once the server has closed its log, which it does as one of the last things. The entry point of the server
+	/// runs as well and disposes the same host once it has stopped. When it gets there first, disposing the factory returns
+	/// at once, while the server still closes its files on the thread of the entry point.
+	/// </summary>
+	public override async ValueTask DisposeAsync()
+	{
+		await base.DisposeAsync();
+		if (log is not null)
+			await log.Closed.WaitAsync(ClosePatience).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
 	}
 
 	protected override void ConfigureWebHost(IWebHostBuilder builder)
