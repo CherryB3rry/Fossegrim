@@ -21,6 +21,8 @@ public sealed class ServerProgramTests : IDisposable
 	[Fact]
 	public async Task ServerRunsOnByItselfUntilAnOwnerStopsIt()
 	{
+		// The real program inherits the rights of the test run, and refuses to run with admin rights, as CI on Windows has.
+		Assert.SkipWhen(Environment.IsPrivilegedProcess, "The server does not run with admin rights.");
 		var cancellation = TestContext.Current.CancellationToken;
 		var dataDirectory = directory.NewPath("data");
 		var launcher = new Recording(new ServerProcessLauncher(ProgramFile, ["--listen", $"127.0.0.1:{port}"], Offline));

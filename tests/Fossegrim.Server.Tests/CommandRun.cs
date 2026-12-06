@@ -1,3 +1,4 @@
+using Fossegrim.Server.Installation;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
@@ -20,6 +21,8 @@ internal sealed record CommandRun(int ExitCode, string Output, string Error)
 		{
 			services.Replace(ServiceDescriptor.Singleton(clock));
 			new FakeTools().ReplaceIn(services, dataDirectory: null);
+			// The machine that runs the tests may have admin rights, as CI on Windows has; the server would refuse to run.
+			services.Replace(ServiceDescriptor.Singleton<IOperatingSystem>(new FakeOperatingSystem()));
 			services.AddHostedService<StopAtOnce>();
 			replaceServices?.Invoke(services);
 		});
