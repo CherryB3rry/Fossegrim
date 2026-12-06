@@ -67,6 +67,21 @@ public sealed class LiveBotTests : AppTest
 	}
 
 	[Fact]
+	public async Task ServerThatHangsUpBeforeTheHandshakeIsTriedAgain()
+	{
+		var server = await StartServer();
+		await PairAndClose(server.Link);
+		server.HangsUpOnEvents = true;
+
+		var app = await StartApp();
+		while (server.EventHangUps == 0)
+			await Task.Delay(10, TestContext.Current.CancellationToken);
+		server.HangsUpOnEvents = false;
+
+		await app.Shows(() => app.BotList.State, state => state == LinkState.Live);
+	}
+
+	[Fact]
 	public async Task WhileTheServerCannotBeReachedTheBotIsShownAsUnknown()
 	{
 		var server = await StartServer();

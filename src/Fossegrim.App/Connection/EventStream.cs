@@ -117,13 +117,23 @@ internal sealed class EventStream : IAsyncDisposable
 			{
 				throw new CertificateRefusedException();
 			}
-			catch (Exception e) when (tokenRefused && e is not TokenRefusedException)
+			catch (TokenRefusedException)
+			{
+				throw;
+			}
+			catch (Exception e) when (tokenRefused)
 			{
 				throw new TokenRefusedException(e);
 			}
-			catch (Exception e) when (e is HttpRequestException or System.Net.WebSockets.WebSocketException or IOException
-				or TimeoutException)
+			catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
 			{
+				throw;
+			}
+			catch (Exception)
+			{
+				// Whatever else broke the start is tried again, or the link would stay unconnected for good. A server that
+				// is just stopping can close the connection before the handshake, which SignalR throws as an
+				// InvalidOperationException; a handshake that times out is an OperationCanceledException.
 				await Task.Delay(delay(attempt), time, cancellationToken);
 			}
 		}

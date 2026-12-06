@@ -12,7 +12,10 @@ using Fossegrim.Media.Processes;
 using Fossegrim.Media.Tools;
 using Fossegrim.Server;
 using Fossegrim.Server.Tests;
+using System.Net.WebSockets;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Connections;
 using Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets;
 using Microsoft.Extensions.DependencyInjection;
@@ -33,7 +36,7 @@ internal sealed partial class RunningServer : IAsyncDisposable
 	private readonly StringWriter output;
 
 	private RunningServer(WebApplication app, StringWriter output, FakeVoice voice, FakeMedia media, RequestLog requests,
-		Programs programs)
+		Programs programs, EventHangUp hangUp)
 	{
 		this.app = app;
 		this.output = output;
@@ -41,7 +44,23 @@ internal sealed partial class RunningServer : IAsyncDisposable
 		Media = media;
 		this.requests = requests;
 		this.programs = programs;
+		this.hangUp = hangUp;
 	}
+
+	private readonly EventHangUp hangUp;
+
+	/// <summary>
+	/// While set, the server takes the connection for events and closes it before the handshake of SignalR, as a server
+	/// does that is just stopping.
+	/// </summary>
+	public bool HangsUpOnEvents
+	{
+		get => hangUp.On;
+		set => hangUp.On = value;
+	}
+
+	/// <summary>How often the server hung up on a connection for events.</summary>
+	public int EventHangUps => hangUp.Count;
 
 	private readonly Programs programs;
 
@@ -82,6 +101,7 @@ internal sealed partial class RunningServer : IAsyncDisposable
 		var media = new FakeMedia();
 		var requests = new RequestLog();
 		var programs = new Programs();
+		var hangUp = new EventHangUp();
 		var app = ServerProgram.CreateApp(
 			[
 				$"--Fossegrim:DataDir={dataDirectory}",
@@ -103,12 +123,13 @@ internal sealed partial class RunningServer : IAsyncDisposable
 				// Nothing on the console of the test run.
 				services.RemoveAll<ILoggerProvider>();
 				services.AddSingleton<ILoggerProvider>(requests);
+				services.AddSingleton<IStartupFilter>(hangUp);
 				if (networkAccess)
 					services.Replace(ServiceDescriptor.Singleton<IConnectionListenerFactory>(new LoopbackTransport()));
 			});
 		ServerProgram.Prepare(app);
 		await app.StartAsync(TestContext.Current.CancellationToken);
-		var server = new RunningServer(app, output, voice, media, requests, programs);
+		var server = new RunningServer(app, output, voice, media, requests, programs, hangUp);
 		if (desktop)
 			app.Lifetime.ApplicationStopping.Register(() => _ = server.Stop());
 		return server;
@@ -329,6 +350,36 @@ internal sealed partial class RunningServer : IAsyncDisposable
 
 		public ValueTask<IConnectionListener> BindAsync(EndPoint endpoint, CancellationToken cancellationToken = default) =>
 			sockets.BindAsync(new IPEndPoint(IPAddress.Loopback, 0), cancellationToken);
+	}
+
+	/// <summary>Comes before everything the server itself does with a request.</summary>
+	private sealed class EventHangUp : IStartupFilter
+	{
+		private int count;
+
+		public volatile bool On;
+
+		public int Count => Volatile.Read(ref count);
+
+		public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+		{
+			app.UseWhen(context => On && context.Request.Path.StartsWithSegments("/hubs/events"), events =>
+			{
+				events.UseWebSockets();
+				events.Run(async context =>
+				{
+					if (!context.WebSockets.IsWebSocketRequest)
+					{
+						context.Response.StatusCode = StatusCodes.Status400BadRequest;
+						return;
+					}
+					using var socket = await context.WebSockets.AcceptWebSocketAsync();
+					await socket.CloseAsync(WebSocketCloseStatus.EndpointUnavailable, "Stopping", CancellationToken.None);
+					Interlocked.Increment(ref count);
+				});
+			});
+			next(app);
+		};
 	}
 
 	private sealed class RequestLog : ILoggerProvider
