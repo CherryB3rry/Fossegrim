@@ -112,4 +112,17 @@ public sealed class ProcessRunnerTests
 
 		await exited.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 	}
+
+	[Fact]
+	public async Task DisposingAProgramThatClosedItsErrorOutputKillsIt()
+	{
+		// With the error output at its end, the runner already waits for the exit when the program is disposed.
+		var process = runner.Start(new ProcessRequest("sh", ["-c", "exec sleep 60 2>&-"]), 1024);
+		var exited = process.Exited;
+		await Task.Delay(TimeSpan.FromMilliseconds(500), TestContext.Current.CancellationToken);
+
+		process.Dispose();
+
+		await exited.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+	}
 }
