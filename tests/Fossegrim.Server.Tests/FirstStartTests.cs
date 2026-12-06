@@ -95,7 +95,7 @@ public sealed class FirstStartTests : ServerTest
 
 		foreach (var file in Directory.EnumerateFiles(DataDirectory, "*", SearchOption.AllDirectories))
 		{
-			var content = await File.ReadAllTextAsync(file, System.Text.Encoding.Latin1, TestContext.Current.CancellationToken);
+			var content = await ReadWhileTheServerRuns(file, System.Text.Encoding.Latin1);
 			Assert.DoesNotContain(pairing.Token, content);
 			Assert.DoesNotContain(openCode, content);
 			Assert.DoesNotContain(openCode.Replace("-", ""), content);

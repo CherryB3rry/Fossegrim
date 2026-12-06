@@ -57,9 +57,13 @@ internal sealed partial class Bot
 	// Where someone moved the bot to. The bot goes back there when it connects again by itself.
 	private string? lastChannel;
 
-	// What was last given to be stored of the two above, and the storing of it. The next one waits for it.
-	private BotRuntime storedRuntime;
+	// What was last given to be stored of the two above, and the storing of it. The next one waits for it, and then
+	// stores what was given last, so that a slow disk is one write behind at most and not every change since.
+	private volatile BotRuntime storedRuntime;
 	private Task storingRuntime = Task.CompletedTask;
+
+	// What the storing wrote last. Only the storing uses it, one after the other.
+	private BotRuntime? writtenRuntime;
 
 	// The last thing that was started on the voice connection. It never fails, and the next thing waits for it.
 	private Task voiceWork = Task.CompletedTask;
@@ -473,12 +477,17 @@ internal sealed partial class Bot
 		if (current == storedRuntime)
 			return;
 		storedRuntime = current;
-		storingRuntime = StoreRuntimeAsync(storingRuntime, current);
+		storingRuntime = StoreRuntimeAsync(storingRuntime);
 	}
 
-	private async Task StoreRuntimeAsync(Task previous, BotRuntime runtime)
+	private async Task StoreRuntimeAsync(Task previous)
 	{
 		await previous;
+		var runtime = storedRuntime;
+		// A storing before this one took it already.
+		if (runtime == writtenRuntime)
+			return;
+		writtenRuntime = runtime;
 		await Task.Run(() => storage.SaveRuntime(runtime));
 	}
 

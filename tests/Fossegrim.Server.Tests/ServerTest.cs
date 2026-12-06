@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace Fossegrim.Server.Tests;
 
 /// <summary>Base of tests on the main seam. Starts servers that share one fresh data directory and clock.</summary>
@@ -55,6 +57,17 @@ public abstract class ServerTest : IDisposable
 	{
 		var run = await CommandRun.Start(["pair", "--data-dir", DataDirectory, .. options], Clock);
 		return InMemoryServer.CodeIn(run.Output);
+	}
+
+	/// <summary>
+	/// A file of the data directory while the server may still write it. Windows refuses to open a file only for reading
+	/// that another process has open for writing, as the server has its log.
+	/// </summary>
+	protected static async Task<string> ReadWhileTheServerRuns(string file, Encoding encoding)
+	{
+		await using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+		using var reader = new StreamReader(stream, encoding);
+		return await reader.ReadToEndAsync(TestContext.Current.CancellationToken);
 	}
 
 	public void Dispose()

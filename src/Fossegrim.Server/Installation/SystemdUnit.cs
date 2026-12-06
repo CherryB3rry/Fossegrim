@@ -84,10 +84,13 @@ internal static partial class SystemdUnit
 	/// <summary>Whether systemd creates the data directory itself: only directly in /var/lib.</summary>
 	public static bool CreatesDataDirectory(string dataDirectory) => StateDirectory(dataDirectory) is not null;
 
-	private static string? StateDirectory(string dataDirectory) =>
-		Path.GetDirectoryName(dataDirectory.TrimEnd('/')) == StateDirectoryParent
-			? Path.GetFileName(dataDirectory.TrimEnd('/'))
-			: null;
+	// A path in a unit is a Linux path wherever the unit is written, so it is split at '/' and not by Path.
+	private static string? StateDirectory(string dataDirectory)
+	{
+		var path = dataDirectory.TrimEnd('/');
+		var separator = path.LastIndexOf('/');
+		return separator >= 0 && path[..separator] == StateDirectoryParent ? path[(separator + 1)..] : null;
+	}
 
 	/// <summary>One word of a command line or of a list in a unit, which systemd reads back as it was.</summary>
 	private static string Quote(string word)

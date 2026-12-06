@@ -356,7 +356,7 @@ public sealed class BotSettingsTests : ServerTest
 		Assert.NotEmpty(others);
 		foreach (var file in others)
 		{
-			var content = await File.ReadAllTextAsync(file, Encoding.Latin1, TestContext.Current.CancellationToken);
+			var content = await ReadWhileTheServerRuns(file, Encoding.Latin1);
 			Assert.All(["secret-", TeamSpeakIdentity, TS3AudioBotKey], secret => Assert.DoesNotContain(secret, content));
 		}
 	}

@@ -1,6 +1,9 @@
 # Auto detect text files and perform LF normalization
 * text=auto
 
+# Recorded answers of yt-dlp and GitHub stay byte for byte as they were, also in a checkout on Windows.
+tests/Fossegrim.Media.Tests/Recorded/** -text
+
 # Custom for Visual Studio
 *.cs     diff=csharp
 
