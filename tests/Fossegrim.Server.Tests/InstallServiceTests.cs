@@ -76,6 +76,8 @@ public sealed class InstallServiceTests : ServerTest
 	[Fact]
 	public async Task CreatesAServiceUserAndStartsTheServiceWithAutostart()
 	{
+		// The unit holds Linux paths; the data directory of the test is a Windows path there, which systemd gets quoted.
+		Assert.SkipWhen(OperatingSystem.IsWindows(), "The data directory of the test is no Linux path.");
 		await Install();
 
 		Assert.Equal(
@@ -208,6 +210,8 @@ public sealed class InstallServiceTests : ServerTest
 	[Fact]
 	public async Task QuotesTheDataDirectoryForSystemd()
 	{
+		// The unit holds Linux paths; the data directory of the test is a Windows path there, which systemd gets quoted.
+		Assert.SkipWhen(OperatingSystem.IsWindows(), "The data directory of the test is no Linux path.");
 		var directory = Path.Combine(DataDirectory, "my data 100%");
 		ServiceDoesNotStart();
 
