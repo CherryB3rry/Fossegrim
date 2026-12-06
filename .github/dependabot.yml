@@ -17,6 +17,10 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "Microsoft.Data.Sqlite"
         update-types: ["version-update:semver-major"]
+      # The source generator in TSLibAutogen runs inside the compiler of the SDK.
+      # It must not reference a newer Roslyn than the oldest SDK global.json
+      # allows (10.0.100 ships Roslyn 5.0), or the compiler refuses to load it.
+      - dependency-name: "Microsoft.CodeAnalysis.*"
 
   - package-ecosystem: github-actions
     directory: "/"
