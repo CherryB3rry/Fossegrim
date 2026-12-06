@@ -9,7 +9,7 @@ namespace Fossegrim.TeamSpeak.Tests;
 /// <code>
 /// podman run -d --name fossegrim-ts3 -p 19987:9987/udp -e TS3SERVER_LICENSE=accept docker.io/library/teamspeak:3.13.9
 /// podman run -d --name fossegrim-ts6 -p 29987:9987/udp -e TSSERVER_LICENSE_ACCEPTED=accept docker.io/teamspeaksystems/teamspeak6-server:6.0.0-beta14
-/// dotnet test tests/Fossegrim.TeamSpeak.Tests -- xUnit.Explicit=only
+/// dotnet test --project tests/Fossegrim.TeamSpeak.Tests -- --explicit only
 /// </code>
 /// <c>FOSSEGRIM_TS3</c> and <c>FOSSEGRIM_TS6</c> replace the addresses of the servers.
 /// Tests that kick, ban or change the server need the privilege key the server printed to its log when it was created,
