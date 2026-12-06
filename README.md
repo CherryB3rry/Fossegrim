@@ -21,7 +21,7 @@ Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download), `ffmpeg` and 
 ```bash
 git clone --recurse-submodules https://github.com/CherryB3rry/Fossegrim.git
 cd Fossegrim
-dotnet test Fossegrim.slnx
+dotnet test --solution Fossegrim.slnx
 ```
 
 The downloads of a release are built on any system with:

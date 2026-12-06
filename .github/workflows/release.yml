@@ -57,7 +57,7 @@ jobs:
           dotnet-version: 10.0.x
 
       - name: Test
-        run: dotnet test Fossegrim.slnx -c Release
+        run: dotnet test --solution Fossegrim.slnx -c Release
 
       # The same command builds a release locally (see README.md): every platform, packages and SHA256SUMS.txt in dist/.
       - name: Build the downloads

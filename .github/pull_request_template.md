@@ -6,7 +6,7 @@
 
 ## How was it tested?
 
-- [ ] `dotnet test Fossegrim.slnx` passes locally
+- [ ] `dotnet test --solution Fossegrim.slnx` passes locally
 - [ ] Tested manually (describe how):
 
 ## Checklist
