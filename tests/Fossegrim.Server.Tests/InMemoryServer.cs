@@ -6,6 +6,7 @@ using Fossegrim.Contracts;
 using Fossegrim.Core.Bots;
 using Fossegrim.Core.Media;
 using Fossegrim.Server.Events;
+using Fossegrim.Server.Installation;
 using Fossegrim.Server.Networking;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -146,6 +147,8 @@ internal sealed partial class InMemoryServer(string dataDirectory, FakeTimeProvi
 			services.AddSingleton<ILoggerProvider>(Logs);
 			services.Replace(ServiceDescriptor.Singleton(new ConsoleOutput(output)));
 			services.Replace(ServiceDescriptor.Singleton<IMachineAddress>(new FakeMachineAddress()));
+			// The machine that runs the tests may have admin rights, as CI on Windows has; the server would refuse to run.
+			services.Replace(ServiceDescriptor.Singleton<IOperatingSystem>(new FakeOperatingSystem()));
 		});
 	}
 

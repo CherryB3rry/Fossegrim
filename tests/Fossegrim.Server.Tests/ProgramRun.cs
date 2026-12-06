@@ -27,6 +27,8 @@ internal sealed class ProgramRun : IDisposable
 
 	public static ProgramRun Start(string[] args)
 	{
+		// The program inherits the rights of the test run, and refuses to run with admin rights, as CI on Windows has.
+		Assert.SkipWhen(Environment.IsPrivilegedProcess, "The server does not run with admin rights.");
 		var start = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet")
 		{
 			RedirectStandardOutput = true,
