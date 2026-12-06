@@ -85,12 +85,11 @@ public sealed partial class GitHubReleases : IDisposable
 			using var response = await SendAsync(request, cancellation.Token);
 			await using var body = await response.Content.ReadAsStreamAsync(cancellation.Token);
 			using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-			await using (var file = new FileStream(path, new FileStreamOptions
-			{
-				Mode = FileMode.Create,
-				Access = FileAccess.Write,
-				UnixCreateMode = OperatingSystem.IsWindows() ? null : UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute,
-			}))
+			var options = new FileStreamOptions { Mode = FileMode.Create, Access = FileAccess.Write };
+			// Windows refuses this setting even when it is null.
+			if (!OperatingSystem.IsWindows())
+				options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+			await using (var file = new FileStream(path, options))
 			{
 				var buffer = new byte[64 * 1024];
 				long total = 0;
