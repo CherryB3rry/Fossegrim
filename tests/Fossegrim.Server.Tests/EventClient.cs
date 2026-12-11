@@ -65,7 +65,26 @@ internal sealed class EventClient : IAsyncDisposable
 			await client.DisposeAsync();
 			throw;
 		}
+		await client.KnownToTheServer();
 		return client;
+	}
+
+	/// <summary>
+	/// Returns once the server knows the connection. The server takes it in only after the handshake, so the start of the
+	/// client can complete earlier, and a notification to every connection could miss it. The server handles calls only
+	/// once it knows the connection, so one call that comes back is enough. A connection the server closes at once, as
+	/// that of a revoked device, is left to the test.
+	/// </summary>
+	private async Task KnownToTheServer()
+	{
+		try
+		{
+			await connection.InvokeAsync(nameof(IEventHub.LeaveBot), Guid.Empty, TestContext.Current.CancellationToken);
+		}
+		catch (Exception e) when (e is Microsoft.AspNetCore.SignalR.HubException or InvalidOperationException
+			or OperationCanceledException && !TestContext.Current.CancellationToken.IsCancellationRequested)
+		{
+		}
 	}
 
 	public Task Join(Guid botId) =>

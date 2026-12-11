@@ -102,21 +102,29 @@ public sealed class ProcessRunner(TimeProvider time) : IProcessRunner
 
 	private sealed class OutputLimitExceededException : Exception;
 
+	/// <summary>
+	/// Disposing it only kills the program. The <see cref="Process"/> is disposed once its exit is seen: disposed while
+	/// <see cref="Process.WaitForExitAsync"/> waits, it never reports the exit, and <see cref="Exited"/> would never complete.
+	/// </summary>
 	private sealed class RunningProcess : IRunningProcess
 	{
 		private readonly Process process;
 		private readonly int maxErrorBytes;
 		private readonly StringBuilder error = new();
 		private readonly Lock gate = new();
+		private readonly Lock life = new();
+		private bool ended;
 
 		public RunningProcess(Process process, int maxErrorBytes)
 		{
 			this.process = process;
 			this.maxErrorBytes = maxErrorBytes;
+			// Taken before the wait starts, which may dispose the process. The stream stays open after that.
+			Output = process.StandardOutput.BaseStream;
 			Exited = WaitAsync(ReadErrorAsync());
 		}
 
-		public Stream Output => process.StandardOutput.BaseStream;
+		public Stream Output { get; }
 
 		public Task<int> Exited { get; }
 
@@ -131,8 +139,11 @@ public sealed class ProcessRunner(TimeProvider time) : IProcessRunner
 
 		public void Dispose()
 		{
-			Kill(process);
-			process.Dispose();
+			lock (life)
+			{
+				if (!ended)
+					Kill(process);
+			}
 		}
 
 		/// <summary>Completes once the error output is read as well.</summary>
@@ -144,10 +155,13 @@ public sealed class ProcessRunner(TimeProvider time) : IProcessRunner
 				await process.WaitForExitAsync();
 				return process.ExitCode;
 			}
-			catch (InvalidOperationException)
+			finally
 			{
-				// Disposed before it was seen to end.
-				return -1;
+				lock (life)
+				{
+					ended = true;
+					process.Dispose();
+				}
 			}
 		}
 
