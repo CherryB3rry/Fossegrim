@@ -1,5 +1,6 @@
 using System.Xml.Linq;
 using Fossegrim.App.Desktop;
+using Fossegrim.Server.Tests;
 
 namespace Fossegrim.App.Tests;
 
