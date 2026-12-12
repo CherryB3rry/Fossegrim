@@ -1,3 +1,4 @@
+using Fossegrim.Server.Tests;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Fossegrim.App.Tests;

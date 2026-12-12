@@ -30,4 +30,9 @@
         <Compile Include="../Fossegrim.Server.Tests/FakeVoice.cs" Link="FakeVoice.cs"/>
     </ItemGroup>
 
+    <!-- Test directories are deleted as in the server tests, where Windows may still hold a file of the server. -->
+    <ItemGroup>
+        <Compile Include="../Fossegrim.Server.Tests/TemporaryDirectory.cs" Link="TemporaryDirectory.cs"/>
+    </ItemGroup>
+
 </Project>

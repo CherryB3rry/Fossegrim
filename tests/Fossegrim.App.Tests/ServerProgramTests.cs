@@ -3,6 +3,7 @@ using Fossegrim.App.Connection;
 using Fossegrim.App.Desktop;
 using Fossegrim.App.Pairing;
 using Fossegrim.Contracts;
+using Fossegrim.Server.Tests;
 
 namespace Fossegrim.App.Tests;
 
